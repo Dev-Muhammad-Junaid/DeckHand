@@ -11,9 +11,10 @@
 
 import Foundation
 
-/// The three pixel transitions.
+/// The three pixel transitions. Since the deck rethink (`08-Deck-Rethink.md`
+/// §9) they're kept for the big moments only: see `PixelMoment`.
 public enum PixelTransition: String, CaseIterable, Sendable {
-    /// Switching surface, switching Mac, paywall → unlocked surface.
+    /// Onboarding pages, paywall → unlocked surface.
     case dissolve
     /// Mirror connects, display or desktop changes, capture taken.
     case scanline
@@ -45,6 +46,22 @@ public struct PixelTransitionTiming: Equatable, Sendable {
         self.duration = duration
         self.curve = curve
     }
+}
+
+/// Where the app changes what it shows, and which transition each gets
+/// (`08-Deck-Rethink.md` §9, DECISIONS 2026-11-30). Everyday switches fade;
+/// the pixel effects are for onboarding, connecting, pairing and Pro.
+public enum PixelMoment: String, CaseIterable, Sendable {
+    /// Pointer ⇄ Screen ⇄ Deck, on every device.
+    case surfaceSwitch
+    /// Onboarding pages.
+    case onboarding
+    /// Connecting → connected.
+    case connected
+    /// Pairing success.
+    case pairingSuccess
+    /// Pro unlocked.
+    case proUnlocked
 }
 
 public enum PixelTransitionPlan {
@@ -84,6 +101,28 @@ public enum PixelTransitionPlan {
         case (.powerOn, true):
             PixelTransitionTiming(effect: .instant, duration: 0, curve: .linear)
         }
+    }
+
+    /// The plain cross-fade between surfaces: 160 ms on every device, with
+    /// or without Reduce Motion.
+    public static let surfaceFadeDuration = 0.16
+
+    /// The pixel transition kept for `moment`, or `nil` when it just fades.
+    public static func transition(for moment: PixelMoment) -> PixelTransition? {
+        switch moment {
+        case .surfaceSwitch: nil
+        case .onboarding: .dissolve
+        case .connected, .pairingSuccess, .proUnlocked: .powerOn
+        }
+    }
+
+    /// The timing of `moment`: its pixel transition's timing (Reduce Motion
+    /// applied), or the 160 ms cross-fade when it has none.
+    public static func timing(_ moment: PixelMoment, reduceMotion: Bool) -> PixelTransitionTiming {
+        guard let transition = transition(for: moment) else {
+            return PixelTransitionTiming(effect: .fade, duration: surfaceFadeDuration, curve: .easeInOut)
+        }
+        return timing(transition, reduceMotion: reduceMotion)
     }
 
     /// The dissolve cell for a width class.

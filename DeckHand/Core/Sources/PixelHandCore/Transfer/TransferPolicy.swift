@@ -16,7 +16,7 @@
 //  5. Links and text are always taken (they are tiny and land in the
 //     Inbox or the browser). Files and photos up to `quietAcceptBytes` are
 //     taken without asking from a paired device; bigger ones ask, unless
-//     the person chose "Always from this device", and anything from
+//     the person chose "Always accept from this device", and anything from
 //     `alwaysAskBytes` up always asks.
 //
 
@@ -90,7 +90,7 @@ public struct TransferReceiveContext: Equatable, Sendable {
     public var lockState: MacLockState
     /// Device: Pixel Hand Pro (trial included). The Mac passes `true`.
     public var hasPro: Bool
-    /// The person chose "Always from this device".
+    /// The person chose "Always accept from this device".
     public var alwaysAcceptFromSender: Bool
     /// Free bytes where the item will land, or `nil` when unknown.
     public var freeBytes: UInt64?
@@ -112,7 +112,7 @@ public struct TransferReceiveContext: Equatable, Sendable {
 
 public enum TransferDecision: Equatable, Sendable {
     case accept
-    /// Show Accept / Decline (and "Always from this device").
+    /// Show Accept / Decline (and "Always accept from this device").
     case ask
     case refuse(TransferRefusal)
 }
