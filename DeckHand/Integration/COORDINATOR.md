@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Deck rethink approved (2026-11-30, DECISIONS.md, `Product/Design/08-Deck-Rethink.md`).** Wave 1 running: `polish33` (motion, scroll step, copy), `smart-shortcuts` (shelves, ranking, labels, filtered import, cleanup), `shell-edges` (layout A + C). Wave 2 after smart-shortcuts merges: `actions-palette` (Actions library, Ask-me step, editor, ⌘K palette) and `deck-now` (Now tab). Merge each when READY TO MERGE and queue builds in batches.
+> **Deck rethink approved (2026-11-30, DECISIONS.md, `Product/Design/08-Deck-Rethink.md`).** Wave 1 (`polish33`, `smart-shortcuts`, `shell-edges`) is READY and merges cleanly (one `ContextChip` conflict: keep both). **Integration stays at build 32 until the Mac records its results** (the primary's request: the P1 re-check tests build 32 as queued); then merge the three wave 1 lane branches and queue build 33. Wave 2 (`actions-palette`, `deck-now`) is running, each based on integration plus the wave 1 lane branches.
 
 > **Build 32 queued (2026-11-29):** build 31 plus the secure-entry (P1), owner31-mac and owner31-typepanel lanes, merged in that order. Waiting on the Mac build loop, then the owner's re-check of build 31 bugs 1–11.
 
@@ -34,9 +34,10 @@ weekly usage limit is close).
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
 
-| Deck rethink wave 1: motion, scroll step, copy | session_01H5HwATHzXtwPxBZJrvEBtY | claude/pixelhand-lane-polish33 | `LANE-polish33.md` ends `Lane: READY TO MERGE` |
-| Deck rethink wave 1: shelves, ranking, labels, import, cleanup | session_01H5HwAVu8BzErcqvS3ZksYL | claude/pixelhand-lane-smart-shortcuts | `LANE-smart-shortcuts.md` ends `Lane: READY TO MERGE` |
-| Deck rethink wave 1: layout A + C | session_01H5HwAW5PpjnBb4ozFwi1fh | claude/pixelhand-lane-shell-edges | `LANE-shell-edges.md` ends `Lane: READY TO MERGE` |
+
+| Wave 1 merged (smart-shortcuts `6219d0f`, shell-edges `331b774`, polish33 `586c801`), held for build 33 | (coordinator) | local `claude/pixelhand-staging-33` (not pushed: no permission for a new branch) | merge the three lane branches into integration after "Mac build results (build 32)" |
+| Deck rethink wave 2: Actions, Ask-me step, editor, ⌘K palette | session_01H5HwAUgUAdvy3hUr7qHq7X | claude/pixelhand-lane-actions-palette | `LANE-actions-palette.md` ends `Lane: READY TO MERGE` |
+| Deck rethink wave 2: Now tab | session_01H5HwAUCty1iEW6o9EKgP1o | claude/pixelhand-lane-deck-now | `LANE-deck-now.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -314,3 +315,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Core 1550/1550 passes; the type check passes; the UI tests parse and balance.
   - **Build 32 queued.**
 - 2026-11-29 22:30 UTC (owner's 30 Nov): the owner approved the deck rethink (DECISIONS.md; `Product/Design/08-Deck-Rethink.md`; page https://claude.ai/artifact/PN8hPaS1TcmnhgUt6aP23g). Started wave 1: polish33, smart-shortcuts, shell-edges (`d680552` briefs). Wave 2 (actions-palette, deck-now) starts when smart-shortcuts merges.
+- 2026-11-29 23:35 UTC: wave 1 all READY. Following the primary: integration keeps build 32 as queued. Merged smart-shortcuts, shell-edges and polish33 on a local staging branch (one `ContextChip.swift` conflict resolved by keeping both: `DeckKeySpeech.value(...)` and `identifier`). Core 1605/1605 passes; the type check passes; the UI tests parse, balance, and have no duplicate names. Staging isn't pushed (pushing a new branch needs the owner's permission). Wave 2 started from integration plus the three lane branches (briefs `751e488`, docs only).
