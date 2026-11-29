@@ -2702,3 +2702,145 @@ If there are no P1 or P2 findings, the coordinator publishes the owner's
 review page.
 
 Status: READY FOR MAC BUILD (build 31)
+
+## Mac build results (build 31) — 2026-11-29
+
+Built from `476eac3` (build 31) on Xcode 27.2, Release, team
+`DD5AWPLT2V`. The Mac app and the iOS app build first time, with no
+fixes.
+
+**Tests:**
+- `swift test --package-path DeckHand/Core`: **1458 / 1458 pass**
+  (267 suites).
+- `swift test --scratch-path .build-local`: **480 / 480 pass**.
+- `DeckHandTests` (macOS): **8 / 8 pass**.
+
+**Install:** Mac and iPad Air 11" (M3). The first `devicectl` install
+failed with "Connection reset by peer"; the retry installed and launched.
+
+**Walks:** not run for build 31. The owner tested on the real iPad
+instead (below). The simulator walks and the Mac checklists can follow
+with the next build.
+
+## Owner testing (build 31) — 2026-11-29, real iPad Air 11" (M3)
+
+The owner went through the checklist on the iPad. The Mac session read
+TextEdit's and Notes' text over AppleScript to confirm where each edit
+landed.
+
+**Pass**
+- **A1:** reconnects by itself on launch, in under 5 s.
+- **B1 and B2:** in portrait the Type panel stays above the keyboard, in
+  Live and in Compose. The first tap in the field just places the caret,
+  with no edit menu. This is build 30's P1, fixed.
+- **B4:** the panel drags and resizes.
+- **B5:** numpad mode shows only the arrows and the numpad, full width,
+  in portrait and landscape.
+- **C1 and C2:** live sync in TextEdit; the iPad field and TextEdit are
+  identical.
+- **C3 to C6:** "XY" typed mid-word, "AB" at the very start, a space-bar
+  move then "CD", and fast typing then Accept ⇥ all landed exactly where
+  intended in TextEdit. This is build 29 bug 9, confirmed fixed.
+- **C7:** typing on both at once shows "Mac wins". Nothing is doubled,
+  and the iPad ends up with exactly the Mac's text.
+- **C8:** typing and sync in Notes; the note matches the iPad field.
+- **C9 (Safari):** a password field shows "Password field: the text stays
+  on the Mac".
+- **C10:** with the Mac locked, the banner shows and the mirror refuses
+  the lock screen. Unlocking from the iPad returns Live to TextEdit, in
+  sync.
+- **C11:** blind apps say why ("Web text is off for Claude").
+- **D1 and D2:** the joystick's speed and stop; ⇧ with the joystick
+  selects text.
+- **E1:** the loupe zooms to the field and caret in TextEdit, Notes and
+  password fields, and asks for the mirror while the Mac is locked.
+- **E2:** the Ask plan runs, and "Saved as a key on Home".
+- **E3:** the Send sheet is centred with the full Mac name and matching
+  chips; a file sent fine.
+
+**Not checked:**
+- B3: rotation with the keyboard up.
+- C8's mid-word edit in Notes.
+- Mail and Xcode.
+- Tapping the saved typed key to see it ask first.
+
+**Bugs**
+1. **P1 · security · the Mac's password shown in plain text.** When
+   unlocking the Mac from the iPad, the lock screen (`loginwindow`) was
+   treated as an ordinary blind field. The typed password showed in the
+   Live field and in the iPad keyboard's suggestion bar, so iOS may have
+   learned it. The System Settings › Users & Groups password box was also
+   not recognised as secure, and showed typed text in plain.
+   - **Fix:** treat the lock screen and System Settings password fields
+     as secure, like Safari's.
+   - **Secure entry means:** dots only, no autocorrect or suggestions,
+     nothing learned.
+   - **Also:** when the field type is unknown and the Mac is locked,
+     default to secure.
+   - **Owner advised:** change the Mac password, and reset the iPad
+     keyboard dictionary.
+2. **P2 · the Live field's status overlaps its text.**
+   - The SYNC / BLIND badge is drawn over the text and the placeholder.
+     The blind reason runs under ACCEPT ("Web text is off for Claude",
+     "Password field: the text stays on the Mac").
+   - The field's first line is clipped at the top.
+   - The placeholder overflows until the panel is resized once.
+   - **Owner-agreed direction:** move the status into the header's app
+     chip as a coloured dot plus a short word ("TextEdit · ● Sync",
+     "Claude · ● Blind"). The field gets its full width.
+3. **P2 · Universal Control counts as the front app.** When the Mac's
+   pointer moves onto the iPad, Pixel Hand targets "Universal Control":
+   sync drops, Live snaps back ("Mac wins"), and Return asks "Send Return
+   to Universal Control?".
+   - **Proposal (owner leaning yes; it must not block Universal
+     Control):** while the pointer is on another device, keep the last
+     real app as the target, pause sync, and say "Your Mac's pointer is on
+     another device".
+   - The same Return check also fires while unlocking (`loginwindow`).
+     With the lock banner up, Return should just go through.
+4. **P2 · Compose with a hardware keyboard has no visible Send.**
+   `TypePanelLayout.actions` gives `(.keysOnly, .compose)` no buttons, on
+   the grounds that Return sends, but nothing says so. The owner didn't
+   know how to send. Keep SEND (and +⏎), or show "Return sends to
+   <app>".
+5. **P2 · moving the caret in blind mode, and caret follow in sync.**
+   - In blind apps (Claude), a space-bar drag does nothing on either
+     side. The panel's arrows and the joystick move the Mac's caret, but
+     not the field's.
+   - **Ask:** in blind mode, a space-bar drag sends ← → ↑ ↓ to the Mac,
+     like the joystick does. Arrows, joystick and space-bar moves also
+     move the caret within the field's locally typed text.
+   - In sync mode, the field should show the Mac's caret and selection.
+     A ⇧-joystick selection showed on the Mac (loupe) but not in the
+     field.
+6. **P2 · the Send sheet closes itself on rotation.** Portrait →
+   landscape dismisses it. It should stay open and re-lay itself out.
+7. **P3 · a modifier tapped once and one tapped twice look the same.**
+   One tap applies ⌘ ⇧ ⌃ ⌥ to the next press only; two taps lock it.
+   Give the locked state a distinct look (filled, or a lock mark).
+8. **P3 · "Too long to send: the Mac takes up to 64 KB of text" sticks.**
+   After one paste tap it replaced the app name in the header chip until
+   an app switch. It should time out after a few seconds and not take
+   the chip.
+9. **P3 · the loupe's placement.**
+   - With the panel high up, the loupe opens above it and covers the
+     header (Mac name and buttons); it should flip below.
+   - The loupe also covers the mirror's status line.
+   - Its picture lags the text line (it's from the slower mirror; minor).
+10. **P3 · Compose in the narrow panel.** The tab reads "Com…", and the
+    placeholder "Type or dictate, then Send" runs under +⏎.
+11. **P3 · show shortcut hints only with a hardware keyboard.** Hide the
+    top bar's "⌘K" and the chips' ⌘X / ⌘C hints unless a hardware
+    keyboard is connected (or the iPad is driven from the Mac's
+    keyboard). ⌘K stays as a shortcut in the iPad's ⌘ menu.
+
+**Suggestions and owner decisions**
+- **Feature:** a "+" / search button at the end of the dock that searches
+  the Mac's apps and opens one (the old layout had an Apps section).
+- **Suggestion:** Live's numpad mode hides the field. In a sync app, a
+  one-line field would show what's being typed.
+- **Owner decision:** VoiceOver isn't a target use case for Pixel Hand.
+  Accessibility work can skip it (the status still keeps a short word,
+  not colour alone).
+
+Status: BUILT (build 31) — 11 bugs
