@@ -2063,6 +2063,121 @@ final class PixelHandUITests: XCTestCase {
 
     /// Taps the field's first character (top-leading, inside the text
     /// inset), which puts the caret at 0.
+    // MARK: - Smart shortcuts (08-Deck-Rethink §1–§5)
+
+    /// The strip: at most 6 app chips, never a Mac key, then "More",
+    /// which opens the Shortcuts sheet with search. Landscape (top) and
+    /// portrait (bottom).
+    func test37_StripEssentialsAndMore() {
+        launch()
+        guard connect() else { return }
+        let macTitles = ["Lock Screen", "Log Out", "Force Quit", "Quit", "Hide"]
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            let strip = element("ph.strip")
+            guard strip.waitForExistence(timeout: 5) else {
+                XCTFail("No strip (\(tag))")
+                continue
+            }
+            snap("strip-\(tag)")
+            let chips = strip.descendants(matching: .any).matching(identifier: "ph.strip.chip").allElementsBoundByIndex
+            // Text-editing chips can follow the app's; the app's are at most 6.
+            let appChips = chips.filter { !["Cut", "Copy", "Paste", "Undo", "Select All"].contains($0.label) }
+            XCTAssertLessThanOrEqual(appChips.count, 6, "More than 6 app chips (\(tag))")
+            for chip in appChips {
+                XCTAssertFalse(macTitles.contains(chip.label), "A Mac or More key is on the strip: \(chip.label) (\(tag))")
+            }
+            let more = element("ph.chip.more")
+            guard more.waitForExistence(timeout: 3) else {
+                XCTFail("No More chip (\(tag))")
+                continue
+            }
+            if !more.isHittable { strip.swipeLeft() }
+            more.tap()
+            let sheet = element("ph.apps.shortcuts")
+            XCTAssertTrue(sheet.waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 3), "The Shortcuts sheet has no search (\(tag))")
+            snap("more-sheet-\(tag)")
+            if search.exists {
+                search.tap()
+                app.typeText("zzzq")
+                sleep(1)
+                XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "No shortcuts match")).firstMatch.exists,
+                              "Search didn't filter (\(tag))")
+                snap("more-sheet-search-\(tag)")
+            }
+            dismissSheet()
+            sleep(1)
+        }
+    }
+
+    /// The Mac group: the header's ⋯ lists the Mac keys and opens the Mac
+    /// page, the last page, which has Lock Screen.
+    func test38_DeckMacGroup() {
+        launch()
+        guard connect() else { return }
+        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        sleep(1)
+        var opened = false
+        if tapIfExists("ph.deck.macMenu") {
+            sleep(1)
+            snap("mac-menu")
+            XCTAssertTrue(app.buttons["Lock Screen"].firstMatch.exists, "The Mac menu has no Lock Screen")
+            opened = tapIfExists("ph.deck.macPage")
+            if !opened { dismissMenu() }
+        }
+        if !opened, tapIfExists("ph.deck.edit") {
+            // Narrow headers keep the Mac group in the edit menu.
+            if tapIfExists("ph.deck.pageMenu") {
+                sleep(1)
+                opened = tapIfExists("ph.deck.macPage")
+                if !opened { dismissMenu() }
+            }
+            tapIfExists("ph.deck.done")
+        }
+        XCTAssertTrue(opened, "Couldn't open the Mac page from a header menu")
+        sleep(1)
+        snap("mac-page")
+        let lock = app.descendants(matching: .any)
+            .matching(identifier: "ph.deck.key")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Lock Screen"))
+            .firstMatch
+        XCTAssertTrue(lock.waitForExistence(timeout: 3), "The Mac page has no Lock Screen key")
+        let dots = app.descendants(matching: .any).matching(identifier: "ph.deck.pageDot").allElementsBoundByIndex
+        if let last = dots.last {
+            XCTAssertEqual(last.label, "Mac", "The Mac page isn't the last page")
+        }
+    }
+
+    /// An app page shows its essentials and a "More" key for the rest,
+    /// which opens the Shortcuts sheet. Portrait and landscape.
+    func test39_DeckAppPageMore() {
+        launch()
+        guard connect() else { return }
+        guard ensureScratchFrontmost() else { return }
+        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            snap("app-page-\(tag)")
+            let more = element("ph.deck.more")
+            guard more.waitForExistence(timeout: 3) else {
+                // An app with 12 or fewer shortcuts has no More key.
+                continue
+            }
+            if !more.isHittable { app.swipeUp() }
+            more.tap()
+            XCTAssertTrue(element("ph.apps.shortcuts").waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
+            snap("app-page-more-\(tag)")
+            dismissSheet()
+            sleep(1)
+        }
+    }
+
     private func tapFieldStart(_ field: XCUIElement) {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.0)).withOffset(CGVector(dx: 2, dy: 14)).tap()
     }

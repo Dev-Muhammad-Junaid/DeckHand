@@ -28,6 +28,8 @@ struct ContextChip: View {
     /// The spoken name when `title` is empty (a glyph-only chip such as a
     /// media key).
     var accessibilityTitle: String?
+    /// The UI-test ID (`ph.strip.chip`; the More chip is `ph.chip.more`).
+    var identifier: String = "ph.strip.chip"
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -51,7 +53,7 @@ struct ContextChip: View {
         .padding(kind == .defaultAction ? 4 : 0)
         .accessibilityLabel(accessibilityTitle ?? title)
         .accessibilityValue(chord ?? "")
-        .accessibilityIdentifier("ph.strip.chip")
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder
