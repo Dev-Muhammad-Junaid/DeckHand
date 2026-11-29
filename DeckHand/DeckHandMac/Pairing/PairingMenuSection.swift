@@ -191,13 +191,10 @@ private struct MacDeviceRowView: View {
                                     .foregroundStyle(PixelHandTheme.warning)
                             }
                         }
-                        // The live connection id, for matching against the
-                        // remote's log and spotting silent session swaps.
-                        Text("session \(connection.id.uuidString.prefix(8))")
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(PixelHandTheme.ink3)
-                            .textSelection(.enabled)
-                            .accessibilityHidden(true)
+                        // The live connection id, for matching the device's
+                        // Settings › Diagnostics and spotting a silent
+                        // session swap: on hover only, never in the panel.
+                        .help("Session \(connection.id.uuidString.prefix(8).lowercased())")
                     }
                 }
                 Spacer(minLength: PixelHandTheme.Space.xs)

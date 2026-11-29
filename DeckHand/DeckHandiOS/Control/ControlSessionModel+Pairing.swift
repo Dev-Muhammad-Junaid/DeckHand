@@ -27,6 +27,8 @@ extension ControlSessionModel {
     func startPairing(sender s: TrackpadSender) {
         let connection = self.connection
         let store = PairedMacsStore.shared
+        // Settings › Diagnostics shows the live connection id (04 §9).
+        ConnectionDiagnostics.shared.sessionID = String(connection.id.uuidString.prefix(8)).lowercased()
         let token = store.beginSession { message in
             do {
                 try await connection.send(.pairing(message))
