@@ -130,6 +130,9 @@ struct ShellHeader: View {
                 .transition(nameTransition)
             }
             .animation(PixelHandMotion.reduced(PixelHandMotion.spring, reduceMotion: reduceMotion), value: peerName)
+            // The slide is spent once the name has changed; a change from
+            // elsewhere (the sidebar, ⌘1–⌘4) just fades.
+            .onChange(of: peerName) { _, _ in nameSlide = nil }
             .offset(x: swipeOffset)
             .simultaneousGesture(pillSwipe, including: switches ? .all : .subviews)
             .layoutPriority(1)
