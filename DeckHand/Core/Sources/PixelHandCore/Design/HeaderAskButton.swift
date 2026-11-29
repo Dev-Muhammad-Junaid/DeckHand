@@ -68,9 +68,16 @@ public enum HeaderAskButton {
 
     // MARK: Size
 
-    /// The button: a 44 pt glass capsule, 12 inset, the Ask glyph, an 8 gap
-    /// and the ⌘K chord. 80 pt wide on the grid.
-    public static let width = 80.0
+    /// The word beside the Ask glyph (layout A, `08-Deck-Rethink.md` §8):
+    /// the button reads "✦ Ask", with "⌘K" after it only while a hardware
+    /// keyboard is attached.
+    public static let title = "Ask"
+
+    /// The button: a 44 pt glass capsule, 12 inset, the Ask glyph, "Ask",
+    /// an 8 gap and the ⌘K chord. 112 pt on the grid (it was 80 with the
+    /// glyph alone): the room the header plans for. Without a hardware
+    /// keyboard the chord goes and the capsule hugs "✦ Ask".
+    public static let width = 112.0
     /// When the header's row has no room for the capsule: a 44 circle.
     public static let compactWidth = 44.0
     /// What the header's row reserves for it (the button and its 8 gap).
