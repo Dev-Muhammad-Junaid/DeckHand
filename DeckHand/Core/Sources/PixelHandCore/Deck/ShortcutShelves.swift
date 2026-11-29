@@ -53,13 +53,13 @@ public enum ShortcutShelves {
                 return DeckKey(id: keyID, appearance: KeyAppearance(label: "Log Out", glyph: .pixel(id: "power")),
                                action: .shortcut(keys: ["shift", "cmd", "q"]), confirm: true)
             case .forceQuit:
-                return DeckKey(id: keyID, appearance: KeyAppearance(label: "Force Quit…", glyph: .pixel(id: "close")),
+                return DeckKey(id: keyID, appearance: KeyAppearance(label: "Force Quit", glyph: .pixel(id: "close")),
                                action: .shortcut(keys: ["option", "cmd", "escape"]))
             case .forceQuitApp:
                 return DeckKey(id: keyID, appearance: KeyAppearance(label: "Force Quit Front App", glyph: .pixel(id: "close")),
                                action: .shortcut(keys: ["option", "shift", "cmd", "escape"]), confirm: true)
             case .settings:
-                return DeckKey(id: keyID, appearance: KeyAppearance(label: "Settings…", glyph: .pixel(id: "settings")),
+                return DeckKey(id: keyID, appearance: KeyAppearance(label: "Settings", glyph: .pixel(id: "settings")),
                                action: .shortcut(keys: ["cmd", ","]))
             case .spotlight:
                 return DeckKey(id: keyID, appearance: KeyAppearance(label: "Spotlight", glyph: .pixel(id: "search")),

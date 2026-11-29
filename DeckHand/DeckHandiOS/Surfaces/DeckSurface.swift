@@ -22,7 +22,7 @@
 //
 //  Shelves (`08-Deck-Rethink.md` §2–§4): outside edit mode an app page
 //  shows its ranked essentials (at most 12, pinned first, usage-ranked on
-//  the device) and a "More…" key for the rest, which opens the Shortcuts
+//  the device) and a "More" key for the rest, which opens the Shortcuts
 //  sheet; the Context page does the same for the front app. Edit mode
 //  shows every stored key. The Mac group is the last page ("Mac") and the
 //  header's ⋯ menus (`ph.deck.macMenu`, `ph.deck.macPage`).
@@ -50,7 +50,7 @@ struct DeckSurface: View {
     @State private var isRenaming = false
     @State private var renameText = ""
     @State private var isConfirmingDelete = false
-    /// The app whose Shortcuts sheet the "More…" key opened.
+    /// The app whose Shortcuts sheet the "More" key opened.
     @State private var moreApp: InstalledAppInfo?
     /// A Mac key from the header menu waiting for "Run" (Lock Screen…).
     @State private var macConfirm: PixelHandCore.DeckKey?
@@ -692,7 +692,7 @@ struct DeckSurface: View {
     /// What a page shows outside edit mode: an app page's ranked
     /// essentials, the Context page's own keys then the front app's
     /// essentials; every other page (and every page while editing) as
-    /// stored. `more` is the app whose other shortcuts the "More…" key
+    /// stored. `more` is the app whose other shortcuts the "More" key
     /// opens, with how many there are.
     private func shelvedKeys(on page: DeckPage, editing: Bool) -> ShelvedKeys {
         let all = store.document.shownKeys(on: page, frontBundleID: session.activeBundleID, dialog: dialog)
@@ -725,7 +725,7 @@ struct DeckSurface: View {
     }
 
     private func moreKey(_ more: MoreShortcuts, size: CGFloat) -> some View {
-        DeckKey(title: "More…", glyph: PixelGlyphs.deck, chord: "\(more.count)", size: size, kind: .ghost) {
+        DeckKey(title: "More", glyph: PixelGlyphs.deck, chord: "\(more.count)", size: size, kind: .ghost) {
             GestureHaptic.light.trigger()
             moreApp = more.app
         }
@@ -734,7 +734,7 @@ struct DeckSurface: View {
     }
 
     private func moreRow(_ more: MoreShortcuts) -> some View {
-        DeckKeyRow(title: "More… (\(more.count))", glyph: PixelGlyphs.deck) {
+        DeckKeyRow(title: "More (\(more.count))", glyph: PixelGlyphs.deck) {
             GestureHaptic.light.trigger()
             moreApp = more.app
         }
@@ -877,14 +877,14 @@ private struct ReorderModifier: ViewModifier {
 }
 
 /// A page's keys after the shelves, with the menu captions and the
-/// "More…" key's target.
+/// "More" key's target.
 private struct ShelvedKeys {
     var keys: [DeckShownKey]
     var captions: [String: String] = [:]
     var more: MoreShortcuts?
 }
 
-/// The app the "More…" key opens the Shortcuts sheet for, and how many
+/// The app the "More" key opens the Shortcuts sheet for, and how many
 /// shortcuts wait there.
 private struct MoreShortcuts {
     let app: InstalledAppInfo

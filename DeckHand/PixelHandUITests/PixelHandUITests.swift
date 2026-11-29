@@ -2065,7 +2065,7 @@ final class PixelHandUITests: XCTestCase {
     /// inset), which puts the caret at 0.
     // MARK: - Smart shortcuts (08-Deck-Rethink §1–§5)
 
-    /// The strip: at most 6 app chips, never a Mac key, then "More…",
+    /// The strip: at most 6 app chips, never a Mac key, then "More",
     /// which opens the Shortcuts sheet with search. Landscape (top) and
     /// portrait (bottom).
     func test37_StripEssentialsAndMore() {
@@ -2091,13 +2091,13 @@ final class PixelHandUITests: XCTestCase {
             }
             let more = element("ph.chip.more")
             guard more.waitForExistence(timeout: 3) else {
-                XCTFail("No More… chip (\(tag))")
+                XCTFail("No More chip (\(tag))")
                 continue
             }
             if !more.isHittable { strip.swipeLeft() }
             more.tap()
             let sheet = element("ph.apps.shortcuts")
-            XCTAssertTrue(sheet.waitForExistence(timeout: 3), "More… didn't open the Shortcuts sheet (\(tag))")
+            XCTAssertTrue(sheet.waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
             let search = app.searchFields.firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 3), "The Shortcuts sheet has no search (\(tag))")
             snap("more-sheet-\(tag)")
@@ -2152,7 +2152,7 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
-    /// An app page shows its essentials and a "More…" key for the rest,
+    /// An app page shows its essentials and a "More" key for the rest,
     /// which opens the Shortcuts sheet. Portrait and landscape.
     func test39_DeckAppPageMore() {
         launch()
@@ -2171,7 +2171,7 @@ final class PixelHandUITests: XCTestCase {
             }
             if !more.isHittable { app.swipeUp() }
             more.tap()
-            XCTAssertTrue(element("ph.apps.shortcuts").waitForExistence(timeout: 3), "More… didn't open the Shortcuts sheet (\(tag))")
+            XCTAssertTrue(element("ph.apps.shortcuts").waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
             snap("app-page-more-\(tag)")
             dismissSheet()
             sleep(1)
