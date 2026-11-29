@@ -200,7 +200,8 @@ public enum DeckValidation {
             pages: pages,
             followFrontApp: document.followFrontApp,
             pinnedPageID: document.pinnedPageID.flatMap { pageIDs.contains($0) ? $0 : nil },
-            hiddenAppBundleIDs: Array(document.hiddenAppBundleIDs.filter(ActionValidation.isBundleID).prefix(maxHiddenApps))
+            hiddenAppBundleIDs: Array(document.hiddenAppBundleIDs.filter(ActionValidation.isBundleID).prefix(maxHiddenApps)),
+            shortcutCleanupVersion: document.shortcutCleanupVersion.flatMap { (0...1_000).contains($0) ? $0 : nil }
         )
     }
 }
