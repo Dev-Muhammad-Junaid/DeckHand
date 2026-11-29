@@ -269,6 +269,9 @@ extension ActionValidation.Issue {
         case .nestedSequence: "A sequence can’t contain another sequence."
         case .badDelay: "Pauses are 0 to \(ActionLimits.maxDelayMilliseconds / 1000) seconds."
         case .totalDelayTooLong: "Pauses add up to more than \(ActionLimits.maxTotalDelayMilliseconds / 1000) seconds."
+        case .badPrompt: "Type the question to ask, in up to \(AskMeStep.maxPromptLength) characters."
+        case .askOnDeviceOnly: "Questions are answered on this device before the Action runs."
+        case .tooManyQuestions: "An Action can ask at most \(AskMeStep.maxQuestions) questions."
         }
     }
 }

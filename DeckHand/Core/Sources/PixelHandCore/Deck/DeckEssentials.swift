@@ -167,7 +167,10 @@ extension DeckDocument {
             } else {
                 // Launchers, sequences, typing: the user put them here.
                 shelf = .essential
-                score = 1 + DeckSuggestionRanker.usageWeight * log2(1 + (usage[key.id] ?? 0)) + (handMade ? 1.5 : 0)
+                // Used Actions come first (§6, `ActionRanking`).
+                let used = usage[key.id] ?? 0
+                score = 1 + DeckSuggestionRanker.usageWeight * log2(1 + used) + (handMade ? 1.5 : 0)
+                    + ActionRanking.boost(for: key, usage: used)
             }
             ranked.append((index, RankedShortcut(
                 key: key, label: label, source: source, shelf: shelf, score: score,

@@ -154,6 +154,12 @@ final class DeckHandler: DomainHandler {
             case let .delay(milliseconds):
                 try? await Task.sleep(for: .milliseconds(max(0, milliseconds)))
 
+            case .ask:
+                // "Ask me" is answered on the device before it sends, and
+                // `RemoteInputValidation` refuses a sequence that still
+                // holds one, so this never runs. Stop rather than guess.
+                return .failed(reason: "Step \(index + 1) of \(total) asks a question on the device.")
+
             case let .run(inner):
                 // The Mac may have locked since the run was admitted.
                 guard LockPolicy.allows(inner, state: MacLockMonitor.shared.state) else {
