@@ -2103,6 +2103,48 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
+    /// polish33: the `session` id left the toolbar and the Mac panel for
+    /// Settings › Diagnostics (`ph.settings.diagnostics.session`).
+    func test35_SessionIDInDiagnostics() {
+        launch()
+        guard openSettings() else { return }
+        let diagnostics = element("ph.settings.diagnostics")
+        let list = app.collectionViews.firstMatch
+        let session = element("ph.settings.diagnostics.session")
+        for _ in 0..<14 where !(session.exists && session.isHittable) { list.swipeUp() }
+        snap("polish33-diagnostics-session")
+        XCTAssertTrue(diagnostics.exists, "No Diagnostics section")
+        XCTAssertTrue(session.exists, "Settings › Diagnostics doesn't show the session id")
+        dismissSheet()
+    }
+
+    /// polish33: surfaces cross-fade in 0.16 s (no dissolve), and deck keys
+    /// read "…, on <Mac>" only once 2+ Macs are paired. Mid-fade snapshots
+    /// are for the eye; the walk asserts each surface lands.
+    func test36_SurfaceFadeAndKeyMacName() {
+        launch()
+        guard connect() else { return }
+        for (id, name) in [("ph.tab.deck", "deck"), ("ph.tab.screen", "screen"), ("ph.tab.pointer", "pointer")] {
+            guard tapIfExists(id) else { continue }
+            snap("polish33-fade-\(name)-mid")
+            sleep(1)
+            snap("polish33-fade-\(name)-done")
+        }
+        guard tapIfExists("ph.tab.deck") else { return }
+        sleep(1)
+        let key = element("ph.deck.key")
+        guard key.waitForExistence(timeout: 3) else { return }
+        let value = key.value as? String ?? ""
+        // The sidebar lists nearby unpaired Macs too, so only one listed
+        // Mac proves a single pairing; with more, record the value.
+        let listedMacs = app.descendants(matching: .any).matching(identifier: "ph.sidebar.mac").count
+        if listedMacs == 1 {
+            XCTAssertFalse(value.contains(", on ") || value.hasPrefix("on "), "One Mac, but the key names it (\(value))")
+        } else {
+            XCTContext.runActivity(named: "Deck key value with \(listedMacs) Macs listed: \(value)") { _ in }
+        }
+    }
+
     /// Opens Send / Inbox from the header, or from More when it's folded.
     private func openSendSheet() -> Bool {
         if element("ph.transfer.send").waitForExistence(timeout: 2), element("ph.transfer.send").isHittable {

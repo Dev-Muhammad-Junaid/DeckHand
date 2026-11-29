@@ -11,6 +11,8 @@ import SwiftUI
 
 struct ControlToolbar: ToolbarContent {
     let peerName: String
+    /// The live connection. Its id is shown in Settings › Diagnostics,
+    /// not here (04 §9).
     let connectionID: UUID
     /// The approval state the root view shows, after timeout mapping.
     let authStatus: String
@@ -48,13 +50,6 @@ struct ControlToolbar: ToolbarContent {
                         .foregroundStyle(.secondary)
                     RemoteLinkBadge() // Network lane (S13): "Wired" over a USB cable
                 }
-                // Surface the live connection id so the session can be
-                // matched against the Mac and a silent session swap is
-                // visible in the UI.
-                Text("session \(connectionID.uuidString.prefix(8))")
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
             }
         }
         ToolbarItem(placement: .topBarTrailing) {

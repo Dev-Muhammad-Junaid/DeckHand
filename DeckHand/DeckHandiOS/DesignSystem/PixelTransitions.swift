@@ -41,11 +41,18 @@ extension PixelHandMotion {
         }
     }
 
-    /// Surface and Mac switches: the dissolve's 280 ms linear threshold, or
-    /// the 160 ms cross-fade under Reduce Motion.
+    /// Onboarding and Pro unlocked: the dissolve's 280 ms linear
+    /// threshold, or the 160 ms cross-fade under Reduce Motion.
     static func dissolve(reduceMotion: Bool) -> Animation {
         animation(for: .dissolve, reduceMotion: reduceMotion) ?? reducedFade
     }
+
+    /// Pointer ⇄ Screen ⇄ Deck: a plain 160 ms cross-fade on every device
+    /// (`08-Deck-Rethink.md` §9). Pair with `.opacity`.
+    static let surfaceSwitch: Animation = {
+        let timing = PixelTransitionPlan.timing(PixelMoment.surfaceSwitch, reduceMotion: false)
+        return .easeInOut(duration: timing.duration)
+    }()
 }
 
 // MARK: - Pixel dissolve

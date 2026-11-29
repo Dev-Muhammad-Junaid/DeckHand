@@ -38,6 +38,8 @@ struct DeckKey: View {
     let action: () -> Void
 
     @Environment(\.colorScheme) private var scheme
+    /// "…, on <Mac>" once 2+ Macs are paired (`DeckKeySpeech`).
+    @Environment(\.deckTargetMacName) private var targetMacName
 
     var body: some View {
         Button(action: action) {
@@ -101,7 +103,7 @@ struct DeckKey: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(title + (asksFirst ? ", asks first" : ""))
-        .accessibilityValue(chord ?? "")
+        .accessibilityValue(DeckKeySpeech.value(chord: chord, macName: targetMacName))
         .accessibilityActions {
             if kind == .editing, let onRemove {
                 Button("Remove \(title)", action: onRemove)
@@ -146,6 +148,9 @@ struct DeckKeyRow: View {
     var tint: Color?
     let action: () -> Void
 
+    /// "…, on <Mac>" once 2+ Macs are paired (`DeckKeySpeech`).
+    @Environment(\.deckTargetMacName) private var targetMacName
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: PixelHandTheme.Space.md) {
@@ -174,7 +179,7 @@ struct DeckKeyRow: View {
         .buttonStyle(ChipPressStyle())
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel(title)
-        .accessibilityValue(chord ?? "")
+        .accessibilityValue(DeckKeySpeech.value(chord: chord, macName: targetMacName))
         .accessibilityIdentifier("ph.deck.key")
     }
 }

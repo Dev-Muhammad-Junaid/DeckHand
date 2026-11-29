@@ -189,6 +189,11 @@ struct PixelHandShell: View {
         .environment(\.typePanel, typePanel)
         // Build 31 bug 11: shortcut hints only with a hardware keyboard.
         .environment(\.showsShortcutHints, ShortcutHints.shows(hardwareKeyboard: typePanel.hardwareKeyboardAttached))
+        // Deck keys and chips say "…, on <Mac>" once 2+ Macs are paired.
+        .environment(\.deckTargetMacName, DeckKeySpeech.targetMacName(
+            current: peerName,
+            pairedMacCount: MacSwitcher.shared.listings.filter(\.isPaired).count
+        ))
         .duoHingeStatus($hingeStatus)
         .sheet(isPresented: $isAskPresented) {
             AskSheet(session: session, macName: peerName)
@@ -1101,11 +1106,12 @@ struct PixelHandShell: View {
         let margin = margin ?? CGFloat(plan.metrics.margin)
         ZStack {
             if let sender = session.sender {
-                // UX-017: surfaces swap with the pixel dissolve (a fade
-                // under Reduce Motion).
+                // Surfaces swap with a 0.16 s cross-fade on every device
+                // (`08-Deck-Rethink.md` §9); the pixel effects are kept
+                // for the big moments.
                 surfaceView(centre, sender: sender, plan: plan, margin: margin)
                     .id(centre)
-                    .transition(.pixelDissolve(reduceMotion: reduceMotion, isCompact: horizontalSizeClass == .compact))
+                    .transition(.opacity)
             } else {
                 connectingSurface
                     .padding(.horizontal, margin)
@@ -1114,7 +1120,7 @@ struct PixelHandShell: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Connecting → connected powers the surface on.
         .powerOn(when: session.sender != nil)
-        .animation(PixelHandMotion.dissolve(reduceMotion: reduceMotion), value: centre)
+        .animation(PixelHandMotion.surfaceSwitch, value: centre)
         // The floating screen tile on Pointer and Deck (the Screen surface
         // docks it in its own pane).
         .floatingScreenTile(session: session, isShown: centre != .screen)

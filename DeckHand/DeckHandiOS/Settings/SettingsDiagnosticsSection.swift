@@ -31,6 +31,15 @@ struct SettingsDiagnosticsSection: View {
             if diagnostics.macName != nil {
                 LabeledContent("Link", value: link.current?.displayName ?? "Unknown")
                 LabeledContent("Round trip", value: diagnostics.roundTripMs.map { "\($0) ms" } ?? "Measuring")
+                if let sessionID = diagnostics.sessionID {
+                    // The live connection id, for matching the Mac's log.
+                    LabeledContent("Session") {
+                        Text(sessionID)
+                            .font(.body.monospaced())
+                            .textSelection(.enabled)
+                    }
+                    .accessibilityIdentifier("ph.settings.diagnostics.session")
+                }
                 if link.isAway {
                     LabeledContent("Mirror quality", value: "Away (VPN or slow link)")
                 }
