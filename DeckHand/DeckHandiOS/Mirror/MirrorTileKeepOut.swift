@@ -36,6 +36,11 @@ enum MirrorTileKeepOutPart: Hashable {
     /// page on screen (VQ-098). At the Huge band, where it fills the page,
     /// the tile steps aside when nothing is clear.
     case deckEmptyState
+    /// The shell's header (the Mac's name and its buttons). Only the Type
+    /// panel's loupe reads it (build 31 bug 9); the tile doesn't.
+    case shellHeader
+    /// The mirror pane's status line. Only the loupe reads it.
+    case mirrorStatus
 }
 
 @MainActor
@@ -58,6 +63,18 @@ final class MirrorTileKeepOut {
     func withdraw(_ part: MirrorTileKeepOutPart, owner: AnyObject, reporter: UUID) {
         var next = frames
         if next.withdraw(part, owner: ObjectIdentifier(owner), reporter: reporter) { frames = next }
+    }
+
+    /// The frames reported for `parts`, in window (global) points, for the
+    /// session `owner` belongs to: what the Type panel's loupe keeps clear
+    /// of (build 31 bug 9).
+    func frames(_ parts: [MirrorTileKeepOutPart], for owner: AnyObject?) -> [CGRect] {
+        guard let owner else { return [] }
+        let key = ObjectIdentifier(owner)
+        return parts.compactMap { part in
+            guard let rect = frames.frame(part, owner: key), !rect.isEmpty else { return nil }
+            return rect
+        }
     }
 
     /// The pad (the tile's home anchor), the areas to avoid, and whether
@@ -134,7 +151,19 @@ private struct MirrorTileKeepOutReporter: ViewModifier {
     }
 }
 
+/// Stands in for a session that isn't there yet, so a reporter keeps one
+/// identity (it reports nothing while it stands in).
+private final class NoKeepOutOwner {
+    static let shared = NoKeepOutOwner()
+}
+
 extension View {
+    /// Reports this view's frame for the Type panel's loupe to keep clear
+    /// of (build 31 bug 9), while `owner` (the session's sender) exists.
+    func loupeKeepClear(_ part: MirrorTileKeepOutPart, owner: AnyObject?) -> some View {
+        mirrorTileKeepOut(part, owner: owner ?? NoKeepOutOwner.shared, isActive: owner != nil)
+    }
+
     /// Reports this view's frame as an area the floating screen tile keeps
     /// clear of, for the session that `owner` (its `TrackpadSender`) belongs to.
     /// `isActive: false` withdraws the area while the view stays on screen

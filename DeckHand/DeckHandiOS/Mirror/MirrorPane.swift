@@ -315,6 +315,8 @@ struct MirrorPane: View {
                     candidates: MirrorPaneChrome.stripCandidates(status.items)
                 )
                 .layoutPriority(1)
+                // Build 31 bug 9: the Type panel's loupe keeps clear of it.
+                .loupeKeepClear(.mirrorStatus, owner: session.sender)
                 Spacer(minLength: 0)
                 if let badge = cursorBadge {
                     MirrorCursorBadgeView(badge: badge) {

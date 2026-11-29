@@ -84,6 +84,7 @@ final class LiveTextSync {
     // MARK: From the Mac
 
     func receive(_ state: FocusedTextState) {
+        if readability != state.readable { readability = state.readable }
         run(reconciler.receive(state, now: Self.now()))
     }
 
@@ -126,6 +127,7 @@ final class LiveTextSync {
     func reset() {
         reconciler.reset()
         if let pauseReason { reconciler.pause(reason: pauseReason) }
+        readability = nil
         outbox.removeAll()
         display?.becameBlind()
         refreshBadge()

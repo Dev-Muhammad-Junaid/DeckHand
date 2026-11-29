@@ -33,7 +33,8 @@ public struct TypePanelLayout: Sendable, Hashable {
         /// Header, field, actions, arrows and keys.
         case full
         /// A hardware keyboard types: the field holds focus to take the
-        /// keys; no action column.
+        /// keys. Live keeps Accept; Compose keeps +⏎ and Send (build 31
+        /// bug 4: with nothing on screen, nobody knew Return sends).
         case keysOnly
     }
 
@@ -178,6 +179,10 @@ public struct TypePanelLayout: Sendable, Hashable {
     public let actionCells: [ActionCell]
     /// Lines the field shows before it scrolls.
     public let fieldLines: Int
+    /// The numpad is on and a row above it shows the field: Compose's
+    /// draft, or (build 31 suggestion) synced Live's one line of the
+    /// Mac's text, so you see what the numpad types.
+    public let showsFieldRow: Bool
     /// The side margin of the window.
     public let margin: Double
 
@@ -208,6 +213,8 @@ public struct TypePanelLayout: Sendable, Hashable {
     ///     room shrinks to it (never below the range's minimum).
     ///   - showsNumpad: the numpad is on.
     ///   - mode: Live or Compose (the action column differs).
+    ///   - liveLine: Live shows the Mac's text (synced): with the numpad
+    ///     on, a one-line field shows above it.
     public init(
         width: Double,
         height: Double,
@@ -217,7 +224,8 @@ public struct TypePanelLayout: Sendable, Hashable {
         panelHeight: Double? = nil,
         roomHeight: Double? = nil,
         showsNumpad: Bool = false,
-        mode: TypeMode = .live
+        mode: TypeMode = .live,
+        liveLine: Bool = false
     ) {
         let metrics = LayoutMetrics(width: width, height: height)
         margin = metrics.margin
@@ -232,7 +240,8 @@ public struct TypePanelLayout: Sendable, Hashable {
         headerRows = showsHeader ? (panel >= Self.oneRowHeaderMinimumWidth ? 1 : 2) : 0
         showsAppName = panel >= Self.appNameMinimumWidth || headerRows == 2
 
-        let spec = Spec(inner: max(0, panel - 2 * Self.padding), body: body, mode: mode, numpad: showsNumpad)
+        let spec = Spec(inner: max(0, panel - 2 * Self.padding), body: body, mode: mode, numpad: showsNumpad, liveLine: liveLine)
+        showsFieldRow = spec.fieldRow
         let chrome = 2 * Self.padding + (showsHeader
             ? Double(headerRows) * Self.headerHeight + Self.headerSpacing * Double(headerRows)
             : 0)
@@ -277,6 +286,7 @@ extension TypePanelLayout {
         let body: Body
         let mode: TypeMode
         let numpad: Bool
+        var liveLine = false
 
         typealias Plan = (arrangement: Arrangement, arrowShape: ArrowCluster.Shape, blocks: [Block: Grid], actions: [ActionCell])
 
@@ -289,13 +299,14 @@ extension TypePanelLayout {
         /// keyboard (`keysOnly`) Live keeps Accept ⇥ (build 28 bug 1,
         /// OT-13: the iPhone with a keyboard attached had none, so the
         /// Mac's inline suggestion couldn't be taken with a tap); Compose
-        /// has none there (Return sends from the hardware keyboard).
+        /// keeps +⏎ and Send (build 31 bug 4: it had none, on the grounds
+        /// that Return sends, and nothing said so).
         var actions: [Action] {
             switch (body, mode) {
             case (.full, .live): [.accept, .paste]
             case (.full, .compose): [.sendReturn, .send]
             case (.keysOnly, .live): [.accept]
-            case (.keysOnly, .compose): []
+            case (.keysOnly, .compose): [.sendReturn, .send]
             }
         }
 
@@ -337,7 +348,12 @@ extension TypePanelLayout {
             (inner - gap) / 8 >= minCell - 0.001
         }
 
-        private var composeDraftRow: Bool { numpad && mode == .compose }
+        /// A field row above the numpad: Compose's draft (with +⏎ and
+        /// Send), or synced Live's one line (no buttons: Accept and Paste
+        /// stay with the keys).
+        var fieldRow: Bool { numpad && (mode == .compose || liveLine) }
+        private var composeDraftRow: Bool { fieldRow }
+        private var rowActions: [Action] { mode == .compose ? actions : [] }
 
         /// The body heights this panel may take.
         var bodyRange: ClosedRange<Double> {
@@ -448,7 +464,9 @@ extension TypePanelLayout {
             var y = 0.0
             if composeDraftRow {
                 // Compose: the draft the numpad writes into, with +⏎ and
-                // Send beside it, one row.
+                // Send beside it, one row. Synced Live: the Mac's text, one
+                // line, the whole width.
+                let actions = rowActions
                 let count = Double(actions.count)
                 let cell = count > 0 ? max(minCell, min(row, (inner - fieldMin - gap) / count)) : 0
                 let actionsWidth = count * cell

@@ -55,6 +55,20 @@ public enum TypeMode: String, Sendable, Hashable, CaseIterable, Codable {
         }
     }
 
+    /// The placeholder for a field this wide (build 31 bug 10): in a
+    /// narrow panel Compose's runs under +⏎, so it shortens.
+    public func placeholder(fieldWidth: Double) -> String {
+        guard fieldWidth.isFinite, fieldWidth < Self.shortPlaceholderWidth else { return placeholder }
+        switch self {
+        case .live: return placeholder
+        case .compose: return "Type, then Send"
+        }
+    }
+
+    /// Below this field width (points, with the field's 12 pt sides)
+    /// Compose's placeholder shortens.
+    public static let shortPlaceholderWidth: Double = 236
+
     /// The stored mode, or Live when nothing (or something unknown) is
     /// stored: the panel remembers the last mode.
     public static func restored(_ raw: String?) -> TypeMode {

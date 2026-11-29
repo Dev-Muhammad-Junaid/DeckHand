@@ -54,6 +54,11 @@ public struct PanelRect: Sendable, Hashable, Codable {
     public var maxY: Double { y + height }
     public var midX: Double { x + width / 2 }
     public var midY: Double { y + height / 2 }
+
+    /// The two overlap by more than an edge.
+    public func intersects(_ other: PanelRect) -> Bool {
+        minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY
+    }
 }
 
 /// The window's orientation, for remembering one place per orientation.
@@ -409,16 +414,51 @@ public struct TypePanelGeometry: Sendable, Hashable {
     /// panel, as wide as it, above it when there's room (the panel usually
     /// rides on the keyboard or the dock), else below it, else over the
     /// panel's top (the room is too short for both). `nil` with no room.
-    public func loupeFrame(panel: PanelRect) -> PanelRect? {
+    ///
+    /// `keepClear` (build 31 bug 9): what the loupe must not cover, in the
+    /// same space: the shell's header (the Mac's name and its buttons) and
+    /// the mirror's status line. With the panel parked near the top, above
+    /// it would cover the header, so the loupe flips below; it is squeezed
+    /// (never under its minimum) before it covers either. Only when no
+    /// place is clear does it fall back to the rule above.
+    public func loupeFrame(panel: PanelRect, keepClear: [PanelRect] = []) -> PanelRect? {
         guard room.width > 0, room.height > 0, panel.width > 0 else { return nil }
         let height = Self.loupeHeight(panelWidth: panel.width)
         let above = panel.minY - room.minY - Self.gap
         let below = room.maxY - panel.maxY - Self.gap
+        let obstacles = keepClear.filter { $0.width > 0 && $0.height > 0 && $0.minX.isFinite && $0.minY.isFinite }
+        func clear(_ rect: PanelRect) -> Bool {
+            !obstacles.contains { $0.intersects(rect) }
+        }
+        func aboveFrame(_ h: Double) -> PanelRect {
+            PanelRect(x: panel.x, y: panel.minY - Self.gap - h, width: panel.width, height: h)
+        }
+        func belowFrame(_ h: Double) -> PanelRect {
+            PanelRect(x: panel.x, y: panel.maxY + Self.gap, width: panel.width, height: h)
+        }
+        if !obstacles.isEmpty {
+            var candidates: [PanelRect] = []
+            if above >= height { candidates.append(aboveFrame(height)) }
+            if below >= height { candidates.append(belowFrame(height)) }
+            // Squeezed to clear an obstacle: as tall as fits between the
+            // panel and the nearest obstacle (or the room's edge).
+            let ceiling = obstacles
+                .filter { $0.maxY <= panel.minY - Self.gap && $0.maxX > panel.minX && $0.minX < panel.maxX }
+                .map(\.maxY).max() ?? room.minY
+            let floor = obstacles
+                .filter { $0.minY >= panel.maxY + Self.gap && $0.maxX > panel.minX && $0.minX < panel.maxX }
+                .map(\.minY).min() ?? room.maxY
+            let aboveRoom = min(height, panel.minY - Self.gap - max(room.minY, ceiling))
+            let belowRoom = min(height, min(room.maxY, floor) - panel.maxY - Self.gap)
+            if aboveRoom >= Self.loupeMinimumHeight { candidates.append(aboveFrame(aboveRoom)) }
+            if belowRoom >= Self.loupeMinimumHeight { candidates.append(belowFrame(belowRoom)) }
+            if let first = candidates.first(where: clear) { return first }
+        }
         if above >= height {
-            return PanelRect(x: panel.x, y: panel.minY - Self.gap - height, width: panel.width, height: height)
+            return aboveFrame(height)
         }
         if below >= height {
-            return PanelRect(x: panel.x, y: panel.maxY + Self.gap, width: panel.width, height: height)
+            return belowFrame(height)
         }
         // Squeeze into whichever side has more, never under the minimum;
         // past that it overlaps the panel's top edge.

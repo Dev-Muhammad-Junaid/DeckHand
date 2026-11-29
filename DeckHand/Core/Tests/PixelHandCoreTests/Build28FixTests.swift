@@ -284,7 +284,7 @@ struct LiveAcceptEverywhereTests {
         }
     }
 
-    @Test("With a hardware keyboard Live has Accept alone, spanning the column; Compose has none")
+    @Test("With a hardware keyboard Live has Accept alone, spanning the column; Compose keeps +⏎ and Send (build 31 bug 4)")
     func hardware() {
         let live = TypePanelLayout(width: 402, height: 874, keyboard: .hardware, mode: .live)
         #expect(live.body == .keysOnly)
@@ -293,8 +293,8 @@ struct LiveAcceptEverywhereTests {
             #expect(live.actionCells.first?.rowSpan == 2)
         }
         let compose = TypePanelLayout(width: 402, height: 874, keyboard: .hardware, mode: .compose)
-        #expect(compose.actionCells.isEmpty)
-        #expect(!compose.shows(.actions))
+        #expect(compose.actionCells.map(\.action) == [.sendReturn, .send])
+        #expect(compose.shows(.actions))
         // On screen nothing changes: Accept and Paste, one row each.
         let screen = TypePanelLayout(width: 1180, height: 820, keyboard: .software, keyboardOverlap: 400, panelWidth: 720, mode: .live)
         #expect(screen.actionCells.map(\.action) == [.accept, .paste])
