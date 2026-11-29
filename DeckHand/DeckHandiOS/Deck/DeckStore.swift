@@ -10,6 +10,9 @@
 //  and the app grid's pinned and hidden apps). Those keys are left as they
 //  were, so an older build still finds its chips.
 //
+//  Then, once per document, the shortcut cleanup (`DeckMigration
+//  .cleanUpShortcuts`, `08-Deck-Rethink.md` §5).
+//
 //  No UI here: today's chips read and edit it through `ShortcutStore`;
 //  the Deck 2 UI (UX-020) builds on `document` and `update(_:)`.
 //
@@ -53,7 +56,16 @@ final class DeckStore: ObservableObject {
             try? FileManager.default.removeItem(at: backup)
             try? FileManager.default.copyItem(at: fileURL, to: backup)
         }
-        if plan.needsSave { save() }
+        var needsSave = plan.needsSave
+        // The one-time shortcut cleanup (08-Deck-Rethink §5): Mac keys to
+        // the Mac page, short labels, More. Counts only in the log.
+        if DeckMigration.needsShortcutCleanup(document) {
+            let (cleaned, report) = DeckMigration.cleanUpShortcuts(document)
+            document = cleaned
+            needsSave = true
+            DeckHandLog.app.info("Deck shortcut cleanup: \(report.movedToMac, privacy: .public) to Mac, \(report.relabelled, privacy: .public) relabelled, \(report.inMore, privacy: .public) in More")
+        }
+        if needsSave { save() }
     }
 
     static var defaultFileURL: URL? {

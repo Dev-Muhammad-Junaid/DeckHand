@@ -68,7 +68,8 @@ struct QuickActionsBar: View {
         // surfaced — so a Chrome user keeps quick access to e.g. New Tab
         // while also seeing Cut / Copy / Paste in the same row.
         let cap = hasAuxiliaryEditRow ? 3 : maxContextualChips
-        return Array(store.bindings(for: bundleID).prefix(cap))
+        // Ranked essentials, never Mac keys (08-Deck-Rethink §2).
+        return store.stripBindings(for: bundleID, appName: activeApp?.displayName, limit: cap)
     }
 
     /// True when either the text-edit row or the numpad row is visible.
@@ -272,6 +273,7 @@ struct QuickActionsBar: View {
                 ForEach(contextualBindings) { binding in
                     ShortcutChip(binding: binding, colorScheme: colorScheme) {
                         GestureHaptic.medium.trigger()
+                        store.recordPress(bundleID: binding.bundleID, keyID: binding.id)
                         return await sender.sendConfirmed(
                             .appShortcut(bundleID: binding.bundleID, keys: binding.keys)
                         )
