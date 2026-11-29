@@ -3,8 +3,9 @@
 //  DeckHandiOS – Shell
 //
 //  The right column's own controls (OR-06): the Deck | Ask switch with the
-//  collapse button beside it, and the slim edge handle the column leaves
-//  when collapsed. The rules (which arrangements have the column, which can
+//  collapse button beside it (portrait only since layout A), and the edge
+//  handle shared by both sides of the landscape window (`EdgeHandle`,
+//  `08-Deck-Rethink.md` §8). The rules (which arrangements have the column, which can
 //  collapse it, the per-arrangement memory) are `RightColumnPlan` and
 //  `RightColumnMemory` in Core; the shell lays these out.
 //
@@ -13,12 +14,17 @@
 //  ease-out); under Reduce Motion they change at once.
 //
 
+import PixelHandCore
 import SwiftUI
 
-/// Deck | Ask, then the collapse button where the arrangement allows it.
+/// Deck | Ask, then the collapse button where the arrangement allows it
+/// (portrait). In landscape (`swipeCloses`) the row has no button: swiping
+/// it toward the trailing edge collapses the column, and VoiceOver gets
+/// "Hide the column" on each segment (layout A).
 struct RightColumnSwitch: View {
     @Binding var mode: RightColumnMode
     let canCollapse: Bool
+    var swipeCloses = false
     let onCollapse: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -45,6 +51,8 @@ struct RightColumnSwitch: View {
             }
         }
         .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
+        .contentShape(Rectangle())
+        .edgeSwipeOut(.trailing, isEnabled: swipeCloses, announces: false, onClose: onCollapse)
     }
 
     private func segment(_ item: RightColumnMode) -> some View {
@@ -80,42 +88,140 @@ struct RightColumnSwitch: View {
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(item == .deck ? "ph.column.deck" : "ph.column.ask")
+        .modifier(CloseColumnAction(isEnabled: swipeCloses, onClose: onCollapse))
     }
 }
 
-/// The collapsed column: a slim capsule on the trailing edge with a
-/// chevron, and a 44 pt touch target. A tap brings the column back.
+/// One edge handle (layout A, `08-Deck-Rethink.md` §8), the same on both
+/// sides of the iPad landscape window: a thin accent bar centred on the
+/// edge with a 44 pt touch target. Tap it, or swipe in from it, to open the
+/// panel on its side (the Macs sidebar on the leading edge, the right
+/// column on the trailing edge). The open panel closes by swiping it back
+/// out (`EdgeSwipeOut`). The rules are `EdgeHandlePlan` in Core.
 ///
-/// Owner testing, build 24 (OT-4): the old bar was `raised` on the canvas
-/// (about 1.1:1) and disappeared into it. Now the edge is `accent` over
-/// an `accentTint` fill with the chevron in `accentInk`, each 3:1 or
-/// better against what's behind it in light, dark and high contrast
-/// (`ContrastAudit.rightColumnHandle`).
-struct RightColumnHandle: View {
-    let mode: RightColumnMode
-    let onExpand: () -> Void
+/// Contrast (OT-4): the bar is `accent` on the canvas, 3:1 or better in
+/// light, dark and high contrast (`ContrastAudit.rightColumnHandle`).
+struct EdgeHandle: View {
+    let side: EdgeSide
+    let onOpen: () -> Void
 
     var body: some View {
-        Button(action: onExpand) {
+        Button(action: open) {
             Capsule()
-                .fill(PixelHandTheme.accentTint)
-                .overlay(
-                    Capsule().strokeBorder(PixelHandTheme.accent, lineWidth: CGFloat(RightColumnPlan.handleStroke))
-                )
-                .overlay(
-                    PHGlyph(glyph: PixelGlyphs.chevronLeft, pitch: 1.6)
-                        .foregroundStyle(PixelHandTheme.accentInk)
-                )
-                .frame(width: CGFloat(RightColumnPlan.handleWidth), height: CGFloat(RightColumnPlan.handleHeight))
-                .frame(width: CGFloat(RightColumnPlan.handleWidth))
-                .frame(maxHeight: .infinity)
-                // The touch target reaches past the slim bar to 44 pt.
-                .contentShape(Rectangle().inset(by: -CGFloat(RightColumnPlan.handleHitWidth - RightColumnPlan.handleWidth) / 2))
+                .fill(PixelHandTheme.accent)
+                .frame(width: CGFloat(EdgeHandlePlan.barWidth), height: CGFloat(EdgeHandlePlan.barHeight))
+                .frame(width: CGFloat(EdgeHandlePlan.hitWidth), height: CGFloat(EdgeHandlePlan.hitHeight))
+                .contentShape(Rectangle())
         }
         .buttonStyle(ChipPressStyle())
-        .phosphorFocusable(cornerRadius: CGFloat(RightColumnPlan.handleWidth) / 2)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 8)
+                .onEnded { value in
+                    if EdgeHandlePlan.action(
+                        side: side,
+                        translationX: Double(value.translation.width),
+                        translationY: Double(value.translation.height),
+                        isOpen: false
+                    ) == .open {
+                        open()
+                    }
+                }
+        )
+        .phosphorFocusable(cornerRadius: CGFloat(EdgeHandlePlan.barWidth) / 2)
+        .accessibilityLabel(EdgeHandlePlan.label(side))
+        .accessibilityIdentifier(EdgeHandlePlan.identifier(side))
+    }
+
+    private func open() {
+        GestureHaptic.light.trigger()
+        onOpen()
+    }
+}
+
+/// The open panel's way back out: a sideways swipe toward its edge closes
+/// it (`EdgeHandlePlan.action`), and VoiceOver gets a named action that
+/// does the same.
+struct EdgeSwipeOut: ViewModifier {
+    let side: EdgeSide
+    let isEnabled: Bool
+    /// Adds the VoiceOver action here (off where the caller puts it on
+    /// its own elements).
+    var announces = true
+    let onClose: () -> Void
+
+    func body(content: Content) -> some View {
+        if isEnabled && announces {
+            swipe(content)
+                .accessibilityAction(named: Text(EdgeHandlePlan.closeActionName(side))) {
+                    onClose()
+                }
+        } else if isEnabled {
+            swipe(content)
+        } else {
+            content
+        }
+    }
+
+    private func swipe(_ content: Content) -> some View {
+        content
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 16)
+                    .onEnded { value in
+                        if EdgeHandlePlan.action(
+                            side: side,
+                            translationX: Double(value.translation.width),
+                            translationY: Double(value.translation.height),
+                            isOpen: true
+                        ) == .close {
+                            GestureHaptic.light.trigger()
+                            onClose()
+                        }
+                    }
+            )
+    }
+}
+
+/// VoiceOver's "Hide the column" on the column's own controls.
+private struct CloseColumnAction: ViewModifier {
+    let isEnabled: Bool
+    let onClose: () -> Void
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.accessibilityAction(named: Text(EdgeHandlePlan.closeActionName(.trailing)), onClose)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Swiping this open panel toward `side`'s edge closes it.
+    func edgeSwipeOut(_ side: EdgeSide, isEnabled: Bool = true, announces: Bool = true, onClose: @escaping () -> Void) -> some View {
+        modifier(EdgeSwipeOut(side: side, isEnabled: isEnabled, announces: announces, onClose: onClose))
+    }
+}
+
+/// Portrait's bottom-right button while the column beside the pad is
+/// collapsed: it brings the column back (portrait has no edge handles).
+/// The same glass circle and spot as the Ask circle it stands in for.
+struct ShowColumnCircleButton: View {
+    let mode: RightColumnMode
+    var size: CGFloat = PixelHandTheme.ControlHeight.dock
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            PHGlyph(glyph: PixelGlyphs.sidebar, pitch: PixelPitch.tabBar)
+                .foregroundStyle(PixelHandTheme.ink)
+                .frame(width: size, height: size)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .phGlass(in: Circle(), interactive: true)
+        .phosphorFocusable(cornerRadius: size / 2)
         .accessibilityLabel(mode == .ask ? "Show Ask" : "Show the deck")
-        .accessibilityHint("Opens the column beside the canvas")
+        .accessibilityHint("Opens the column beside the pad")
         .accessibilityIdentifier("ph.column.expand")
     }
 }

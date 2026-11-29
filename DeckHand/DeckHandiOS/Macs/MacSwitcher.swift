@@ -310,6 +310,22 @@ final class MacSwitcher {
         return true
     }
 
+    /// Whether the header's Mac pill swipes between Macs: two or more in
+    /// reach (`MacPillSwitchPlan`, layout C).
+    var pillSwitches: Bool {
+        MacPillSwitchPlan.canSwitch(listings)
+    }
+
+    /// The Mac pill's swipe and its "Next Mac"/"Previous Mac" actions: the
+    /// next (1) or previous (-1) Mac in list order, wrapping. Returns
+    /// `false` when there is no other Mac in reach.
+    @discardableResult
+    func pillStep(by step: Int) -> Bool {
+        guard let next = MacPillSwitchPlan.target(from: machine.focusedDeviceID, step: step, in: listings) else { return false }
+        request(next.deviceID)
+        return true
+    }
+
     /// The trackpad's three-finger swipe. Returns `true` when it switched
     /// Macs, so the trackpad doesn't also send the Spaces swipe.
     func handleTrackpadGesture(_ gesture: MultiFingerGesture) -> Bool {
