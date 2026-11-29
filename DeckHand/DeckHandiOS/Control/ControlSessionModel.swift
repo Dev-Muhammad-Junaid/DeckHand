@@ -429,13 +429,19 @@ final class ControlSessionModel {
         case let .deck(.appMenuShortcutsResponse(bundleID, shortcuts)):
             // A reply the deck's suggestions asked for isn't imported (UX-021).
             if DeckSuggestionsModel.shared.claim(bundleID: bundleID, shortcuts: shortcuts) { break }
-            let added = ShortcutStore.shared.importBindings(shortcuts, for: bundleID)
+            // Filtered through the shelves (08-Deck-Rethink §1): Mac keys
+            // to the Mac page, the rest ranked onto the app page or More.
+            let appName = installedApps.first { $0.bundleID == bundleID }?.displayName
+            let result = ShortcutStore.shared.importBindings(shortcuts, for: bundleID, appName: appName)
             NotificationCenter.default.post(
                 name: .appMenuShortcutsImported,
                 object: nil,
                 userInfo: [
                     "bundleID": bundleID,
-                    "added": added,
+                    "added": result.total,
+                    "toApp": result.toApp,
+                    "toMore": result.toMore,
+                    "toMac": result.toMac,
                     "total": shortcuts.count
                 ]
             )

@@ -19,6 +19,13 @@
 //  Suggestions (UX-021, D7): under an app page's grid (and the Context
 //  page's, for the front app), `DeckSuggestionsPanel` offers ghost keys
 //  from the app's real menus, ranked on the device.
+//
+//  Shelves (`08-Deck-Rethink.md` §2–§4): outside edit mode an app page
+//  shows its ranked essentials (at most 12, pinned first, usage-ranked on
+//  the device) and a "More" key for the rest, which opens the Shortcuts
+//  sheet; the Context page does the same for the front app. Edit mode
+//  shows every stored key. The Mac group is the last page ("Mac") and the
+//  header's ⋯ menus (`ph.deck.macMenu`, `ph.deck.macPage`).
 //  Spec: `04-Interaction-Model.md` §2 Deck, §6; board "Deck", "Deck editor
 //  (1.2)", "Deck at AX3", "Free tier".
 //
@@ -32,6 +39,7 @@ struct DeckSurface: View {
 
     @ObservedObject private var model = DeckSurfaceModel.shared
     @ObservedObject private var store = DeckStore.shared
+    @ObservedObject private var shortcuts = ShortcutStore.shared
     @Environment(\.entitlements) private var entitlements
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,6 +50,10 @@ struct DeckSurface: View {
     @State private var isRenaming = false
     @State private var renameText = ""
     @State private var isConfirmingDelete = false
+    /// The app whose Shortcuts sheet the "More" key opened.
+    @State private var moreApp: InstalledAppInfo?
+    /// A Mac key from the header menu waiting for "Run" (Lock Screen…).
+    @State private var macConfirm: PixelHandCore.DeckKey?
 
     private var apps: [String: InstalledAppInfo] { InstalledAppInfo.byBundleID(session.installedApps) }
     private var pages: [DeckPage] { store.document.orderedPages }
@@ -56,18 +68,22 @@ struct DeckSurface: View {
             let band = typeSize.typeBand
             let grid = DeckGrid.pane(width: proxy.size.width, height: proxy.size.height, band: band)
             let asRows = band == .huge
+            let headerWidth = Double(proxy.size.width) - Double(grid.leadingMargin) - Double(grid.trailingMargin)
             let plan = DeckHeaderPlan(
-                width: Double(proxy.size.width) - Double(grid.leadingMargin) - Double(grid.trailingMargin),
+                width: headerWidth,
                 band: band,
                 pageCount: pages.count
             )
+            // The Mac ⋯ menu needs one more 44 pt button and a gap on a
+            // one-row header; the two-row header always has room.
+            let showsMacMenu = !plan.isOneRow || headerWidth >= DeckHeaderPlan.oneRowMinimumWidth + 56
             if isUnlocked {
                 VStack(spacing: PixelHandTheme.Space.md) {
                     Group {
                         if model.isEditing {
                             editHeader(grid: grid, plan: plan)
                         } else {
-                            header(grid: grid, plan: plan)
+                            header(grid: grid, plan: plan, showsMacMenu: showsMacMenu)
                         }
                     }
                     // The whole header row, centred as before: the floating
@@ -142,6 +158,20 @@ struct DeckSurface: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+        .sheet(item: $moreApp) { app in
+            AppShortcutsSheet(app: app, sender: sender) { moreApp = nil }
+        }
+        .confirmationDialog(
+            "Run “\(macConfirm?.label ?? "")”?",
+            isPresented: Binding(get: { macConfirm != nil }, set: { if !$0 { macConfirm = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Run") {
+                if let key = macConfirm { runMacKey(key) }
+                macConfirm = nil
+            }
+            Button("Cancel", role: .cancel) { macConfirm = nil }
+        }
         .confirmationDialog("Delete “\(shownTitle)”?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete page", role: .destructive) { model.deleteShownPage() }
         } message: {
@@ -174,13 +204,14 @@ struct DeckSurface: View {
     /// fits, otherwise the name on its own row and the controls under it
     /// (iPad deck columns, Large and Huge type; VQ-024, VQ-065).
     @ViewBuilder
-    private func header(grid: DeckGrid, plan: DeckHeaderPlan) -> some View {
+    private func header(grid: DeckGrid, plan: DeckHeaderPlan, showsMacMenu: Bool) -> some View {
         Group {
             if plan.isOneRow {
                 HStack(spacing: PixelHandTheme.Space.md) {
                     pageBadge
                     pageTitle
                     if plan.showsCounter { counter }
+                    if showsMacMenu { macMenu }
                     pinButton
                     editButton
                 }
@@ -193,6 +224,7 @@ struct DeckSurface: View {
                     HStack(spacing: PixelHandTheme.Space.sm) {
                         if plan.showsCounter { counter }
                         Spacer(minLength: 0)
+                        if showsMacMenu { macMenu }
                         pinButton
                         editButton
                     }
@@ -282,6 +314,7 @@ struct DeckSurface: View {
     }
 
     private func pageGlyph(_ page: DeckPage?) -> GlyphBitmap {
+        if page?.isMacPage == true { return PixelGlyphs.mac }
         switch page?.kind {
         case .home?: PixelGlyphs.deck
         case .context?: PixelGlyphs.click
@@ -393,6 +426,7 @@ struct DeckSurface: View {
                     }
                 }
             }
+            macSection
             Section {
                 Button {
                     renameText = shownPage?.title ?? ""
@@ -443,8 +477,9 @@ struct DeckSurface: View {
 
     @ViewBuilder
     private func pageContent(_ page: DeckPage, grid: DeckGrid, asRows: Bool) -> some View {
-        let keys = store.document.shownKeys(on: page, frontBundleID: session.activeBundleID, dialog: dialog)
         let editing = model.isEditing && isUnlocked
+        let shelved = shelvedKeys(on: page, editing: editing)
+        let keys = shelved.keys
         let target = suggestionTarget(page)
         if keys.isEmpty && !editing && target == nil {
             emptyPage(page)
@@ -458,7 +493,8 @@ struct DeckSurface: View {
                         emptyPage(page)
                     } else if asRows {
                         LazyVStack(spacing: PixelHandTheme.Space.sm) {
-                            ForEach(keys) { shown in keyView(shown, page: page, grid: grid, asRow: true) }
+                            ForEach(keys) { shown in keyView(shown, page: page, grid: grid, asRow: true, caption: shelved.captions[shown.id]) }
+                            if let more = shelved.more { moreRow(more) }
                             if editing { addRow }
                         }
                     } else {
@@ -467,7 +503,8 @@ struct DeckSurface: View {
                             alignment: .leading,
                             spacing: grid.gutter
                         ) {
-                            ForEach(keys) { shown in keyView(shown, page: page, grid: grid, asRow: false) }
+                            ForEach(keys) { shown in keyView(shown, page: page, grid: grid, asRow: false, caption: shelved.captions[shown.id]) }
+                            if let more = shelved.more { moreKey(more, size: grid.keySize) }
                             if editing {
                                 addKey(size: grid.keySize)
                                 // Fill the row with dashed ghost slots, so an
@@ -509,7 +546,7 @@ struct DeckSurface: View {
         }
     }
 
-    private func keyView(_ shown: DeckShownKey, page: DeckPage, grid: DeckGrid, asRow: Bool) -> some View {
+    private func keyView(_ shown: DeckShownKey, page: DeckPage, grid: DeckGrid, asRow: Bool, caption: String? = nil) -> some View {
         let editing = model.isEditing && isUnlocked
         // The front app's keys belong to that app's page; dialog buttons
         // only exist while the dialog is open.
@@ -522,7 +559,8 @@ struct DeckSurface: View {
             asRow: asRow,
             isEditing: editing && canEdit,
             onEdit: { inspect(shown, page: page) },
-            onRemove: { model.edit { $0.removeKey(id: shown.id, fromPage: page.id) } }
+            onRemove: { model.edit { $0.removeKey(id: shown.id, fromPage: page.id) } },
+            caption: caption
         )
         .opacity(editing && !canEdit ? 0.45 : 1)
         .contextMenu {
@@ -649,6 +687,115 @@ struct DeckSurface: View {
         }
     }
 
+    // MARK: Shelves (08-Deck-Rethink §2–§4)
+
+    /// What a page shows outside edit mode: an app page's ranked
+    /// essentials, the Context page's own keys then the front app's
+    /// essentials; every other page (and every page while editing) as
+    /// stored. `more` is the app whose other shortcuts the "More" key
+    /// opens, with how many there are.
+    private func shelvedKeys(on page: DeckPage, editing: Bool) -> ShelvedKeys {
+        let all = store.document.shownKeys(on: page, frontBundleID: session.activeBundleID, dialog: dialog)
+        guard !editing else { return ShelvedKeys(keys: all) }
+        let bundleID: String
+        switch page.kind {
+        case let .app(id): bundleID = id
+        case .context:
+            guard let front = session.activeBundleID else { return ShelvedKeys(keys: all) }
+            bundleID = front
+        default:
+            return ShelvedKeys(keys: all)
+        }
+        let layout = shortcuts.shelves(for: bundleID, appName: apps[bundleID]?.displayName)
+        var captions: [String: String] = [:]
+        for item in layout.page { if let caption = item.label.caption { captions[item.id] = caption } }
+        let more = layout.more.isEmpty ? nil : apps[bundleID].map { MoreShortcuts(app: $0, count: layout.more.count) }
+        if page.kind == .context {
+            // The page's own keys and the dialog's buttons stay; the front
+            // app's keys are its essentials.
+            let own = all.filter { $0.source != .frontApp }
+            let front = layout.page.map { DeckShownKey(key: $0.key, source: .frontApp) }
+            return ShelvedKeys(keys: own + front, captions: captions, more: more)
+        }
+        let shown = layout.page.map { DeckShownKey(key: $0.key, source: $0.source) }
+        // Keys a chip can't be ranked as (none today) stay after them.
+        let ranked = Set(layout.ranked.map(\.id))
+        let rest = all.filter { !ranked.contains($0.id) }
+        return ShelvedKeys(keys: shown + rest, captions: captions, more: more)
+    }
+
+    private func moreKey(_ more: MoreShortcuts, size: CGFloat) -> some View {
+        DeckKey(title: "More", glyph: PixelGlyphs.deck, chord: "\(more.count)", size: size, kind: .ghost) {
+            GestureHaptic.light.trigger()
+            moreApp = more.app
+        }
+        .accessibilityLabel("More shortcuts for \(more.app.displayName), \(more.count)")
+        .accessibilityIdentifier("ph.deck.more")
+    }
+
+    private func moreRow(_ more: MoreShortcuts) -> some View {
+        DeckKeyRow(title: "More (\(more.count))", glyph: PixelGlyphs.deck) {
+            GestureHaptic.light.trigger()
+            moreApp = more.app
+        }
+        .accessibilityLabel("More shortcuts for \(more.app.displayName), \(more.count)")
+        .accessibilityIdentifier("ph.deck.more")
+    }
+
+    // MARK: Mac group
+
+    /// The Mac page's keys, or the Mac set when the deck has no Mac page.
+    private var macKeys: [PixelHandCore.DeckKey] {
+        store.document.macPage?.keys ?? ShortcutShelves.defaultMacKeys
+    }
+
+    @ViewBuilder
+    private var macSection: some View {
+        Section("Mac") {
+            ForEach(macKeys) { key in
+                Button {
+                    if key.asksFirst { macConfirm = key } else { runMacKey(key) }
+                } label: {
+                    Text(key.label)
+                }
+            }
+            if let mac = store.document.macPage {
+                Button {
+                    model.select(pageID: mac.id)
+                } label: {
+                    Label("Mac page", systemImage: "desktopcomputer")
+                }
+                .accessibilityIdentifier("ph.deck.macPage")
+            }
+        }
+    }
+
+    /// The header's ⋯ outside edit mode: the Mac group (§2).
+    private var macMenu: some View {
+        Menu {
+            macSection
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(PixelHandTheme.ink)
+                .frame(width: 36, height: 36)
+                .background(PixelHandTheme.fill2, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .phosphorFocusable(cornerRadius: 18)
+        .accessibilityLabel("Mac keys")
+        .accessibilityIdentifier("ph.deck.macMenu")
+    }
+
+    private func runMacKey(_ key: PixelHandCore.DeckKey) {
+        GestureHaptic.medium.trigger()
+        let action = key.action
+        let sender = sender
+        Task { @MainActor in _ = await sender.sendConfirmed(action) }
+    }
+
     // MARK: Page dots
 
     @ViewBuilder
@@ -727,4 +874,19 @@ private struct ReorderModifier: ViewModifier {
             content
         }
     }
+}
+
+/// A page's keys after the shelves, with the menu captions and the
+/// "More" key's target.
+private struct ShelvedKeys {
+    var keys: [DeckShownKey]
+    var captions: [String: String] = [:]
+    var more: MoreShortcuts?
+}
+
+/// The app the "More" key opens the Shortcuts sheet for, and how many
+/// shortcuts wait there.
+private struct MoreShortcuts {
+    let app: InstalledAppInfo
+    let count: Int
 }

@@ -6,7 +6,10 @@
 //  the canvas and the app dock. What it shows comes from
 //  `ContextStripPlan`: a dialog's buttons first (default first on compact),
 //  otherwise the front app's chips, then text editing when a field has focus,
-//  then "+ Shortcuts" (the rest of the app's shortcuts). Free plan:
+//  then "More" (the rest of the app's shortcuts, in the Shortcuts sheet).
+//  The app's chips are its ranked essentials (`ShortcutStore.stripBindings`,
+//  `08-Deck-Rethink.md` §2–§4): at most 6, short titles, a category glyph,
+//  never a Mac key; a press is counted on the device for the ranking. Free plan:
 //  labelled media keys (Previous, Play/Pause, Next) and a dashed
 //  "App chips · Pro" chip.
 //
@@ -206,7 +209,7 @@ enum StripItem: Identifiable {
         case .media(.previous): "Previous track"
         case .media(.playPause): "Play or pause"
         case .media(.next): "Next track"
-        case .moreShortcuts: "Shortcuts"
+        case .moreShortcuts: "More"
         case .proUpsell: "App chips · Pro"
         // VQ-091: short enough for the landscape rail ("…front c…" was
         // cut there); VoiceOver still hears "on the Mac".
@@ -230,14 +233,23 @@ private struct StripChip: View {
             chip(title: button.title, chord: button.isDefault ? "↩" : (button.isCancel ? "esc" : nil),
                  kind: button.isDefault ? .defaultAction : .dialog)
         case .shortcut(let binding):
-            chip(title: binding.shortDisplayName, chord: binding.keyGlyphs)
+            chip(
+                title: binding.shortDisplayName,
+                glyph: ShortcutLabel.make(displayName: binding.displayName, menu: binding.category, appName: nil).glyph,
+                chord: binding.keyGlyphs
+            )
         case .edit(let action):
             chip(title: action.label, chord: ChordText.glyphs(action.keys))
         case .media(let key):
             // Labelled, so they read as media keys, not navigation (VQ-056).
             chip(title: Self.shortTitle(for: key), glyph: Self.glyph(for: key), spokenTitle: item.title)
         case .moreShortcuts:
-            ContextChip(title: "Shortcuts", glyph: PixelGlyphs.add, kind: .suggestion) {
+            ContextChip(
+                title: "More",
+                kind: .suggestion,
+                accessibilityTitle: frontApp.map { "More shortcuts for \($0.displayName)" } ?? "More shortcuts",
+                identifier: "ph.chip.more"
+            ) {
                 if let frontApp { onOpenAppSheet(frontApp) }
             }
         case .proUpsell:
@@ -283,15 +295,16 @@ private struct StripChip: View {
     static func send(_ item: StripItem, sender: TrackpadSender) async -> CommandDelivery {
         switch item {
         case .dialog(let button):
-            await sender.sendConfirmed(.contextAction(id: button.id))
+            return await sender.sendConfirmed(.contextAction(id: button.id))
         case .shortcut(let binding):
-            await sender.sendConfirmed(.appShortcut(bundleID: binding.bundleID, keys: binding.keys))
+            ShortcutStore.shared.recordPress(bundleID: binding.bundleID, keyID: binding.id)
+            return await sender.sendConfirmed(.appShortcut(bundleID: binding.bundleID, keys: binding.keys))
         case .edit(let action):
-            await sender.sendConfirmed(.shortcut(keys: action.keys))
+            return await sender.sendConfirmed(.shortcut(keys: action.keys))
         case .media(let key):
-            await sender.sendConfirmed(.media(key: key))
+            return await sender.sendConfirmed(.media(key: key))
         case .moreShortcuts, .proUpsell, .idle:
-            .sent
+            return .sent
         }
     }
 

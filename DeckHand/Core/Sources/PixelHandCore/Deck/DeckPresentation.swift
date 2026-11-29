@@ -350,12 +350,14 @@ extension DeckDocument {
     }
 
     /// The pages in the order the deck pages through them: Home first,
-    /// then Context, then the rest as stored.
+    /// then Context, then the rest as stored, and the Mac page last
+    /// (`08-Deck-Rethink.md` §2).
     public var orderedPages: [DeckPage] {
         let home = pages.filter { $0.kind == .home }
         let context = pages.filter { $0.kind == .context }
-        let rest = pages.filter { $0.kind != .home && $0.kind != .context }
-        return home + context + rest
+        let mac = pages.filter(\.isMacPage)
+        let rest = pages.filter { $0.kind != .home && $0.kind != .context && !$0.isMacPage }
+        return home + context + rest + mac
     }
 }
 
