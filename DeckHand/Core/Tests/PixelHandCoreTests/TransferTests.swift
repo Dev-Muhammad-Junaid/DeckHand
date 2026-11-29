@@ -176,11 +176,16 @@ struct TransferPolicyTests {
         #expect(TransferPolicy.decide(medium, context: paired) == .ask)
     }
 
-    @Test("Always from this device skips the prompt up to 2 GB, never above")
+    @Test("Always accept from this device skips the prompt up to 2 GB, never above")
     func always() {
         let always = TransferReceiveContext(senderIsPaired: true, alwaysAcceptFromSender: true)
         #expect(TransferPolicy.decide(medium, context: always) == .accept)
         #expect(TransferPolicy.decide(huge, context: always) == .ask)
+    }
+
+    @Test("The always button says what it does")
+    func alwaysButtonCopy() {
+        #expect(TransferCopy.alwaysFromDevice == "Always accept from this device")
     }
 
     @Test("Sending checks the same caps")

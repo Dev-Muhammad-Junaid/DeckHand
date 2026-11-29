@@ -34,6 +34,8 @@ struct ContextChip: View {
     @Environment(\.colorScheme) private var scheme
     /// Build 31 bug 11: the chord shows only with a hardware keyboard.
     @Environment(\.showsShortcutHints) private var showsShortcutHints
+    /// "…, on <Mac>" once 2+ Macs are paired (`DeckKeySpeech`).
+    @Environment(\.deckTargetMacName) private var targetMacName
 
     var body: some View {
         Button(action: action) {
@@ -50,7 +52,7 @@ struct ContextChip: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
         .padding(kind == .defaultAction ? 4 : 0)
         .accessibilityLabel(accessibilityTitle ?? title)
-        .accessibilityValue(chord ?? "")
+        .accessibilityValue(DeckKeySpeech.value(chord: chord, macName: targetMacName))
         .accessibilityIdentifier("ph.strip.chip")
     }
 
@@ -141,6 +143,20 @@ extension EnvironmentValues {
     var showsShortcutHints: Bool {
         get { self[ShowsShortcutHintsKey.self] }
         set { self[ShowsShortcutHintsKey.self] = newValue }
+    }
+}
+
+/// The Mac that deck keys and context chips name in their spoken value,
+/// "…, on Studio": set by the shell from `DeckKeySpeech.targetMacName`,
+/// `nil` with a single Mac.
+private struct DeckTargetMacNameKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+extension EnvironmentValues {
+    var deckTargetMacName: String? {
+        get { self[DeckTargetMacNameKey.self] }
+        set { self[DeckTargetMacNameKey.self] = newValue }
     }
 }
 

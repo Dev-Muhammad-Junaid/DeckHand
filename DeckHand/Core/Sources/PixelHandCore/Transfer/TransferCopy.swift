@@ -61,7 +61,7 @@ public enum TransferCopy {
 
     public static func sending(to receiver: String) -> String { "Sending to \(receiver)…" }
 
-    public static let alwaysFromDevice = "Always from this device"
+    public static let alwaysFromDevice = "Always accept from this device"
     public static let accept = "Accept"
     public static let decline = "Decline"
     public static let emptyInbox = "Items your Mac sends you land here."

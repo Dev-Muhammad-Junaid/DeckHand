@@ -32,7 +32,7 @@ public enum MacPanelCopy {
         if parts.isEmpty {
             // Never "Ready" right after turning a device away (VQ-023).
             if let turnedAwayName { return "\(turnedAwayName) couldn’t connect" }
-            return "Ready for a device"
+            return "Waiting for an iPhone or iPad"
         }
         if parts == ["locked"] { return "Locked" }
         // "ready" only beside connected devices: next to a request it read

@@ -385,6 +385,12 @@ struct PixelScreen<Content: View>: View {
 
 /// The icon's mint pixel as a status light: a small rounded square that
 /// breathes while something is live. Holds still under Reduce Motion.
+///
+/// Only brightness and glow change (`08-Deck-Rethink.md` §9): the breath is
+/// drawn from a `TimelineView` (`LivePixelBreath` in Core), never from a
+/// repeating animation, so no animation transaction can leak into the
+/// dot's position when it appears inside a sliding sidebar or a sheet.
+/// It holds lit while the container settles, then breathes.
 struct LivePixel: View {
     var color: Color = PixelHandTheme.success
     var size: CGFloat = 6
@@ -392,30 +398,33 @@ struct LivePixel: View {
     var isUrgent: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appearedAt: Date?
 
     var body: some View {
         let color = self.color
         let size = self.size
-        // One full breath is DeckHandMotion.ambient's 2.4 s: two phases.
-        let halfBreath = isUrgent ? 0.6 : 1.2
+        let isUrgent = self.isUrgent
         let square = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
             .fill(color)
             .frame(width: size, height: size)
 
-        Group {
-            if reduceMotion {
-                square.shadow(color: color.opacity(0.55), radius: size * 0.7)
-            } else {
-                square
-                    .phaseAnimator([false, true]) { content, dim in
-                        content
-                            .opacity(dim ? 0.55 : 1)
-                            .shadow(color: color.opacity(dim ? 0.1 : 0.55), radius: dim ? 1 : size * 0.7)
-                    } animation: { _ in
-                        .easeInOut(duration: halfBreath)
-                    }
-            }
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || appearedAt == nil)) { context in
+            let elapsed = appearedAt.map { context.date.timeIntervalSince($0) } ?? 0
+            let frame = LivePixelBreath.frame(
+                elapsed: elapsed,
+                size: Double(size),
+                isUrgent: isUrgent,
+                reduceMotion: reduceMotion
+            )
+            square
+                .opacity(frame.opacity)
+                .shadow(color: color.opacity(frame.glowOpacity), radius: size * CGFloat(frame.glowRadiusFraction))
         }
+        .frame(width: size, height: size)
+        // Resolve the dot's geometry with its container, as one piece.
+        .geometryGroup()
+        .onAppear { if appearedAt == nil { appearedAt = Date() } }
+        .onDisappear { appearedAt = nil }
         .accessibilityHidden(true)
     }
 }

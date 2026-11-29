@@ -169,7 +169,7 @@ struct MacPanelCopyTests {
         }
         #expect(line(running: false) == "Starting…")
         #expect(line(running: false, failed: true) == "Failed to start")
-        #expect(line() == "Ready for a device")
+        #expect(line() == "Waiting for an iPhone or iPad")
         #expect(line(connected: 1) == "1 device connected · ready")
         #expect(line(connected: 2) == "2 devices connected · ready")
         #expect(line(connected: 1, pending: 1) == "1 device asking · 1 device connected")
