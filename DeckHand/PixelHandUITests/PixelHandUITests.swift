@@ -1877,6 +1877,102 @@ final class PixelHandUITests: XCTestCase {
         tapIfExists("ph.type.close")
     }
 
+    /// Build 31, bug 6: turning the iPad with Send / Inbox open closed it.
+    /// It stays open across portrait → landscape → portrait, re-laid out,
+    /// with its typed text and tab kept.
+    func test32_SendSheetSurvivesRotation() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        guard openSendSheet() else { return }
+        let typed = "rotate me"
+        let field = element("ph.send.field")
+        if field.waitForExistence(timeout: 3) {
+            field.tap()
+            app.typeText(typed)
+        }
+        snap("send-rotate-portrait")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("send-rotate-landscape")
+        XCTAssertTrue(element("ph.send.sheet").waitForExistence(timeout: 2), "The Send sheet closed on the turn to landscape")
+        XCTAssertTrue((element("ph.send.field").value as? String ?? "").contains(typed), "The typed text was lost on the turn")
+        // Inbox, then turn back: still open, still on Inbox.
+        tapIfExists("ph.send.tab.inbox")
+        sleep(1)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        snap("send-rotate-back")
+        XCTAssertTrue(element("ph.send.sheet").exists, "The sheet closed on the turn back to portrait")
+        XCTAssertTrue(element("ph.send.tab.inbox").isSelected, "The tab went back to Send on the turn")
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // Still the card centred on the window (OT-15).
+            let card = element("ph.send.sheet").frame
+            let window = app.windows.firstMatch.frame
+            XCTAssertLessThanOrEqual(abs(card.midX - window.midX), 2, "The card isn't centred after the turn: \(card) in \(window)")
+        }
+        tapIfExists("ph.send.done")
+        sleep(1)
+        XCTAssertFalse(element("ph.send.sheet").exists, "Done didn't close the sheet")
+    }
+
+    /// The dock's app search (build 31, owner suggestion): the search
+    /// button at the end of the dock opens it; typing narrows the list; it
+    /// survives a turn; tapping an app opens it on the Mac and closes it.
+    func test33_DockAppSearch() {
+        launch()
+        guard connect() else { return }
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            guard tapIfExists("ph.dock.search") else { continue }
+            let sheet = element("ph.appSearch")
+            XCTAssertTrue(sheet.waitForExistence(timeout: 3), "App search didn't open (\(tag))")
+            let field = element("ph.appSearch.field")
+            XCTAssertTrue(field.waitForExistence(timeout: 3), "No search field (\(tag))")
+            snap("app-search-\(tag)")
+            // The Mac's apps arrive with the session; give them a moment.
+            XCTAssertTrue(element("ph.appSearch.app").waitForExistence(timeout: 10), "No apps listed (\(tag))")
+            field.tap()
+            app.typeText("find")
+            sleep(1)
+            snap("app-search-find-\(tag)")
+            let first = element("ph.appSearch.app")
+            XCTAssertTrue(first.exists, "Nothing found for “find” (\(tag))")
+            XCTAssertTrue(first.label.localizedCaseInsensitiveContains("Finder"), "Finder isn't the first result (\(first.label))")
+            // A turn keeps the sheet and the query.
+            XCUIDevice.shared.orientation = orientation == .portrait ? .landscapeLeft : .portrait
+            sleep(2)
+            XCTAssertTrue(sheet.exists, "App search closed on the turn (\(tag))")
+            XCTAssertEqual(field.value as? String, "find", "The query was lost on the turn (\(tag))")
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            element("ph.appSearch.app").tap()
+            sleep(1)
+            XCTAssertFalse(sheet.exists, "Opening an app didn't close the search (\(tag))")
+        }
+    }
+
+    /// Opens Send / Inbox from the header, or from More when it's folded.
+    private func openSendSheet() -> Bool {
+        if element("ph.transfer.send").waitForExistence(timeout: 2), element("ph.transfer.send").isHittable {
+            element("ph.transfer.send").tap()
+        } else {
+            guard tapIfExists("ph.header.more") else { return false }
+            let item = app.buttons["Send and Inbox"].firstMatch
+            guard item.waitForExistence(timeout: 2) else { return false }
+            item.tap()
+        }
+        guard element("ph.send.sheet").waitForExistence(timeout: 3) else {
+            snap("send-didnt-open")
+            XCTFail("The Send sheet didn't open")
+            return false
+        }
+        return true
+    }
+
     /// Taps the field's first character (top-leading, inside the text
     /// inset), which puts the caret at 0.
     private func tapFieldStart(_ field: XCUIElement) {

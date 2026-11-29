@@ -210,6 +210,15 @@ copy live in Core (`SendSheetLayout`, `SendTargetPlan`, `SendTargetCopy`,
 | Beam, Waiting | The dot beam on a navy plate (radius 24, device and Mac glyphs at pitch 2.6); waiting rows 44 with a small destructive Cancel |
 | Inbox | Rows 56 on `raised` (radius 14, 8 apart) on the sheet's margins, pixel glyphs for link / text / photo / file, the unseen mark a 6 pt rounded square, ages in Core's words. Empty: "Nothing yet" centred both ways in the panel under the header (OT-15) |
 
+**Presentation (build 31, bug 6).** The sheet (iPhone) and the card
+(iPad) are presented from the shell's root by `TransferSheetPresenter`,
+never from the header button, which each arrangement rebuilds in its own
+place. Turning the device keeps the sheet up and re-lays it out; the tab,
+the typed text, staged items and the last send's beam stay (Core
+`SendSheetDraft`; switching Send ↔ Inbox keeps them too). Done, the scrim
+or Escape closes it and the next open starts afresh. Check:
+`test31_SendSheetSurvivesRotation`.
+
 Checks (every size in §7, light and dark): chips equal size and on one
 line; no stock segmented control, `.roundedBorder` field or paste circle;
 cards equal width and height with their names on one leading edge and
@@ -289,3 +298,28 @@ presets, ⌘K, the circles, More. No command palette yet; it would plug in
 at `HeaderAskButton.Command`.
 
 Identifier: `ph.ask` (the button). Check: `test26_HeaderAskButton`.
+
+## 12. App search from the dock (owner suggestion, build 31)
+
+The dock's app row ends with a **search button** (36 pt `fill` circle,
+the find glyph at pitch 1.8, 44 pt target, "Find an app";
+`ph.dock.search`), outside the scrolling row so it never scrolls away. It
+opens a compact sheet over the Mac's installed apps:
+
+| Part | Spec |
+| --- | --- |
+| Sheet | iPhone: Medium and Large detents, drag indicator. iPad: the form sheet (iOS 18 `presentationSizing(.form)`), both orientations. Radius 36, `canvas` background. Presented from the shell's root, so a turn keeps it and its query |
+| Header | "OPEN AN APP" in dot-matrix (pitch 1.6, ink) leading, Done trailing (the Send sheet's Done), 24 margins |
+| Field | The Ask field's shape: 52, `raised`, radius 24, hairline; the find glyph leading (ink2), "Search the Mac's apps", no autocorrect or capitals, a clear button (close glyph, 44 target) while it has text. Focused on open; Return opens the first result |
+| Sections | No query: **Recent** (opened from here, newest first, at most 8), **Suggested** (running on the Mac, not the front app, not already recent; at most 8), **All apps** by name. Labels footnote semibold ink2. With a query: one grid of results; nothing found: "No app on the Mac matches “…”" centred in ink2 |
+| Tiles | Adaptive grid, 80 pt columns (112 at accessibility sizes), 8 apart, 12 between rows: the 44 pt icon drawn as its own shape (no plate, OT-1), a 4 pt mint dot under a running app, the name in caption ink, centred, at most two lines. Press dips like a chip |
+| Ranking | Core `AppSearchIndex`: exact name, prefix, word start (spaces, punctuation, case changes: "time" → FaceTime), initials ("vsc"), contains, fuzzy (letters in order; word starts and runs score higher), then the bundle ID; ties to recent, then running, then shorter names. Case, accents and width ignored |
+
+Tapping an app opens it on the Mac (`apps.launchApp`, as the dock does),
+records it in Recent and closes the sheet. Pinning to the dock is a
+follow-up: the dock has no custom slots yet (`AppDockPlan` shows running
+apps only).
+
+Identifiers: `ph.dock.search`, `ph.appSearch` (the sheet),
+`ph.appSearch.field`, `ph.appSearch.clear`, `ph.appSearch.app`,
+`ph.appSearch.empty`, `ph.appSearch.done`. Check: `test32_DockAppSearch`.

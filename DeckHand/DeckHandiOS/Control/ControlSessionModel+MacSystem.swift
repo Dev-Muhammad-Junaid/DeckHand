@@ -35,6 +35,20 @@ extension ControlSessionModel {
         }
     }
 
+    /// Why live sync waits (the Mac's pointer is on another device,
+    /// Spotlight is open…), or `nil`. The Type panel's status shows it.
+    var frontAppPauseReason: String? { frontAppTarget.pauseReason }
+
+    /// A front-app report paused or resumed sync (build 31, bug 3): the
+    /// Live field holds its edits, and the typing target says why.
+    func frontAppPauseChanged() {
+        let reason = frontAppTarget.pauseReason
+        if TypingTarget.shared.pauseReason != reason {
+            TypingTarget.shared.pauseReason = reason
+        }
+        liveText.setPaused(reason: reason)
+    }
+
     /// The Type panel's Live field opened (`true`) or closed / left the
     /// screen: the Mac sends its focused field's text only while it's
     /// open (`watchFocus(wantsText:)`), so nothing is read otherwise.

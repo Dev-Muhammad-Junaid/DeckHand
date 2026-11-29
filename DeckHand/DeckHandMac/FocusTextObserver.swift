@@ -114,6 +114,9 @@ final class FocusTextObserver: @unchecked Sendable {
             ) { [weak self] note in
                 guard let self else { return }
                 let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                // Universal Control, Spotlight…: keep observing the last
+                // real app (build 31, bug 3).
+                guard app?.transientSystemUI == nil else { return }
                 let front = app.map { Front(pid: $0.processIdentifier, name: $0.localizedName, bundleID: $0.bundleIdentifier) }
                 self.perform { self.follow(front) }
             }
@@ -208,9 +211,10 @@ final class FocusTextObserver: @unchecked Sendable {
     // MARK: Observer
 
     private func follow(_ front: Front?) {
-        guard front?.pid != observedPID else { return }
+        // No front app known (or transient system UI in front, build 31
+        // bug 3): keep what is observed.
+        guard let front, front.pid != observedPID else { return }
         tearDown()
-        guard let front else { return }
         var created: AXObserver?
         let callback: AXObserverCallback = { _, _, notification, refcon in
             guard let refcon else { return }

@@ -23,6 +23,10 @@
 //  one app (well under a millisecond for a responsive app), only while a
 //  remote watches.
 //
+//  While Universal Control or other transient system UI is in front
+//  (build 31, bug 3: the Mac's pointer is on another device) it reads
+//  nothing and sends nothing: the loupe keeps the last real app's field.
+//
 //  Stops when the last watcher says `false` or disconnects
 //  (`MacSystemSession.connectionRemoved`). While the Mac is locked it
 //  reads nothing and sends one `.none` snapshot (`LockPolicy.withholdsFocus`).
@@ -100,6 +104,11 @@ final class FocusTracker {
     private func run() async {
         var lastChange = ContinuousClock.now
         while !Task.isCancelled, !watchers.isEmpty {
+            if FocusReader.frontTransient() != nil, !LockPolicy.withholdsFocus(MacLockMonitor.shared.state) {
+                // Hold the last reading; look again at the quiet pace.
+                try? await Task.sleep(for: .seconds(FocusReading.pollInterval(unchangedFor: .infinity)))
+                continue
+            }
             let snapshot: FocusedFieldSnapshot
             if LockPolicy.withholdsFocus(MacLockMonitor.shared.state) {
                 snapshot = FocusReader.nothing()

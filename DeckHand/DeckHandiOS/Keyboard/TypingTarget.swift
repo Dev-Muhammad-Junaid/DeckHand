@@ -56,6 +56,11 @@ final class TypingTarget {
         SecureEntryPolicy.returnSkipsConfirmation(lock: macLockState, frontBundleID: frontBundleID, frontApp: frontApp)
     }
 
+    /// Why live sync waits while Universal Control or other transient
+    /// system UI is in front ("Your Mac's pointer is on another device");
+    /// `frontApp` stays the last real app meanwhile (build 31, bug 3).
+    var pauseReason: String?
+
     /// ↑/↓ mean shell history there (the arrow joystick labels them).
     var isTerminal: Bool { TerminalApps.isTerminal(bundleID: frontBundleID, name: frontApp) }
 

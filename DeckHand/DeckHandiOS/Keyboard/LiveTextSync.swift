@@ -43,11 +43,16 @@ final class LiveTextSync {
     private(set) var badge: SyncBadge = .blind
     /// The field shows the Mac's text.
     private(set) var isSynced = false
-    /// Why it can't, in plain words (`nil` while synced or unknown).
+    /// Why it can't, in plain words (`nil` while synced or unknown). While
+    /// sync is paused, why it waits.
     private(set) var reasonLine: String?
     /// What the Mac last said about its field: `.secure` and `.locked`
     /// put the field in secure entry (build 31 bug 1).
     private(set) var readability: TextReadability?
+    /// Sync waits: the Mac's pointer is on another device, or system UI is
+    /// in front (build 31, bug 3). The badge reads BLIND meanwhile and
+    /// `reasonLine` says why; the field keeps its text and takes typing.
+    private(set) var isPaused = false
     /// A short note under the field when an edit didn't land as typed
     /// ("The Mac couldn't move its caret there, so nothing was typed").
     private(set) var note: String?
@@ -67,6 +72,8 @@ final class LiveTextSync {
     }
     @ObservationIgnored private var outbox: [Outgoing] = []
     @ObservationIgnored private var draining = false
+    /// The session's pause, kept across `reset()`.
+    @ObservationIgnored private var pauseReason: String?
 
     init() {}
 
@@ -102,9 +109,23 @@ final class LiveTextSync {
         run(reconciler.localRaw(input, now: Self.now()))
     }
 
+    /// Pause (`reason`) or resume (`nil`) sync. Resuming sends what was
+    /// typed meanwhile, merged with the Mac's changes.
+    func setPaused(reason: String?) {
+        guard pauseReason != reason else { return }
+        pauseReason = reason
+        if let reason {
+            reconciler.pause(reason: reason)
+            refreshBadge()
+        } else {
+            run(reconciler.resume(now: Self.now()))
+        }
+    }
+
     /// Watching stopped (Live closed, the panel hidden, disconnected).
     func reset() {
         reconciler.reset()
+        if let pauseReason { reconciler.pause(reason: pauseReason) }
         outbox.removeAll()
         display?.becameBlind()
         refreshBadge()
@@ -167,10 +188,11 @@ final class LiveTextSync {
         let next = reconciler.badge(now: now)
         if badge != next { badge = next }
         if isSynced != reconciler.isSynced { isSynced = reconciler.isSynced }
-        let reason = reconciler.isSynced ? nil : reconciler.reasonLine
+        let reason = reconciler.statusReason
         if reasonLine != reason { reasonLine = reason }
         if readability != reconciler.readability { readability = reconciler.readability }
         if let readability { TypingTarget.shared.noteField(readability) }
+        if isPaused != reconciler.isPaused { isPaused = reconciler.isPaused }
         let line = reconciler.note(now: now)?.line
         if note != line { note = line }
         badgeRefresh?.cancel()

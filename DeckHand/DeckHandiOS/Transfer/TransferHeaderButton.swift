@@ -9,6 +9,11 @@
 //  App Group drops from the Share extension are taken in whenever the app
 //  comes to the front.
 //
+//  Build 31, bug 6: the sheet, the cover and the alerts are presented by
+//  `TransferSheetPresenter` at the shell's root, not here: this button is
+//  rebuilt in another place when the iPad turns, and took the sheet down
+//  with it.
+//
 
 import SwiftUI
 import UIKit
@@ -17,9 +22,6 @@ struct TransferHeaderButton: View {
     /// Bumped by the header's More menu when this circle is folded into it
     /// (build 18 QA, VQ-032/VQ-081): opens the sheet as a tap would.
     var openRequest = 0
-    @State private var showsSheet = false
-    @State private var showsFloating = false
-    @State private var startTab: TransferSheet.Tab = .send
     @Environment(\.scenePhase) private var scenePhase
     private let center = TransferCenter.shared
 
@@ -37,28 +39,6 @@ struct TransferHeaderButton: View {
         }
         .accessibilityIdentifier("ph.transfer.send")
         .requiresPro(.sharing, badge: .circle(.bottomTrailing))
-        // iPhone: the system sheet, sized to the content. iPad: a card
-        // centred on the window (OT-15: the form sheet sat off-centre over
-        // the canvas and the right column), drawn by `TransferSheetHost`
-        // in a cover with no background of its own.
-        .sheet(isPresented: $showsSheet) {
-            TransferSheet(tab: startTab)
-                .controlBadgeScope()
-        }
-        .fullScreenCover(isPresented: $showsFloating) {
-            TransferSheetHost(tab: startTab) {
-                var quiet = Transaction()
-                quiet.disablesAnimations = true
-                withTransaction(quiet) { showsFloating = false }
-            }
-            .controlBadgeScope()
-        }
-        .background {
-            // Outside the Pro gate so it isn't disabled with the button.
-            Color.clear
-                .transferPromptAlert(enabled: !showsSheet && !showsFloating)
-                .transferNoticeAlert(enabled: !showsSheet && !showsFloating)
-        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { center.refresh() }
         }
@@ -68,16 +48,10 @@ struct TransferHeaderButton: View {
         }
     }
 
+    /// iPhone: the system sheet, sized to the content. iPad: a card
+    /// centred on the window (OT-15), in a cover with no background of its
+    /// own. Both from the shell's root (`TransferSheetPresenter`).
     private func open() {
-        startTab = center.inbox.unseenCount > 0 ? .inbox : .send
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            // The cover appears without its slide; the host fades the
-            // scrim and the card in itself.
-            var quiet = Transaction()
-            quiet.disablesAnimations = true
-            withTransaction(quiet) { showsFloating = true }
-        } else {
-            showsSheet = true
-        }
+        TransferSheetPresenter.shared.open()
     }
 }

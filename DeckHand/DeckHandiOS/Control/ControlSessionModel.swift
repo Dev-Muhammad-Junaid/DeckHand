@@ -188,6 +188,10 @@ final class ControlSessionModel {
     let liveText = LiveTextSync()
     /// The Live field is open and on screen: watch the focus with text.
     @ObservationIgnored var liveTextWanted = false
+    /// The app this remote targets, kept while Universal Control or other
+    /// transient system UI is in front, and whether sync waits meanwhile
+    /// (build 31, bug 3; Core `FrontAppTarget`).
+    private(set) var frontAppTarget = FrontAppTarget()
 
     // MARK: iOS interaction
     // Clipboard sync (S10). Logic: ControlSessionModel+Input.swift.
@@ -350,15 +354,19 @@ final class ControlSessionModel {
             handlePairedStatus(paired)
 
         case let .apps(.activeAppUpdate(name, bundleID)):
-            // Pixel Hand's own menu-bar panel isn't an app to drive: keep
-            // the one that was in front (VQ-063).
-            guard ContextStripPlan.acceptsFrontApp(bundleID: bundleID) else { break }
-            withAnimation(.easeInOut(duration: 0.2)) {
-                activeAppName = name
-                activeBundleID = bundleID
+            // Pixel Hand's own menu-bar panel (VQ-063), Universal Control
+            // and other transient system UI (build 31, bug 3) aren't apps
+            // to drive: keep the one that was in front. Transient UI also
+            // pauses live sync until a real app is back.
+            if case let .adopt(app) = frontAppTarget.frontAppChanged(name: name, bundleID: bundleID) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    activeAppName = app.name
+                    activeBundleID = app.bundleID
+                }
+                TypingTarget.shared.frontApp = app.name
+                TypingTarget.shared.frontBundleID = app.bundleID
             }
-            TypingTarget.shared.frontApp = name
-            TypingTarget.shared.frontBundleID = bundleID
+            frontAppPauseChanged()
 
         case let .capture(.screenshotData(requestID, data)):
             capture.handleScreenshotData(requestID: requestID, data: data)
