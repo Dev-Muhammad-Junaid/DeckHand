@@ -1,0 +1,482 @@
+<title>Pixel Hand Deck Rethink</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a single reading column (max 980px) with wide mockup bands; mockups are CSS iPad frames in the app's own palette. */
+:root{
+  --canvas:#F3F4F9; --raised:#FFFFFF; --ink:#141833; --ink2:#5A607E; --line:#DDE0EC;
+  --accent:#3A4CF2; --accent-soft:#E6E9FE; --mint:#1FB98C; --mint-soft:#DDF6EE;
+  --amber:#B86E00; --amber-soft:#FCEFD9; --bad:#C23A4A; --bad-soft:#FBE3E6;
+  --screen:#0B0F24; --screen2:#1A2045;
+  --f-display:"Space Grotesk", "Inter", system-ui, sans-serif;
+  --f-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-dot:"DotGothic16", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --canvas:#070A1C; --raised:#0E1330; --ink:#E9ECFA; --ink2:#9AA1C4; --line:#232A52;
+  --accent:#6878FF; --accent-soft:#1B2257; --mint:#3DE0B0; --mint-soft:#0F3A33;
+  --amber:#F2B04A; --amber-soft:#3A2A10; --bad:#FF7A8A; --bad-soft:#3D1620;
+  --screen:#03050F; --screen2:#141A3D; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --canvas:#070A1C; --raised:#0E1330; --ink:#E9ECFA; --ink2:#9AA1C4; --line:#232A52;
+  --accent:#6878FF; --accent-soft:#1B2257; --mint:#3DE0B0; --mint-soft:#0F3A33;
+  --amber:#F2B04A; --amber-soft:#3A2A10; --bad:#FF7A8A; --bad-soft:#3D1620;
+  --screen:#03050F; --screen2:#141A3D; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--canvas);color:var(--ink);font-family:var(--f-body);font-size:15.5px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 80px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.01em}
+h2{font-size:clamp(23px,3.4vw,30px)}
+h3{font-size:18px}
+p{margin:0;max-width:68ch}
+.eyebrow{font-family:var(--f-dot);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--ink2);font-size:17px}
+section{display:flex;flex-direction:column;gap:18px}
+.stack{display:flex;flex-direction:column;gap:10px}
+code,kbd{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.88em;background:var(--accent-soft);color:var(--ink);padding:1px 6px;border-radius:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.card{background:var(--raised);border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card p{color:var(--ink2)}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;width:fit-content}
+.t-rec{background:var(--accent-soft);color:var(--accent)}
+.t-ok{background:var(--mint-soft);color:var(--mint)}
+.t-warn{background:var(--amber-soft);color:var(--amber)}
+.t-bad{background:var(--bad-soft);color:var(--bad)}
+ul.clean{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:68ch}
+ul.clean li::marker{color:var(--accent)}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 14px;color:var(--ink2);max-width:72ch}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{font:600 14px var(--f-body);border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---- mockups ---- */
+.band{overflow-x:auto;padding-bottom:6px}
+.pad{background:var(--raised);border:1px solid var(--line);border-radius:28px;padding:14px;min-width:620px;display:flex;flex-direction:column;gap:10px;position:relative}
+.pad.portrait{min-width:0;width:360px;max-width:100%}
+.hdr{display:flex;align-items:center;gap:8px}
+.ic{width:34px;height:34px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;font-size:14px;color:var(--ink2);flex:none;background:var(--canvas)}
+.ic.on{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.ic.dup{outline:2px dashed var(--bad);outline-offset:2px}
+.pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;padding:5px 10px;background:var(--canvas);min-width:0}
+.pill .m{width:22px;height:22px;border-radius:7px;background:var(--screen);position:relative;flex:none}
+.pill .m::after{content:"";position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:2px;background:var(--mint)}
+.pill b{font-size:12.5px;white-space:nowrap}
+.pill small{display:block;color:var(--ink2);font-size:11px;line-height:1.1}
+.spacer{flex:1}
+.seg{display:flex;background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg span{font-size:12px;font-weight:600;padding:5px 12px;border-radius:9px;color:var(--ink2)}
+.seg span.on{background:var(--accent);color:#fff}
+.body{display:flex;gap:10px;min-height:250px}
+.screen{flex:1;border-radius:16px;background:linear-gradient(160deg,var(--screen2),var(--screen));position:relative;min-width:0;overflow:hidden}
+.screen .stat{position:absolute;left:10px;top:8px;font-family:var(--f-dot);font-size:11px;color:#8FF5D4;letter-spacing:.06em}
+.screen .win{position:absolute;inset:34px 26px 18px 26px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.col{width:230px;flex:none;display:flex;flex-direction:column;gap:8px}
+.handle{position:absolute;right:4px;top:42%;width:6px;height:54px;border-radius:4px;background:var(--line)}
+.handle.l{left:4px;right:auto}
+.handle.hi{background:var(--accent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:600;padding:6px 10px;border-radius:10px;background:var(--canvas);border:1px solid var(--line);display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.chip i{font-style:normal;color:var(--ink2);font-weight:500;font-size:11px}
+.chip.sys{border-style:dashed;color:var(--ink2)}
+.chip.bad{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.chip.recipe{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.chip.more{color:var(--accent)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.key{background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;font-size:11.5px;font-weight:600;line-height:1.25;min-height:62px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.key i{font-style:normal;color:var(--ink2);font-weight:500;font-size:10.5px}
+.key.bad{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.key.recipe{background:var(--accent);border-color:transparent;color:#fff}
+.key.recipe i{color:rgba(255,255,255,.75)}
+.key.sys{border-style:dashed;color:var(--ink2)}
+.key .g{font-size:16px;line-height:1}
+.shelf{font-family:var(--f-dot);font-size:11px;letter-spacing:.1em;color:var(--ink2);text-transform:uppercase;margin-top:2px}
+.dock{display:flex;gap:6px;justify-content:center;padding:6px;border:1px solid var(--line);border-radius:16px;width:fit-content;margin:0 auto;background:var(--canvas)}
+.dock span{width:26px;height:26px;border-radius:8px;background:var(--line)}
+.fab{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:14px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;box-shadow:0 6px 18px rgba(58,76,242,.35)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:12px;height:12px;border-radius:4px;display:inline-block}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-dot);font-weight:400;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.tablebox{overflow-x:auto;background:var(--raised);border:1px solid var(--line);border-radius:18px}
+.recipe-card{background:var(--raised);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.recipe-card header{display:flex;align-items:center;gap:10px}
+.appdot{width:28px;height:28px;border-radius:9px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.steps span{background:var(--canvas);border:1px solid var(--line);border-radius:8px;padding:3px 8px;white-space:nowrap}
+.steps span.ask{background:var(--amber-soft);border-color:transparent;color:var(--amber);font-weight:600}
+.steps em{color:var(--ink2);font-style:normal}
+.dotdemo{display:flex;gap:20px;flex-wrap:wrap}
+.track{position:relative;width:220px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.track .d{position:absolute;top:17px;width:10px;height:10px;border-radius:3px;background:var(--mint)}
+@keyframes slide{0%{left:14px;top:4px}100%{left:190px;top:17px}}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.5}}
+.track.bad .d{animation:slide 1.2s ease-in-out infinite alternate}
+.track.good .d{left:190px;animation:breathe 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.track .d{animation:none!important}}
+.decisions li{padding:4px 0}
+</style>
+
+<div class="wrap">
+
+<header class="stack">
+  <div class="eyebrow">Pixel Hand · design proposal · 30 Nov</div>
+  <h1>Shortcuts that earn their place, and fewer buttons around them</h1>
+  <p class="lede">Your questions answered first. Then: why the chip strip and Deck fill up with Force Quit and Log Out, how to rank and label shortcuts, multi-step Actions for common apps, a Home page that adapts, three ways to simplify the sidebars, and the fix for the sliding green dot.</p>
+</header>
+
+<!-- 1 -->
+<section>
+  <div class="eyebrow">Your questions</div>
+  <h2>Quick answers</h2>
+  <div class="grid2">
+    <div class="card">
+      <span class="tag t-warn">Small, not started</span>
+      <h3>Command palette on the header Ask button</h3>
+      <p>Today the <kbd>⌘K</kbd> button opens Ask, where you type a request in plain words. A command palette would add a search list above that field: as you type "new tab" or "lock", it shows matching deck keys, the current app's menu commands and Mac actions, and runs one with a tap. The code already has a slot for it. Below I suggest building it as part of the Actions work, because it's the fastest way to reach a shortcut you didn't put on the Deck.</p>
+    </div>
+    <div class="card">
+      <span class="tag t-warn">Small, not started</span>
+      <h3>Scroll step</h3>
+      <p>A Deck key can be set to "Scroll up" or "Scroll down". Two choices were never made: <b>how far one press scrolls</b> (for example about one third of a screen, or a fixed number of lines) and <b>whether it follows the Mac's natural-scrolling setting</b>, so that "Scroll down" moves the page the way you expect. My suggestion: one third of a screen per press, keep scrolling while held, and always move in the direction the label says.</p>
+    </div>
+    <div class="card">
+      <span class="tag t-ok">Wording only</span>
+      <h3>Copy tweaks</h3>
+      <ul class="clean">
+        <li>Screenshot and lock titles in sentence case: "Screenshot failed", "Mac is locked".</li>
+        <li>Mac panel: "Ready for a device" becomes "Waiting for an iPhone or iPad".</li>
+        <li>Transfers: "Always from this device" becomes "Always accept from this device".</li>
+        <li>Deck keys say which Mac they run on ("…, on MacBook Pro") when you have more than one.</li>
+        <li>Move the session debug lines into Settings › Diagnostics.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="tag t-bad">Deferred by you</span>
+      <h3>S16 virtual display</h3>
+      <p>The Mac creates an extra, invisible display shaped like your iPad, and Pixel Hand streams that display. The iPad then works as a <b>second screen</b> (like Sidecar) with its own windows, instead of mirroring the Mac's main screen. It also lets a closed or headless Mac have a screen. It needs Apple's private display APIs, which change often between macOS releases. That's why it was deferred: high upkeep, and Sidecar already covers most of it.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="eyebrow">What's wrong today</div>
+  <h2>Why every app shows Force Quit and Log Out</h2>
+  <p>I traced it in the code. The <b>"Import from app"</b> button in the Shortcuts sheet copies every item from the Mac's menu bar as-is. That includes the Apple menu (Force Quit, Lock Screen, Log Out) and the app menu (Hide, Quit, Settings). Deck › Suggest already filters these out, but import skips that filter. Each imported item keeps its full menu path as its name ("Apple › Force Quit Claude"), and the chip strip shows keys in the order they were added, with no ranking.</p>
+  <div class="band"><div class="pad">
+    <div class="hdr"><span class="shelf">Today · WhatsApp page 05/11</span></div>
+    <div class="chips">
+      <span class="chip bad">Force Quit <i>⌥⌘⎋</i></span><span class="chip bad">Force Quit Claude <i>⇧⌥⌘⎋</i></span>
+    </div>
+    <div class="keys" style="grid-template-columns:repeat(6,1fr)">
+      <div class="key bad">Apple › Force Quit<i>⌥⌘esc</i></div>
+      <div class="key bad">Apple › Force Quit Whats…<i>⌥⇧⌘esc</i></div>
+      <div class="key bad">Apple › Lock Screen<i>^⌘Q</i></div>
+      <div class="key bad">Apple › Log Out Muham…<i>⇧⌘Q</i></div>
+      <div class="key bad">Apple › Log Out Muham…<i>⌥⇧⌘Q</i></div>
+      <div class="key bad">WhatsApp › Hide Whats…<i>⌘H</i></div>
+      <div class="key bad">WhatsApp › Hide Others<i>⌥⌘H</i></div>
+      <div class="key bad">WhatsApp › Quit Whats…<i>⌘Q</i></div>
+      <div class="key">File › Close<i>⌘W</i></div>
+      <div class="key">Edit › Undo<i>⌘Z</i></div>
+      <div class="key">Edit › Redo<i>⇧⌘Z</i></div>
+      <div class="key">Edit › Copy<i>⌘C</i></div>
+    </div>
+    <div class="legend"><span><i class="sw" style="background:var(--bad-soft);outline:1px solid var(--bad)"></i>The same on every Mac app, or ends the app</span><span><i class="sw" style="background:var(--canvas);outline:1px solid var(--line)"></i>The keyboard already covers it</span></div>
+  </div></div>
+  <p class="note">Out of 12 keys on this page, none is specific to WhatsApp. Eight are the same in every app; four duplicate keys you already have on the keyboard.</p>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="eyebrow">Proposal 1 · sorting</div>
+  <h2>Three shelves instead of one long list</h2>
+  <div class="grid3">
+    <div class="card"><span class="tag t-rec">Shelf 1</span><h3>Mac keys, once</h3><p>Lock Screen, Log Out, Force Quit, Settings, Spotlight, Mission Control, Show Desktop. These are about the Mac, not the app, so they live in one fixed <b>Mac</b> group (the last Deck page and the ⋯ menu) and never repeat on app pages.</p></div>
+    <div class="card"><span class="tag t-rec">Shelf 2</span><h3>This app's essentials</h3><p>At most 6 chips in the strip and one Deck page of 12. Only commands special to the app: from its own menus (History, Go, Product, Conversation), plus what you actually press. Generic Copy, Undo, Hide and Quit never qualify.</p></div>
+    <div class="card"><span class="tag t-rec">Shelf 3</span><h3>Everything else, searchable</h3><p>The full imported list stays, but behind <b>More</b> or the ⌘K palette, grouped by menu and searchable. Nothing is lost; it's just not in the way.</p></div>
+  </div>
+
+  <h3 style="margin-top:8px">How a shortcut is ranked for Shelf 2</h3>
+  <div class="tablebox"><table>
+    <tr><th>Signal</th><th>Effect</th><th>Example</th></tr>
+    <tr><td><b>You use it</b></td><td>Biggest boost. Counted on the device per app; older presses count less.</td><td>You press "Reopen Closed" every day → first chip</td></tr>
+    <tr><td><b>App's own menu</b></td><td>Boost for menus other than File, Edit, Window and Help</td><td>Chrome › History, Xcode › Product</td></tr>
+    <tr><td><b>Known useful</b></td><td>Boost from the list Suggest already has (~80 commands)</td><td>New Tab, Build, Go to Folder</td></tr>
+    <tr><td><b>Hard to remember</b></td><td>Small boost for 3+ modifiers: that's where a button helps most</td><td>⇧⌘T, ⌥⌘I, ⇧⌘N</td></tr>
+    <tr><td><b>Same in every app</b></td><td>Moved to Shelf 1 or dropped: if 3+ apps share a title and chord, it isn't app-specific</td><td>⌘Q Quit, ⌘H Hide, ⌘, Settings</td></tr>
+    <tr><td><b>Keyboard has it</b></td><td>Hidden from the strip unless you pin it</td><td>Copy, Paste, Undo</td></tr>
+  </table></div>
+
+  <h3 style="margin-top:8px">Shorter, clearer labels</h3>
+  <ul class="clean">
+    <li>Drop the menu path: "Apple › Force Quit Claude" becomes "Force Quit". Show the menu as a small caption only when two keys would otherwise have the same name.</li>
+    <li>Drop the app's name: "Quit WhatsApp" and "Hide WhatsApp" read as "Quit" and "Hide"; the app is already in the page title.</li>
+    <li>Give each key a category glyph (tab, window, find, send, run) instead of the same dotted placeholder on every key.</li>
+    <li>Key chords stay, smaller, under the name.</li>
+  </ul>
+
+  <div class="grid2" style="margin-top:8px">
+    <div class="band"><div class="pad" style="min-width:0">
+      <span class="shelf">After · Chrome strip (top in landscape, bottom in portrait)</span>
+      <div class="chips">
+        <span class="chip recipe">▶ Copy page link</span>
+        <span class="chip">Reopen Closed <i>⇧⌘T</i></span>
+        <span class="chip">New Tab <i>⌘T</i></span>
+        <span class="chip">Focus URL <i>⌘L</i></span>
+        <span class="chip">Incognito <i>⇧⌘N</i></span>
+        <span class="chip">Downloads <i>⇧⌘J</i></span>
+        <span class="chip more">More…</span>
+      </div>
+    </div></div>
+    <div class="band"><div class="pad" style="min-width:0">
+      <span class="shelf">After · WhatsApp strip</span>
+      <div class="chips">
+        <span class="chip recipe">▶ Find chat…</span>
+        <span class="chip">New Chat <i>⌘N</i></span>
+        <span class="chip">Search <i>⌘F</i></span>
+        <span class="chip">Next Chat <i>^⇥</i></span>
+        <span class="chip">Archive <i>⇧⌘E</i></span>
+        <span class="chip more">More…</span>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section>
+  <div class="eyebrow">Proposal 2 · actions</div>
+  <h2>Actions: one tap, several steps</h2>
+  <p>The Deck can already store a sequence of steps (keys, typing, pauses, opening an app, running a Shortcuts shortcut). Nothing uses it yet. I'd ship a ready-made library of <b>Actions</b> for common apps that show up as suggestions on each app's page. Add one with a tap, or tweak its steps. One new step type makes these much more useful: <span class="tag t-warn" style="display:inline-flex">Ask me</span>, which pops a small text field on the iPad ("Which chat?") and types your answer into the next step.</p>
+  <div class="grid3">
+    <div class="recipe-card"><header><span class="appdot" style="background:#E8453C">C</span><b>Chrome · Copy page link</b></header>
+      <div class="steps"><span>⌘L</span><em>→</em><span>⌘C</span><em>→</em><span>esc</span></div><p style="color:var(--ink2);font-size:13.5px">The URL lands on the iPad clipboard too, through clipboard sync.</p></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:#E8453C">C</span><b>Chrome · Reopen in Incognito</b></header>
+      <div class="steps"><span>⌘L</span><em>→</em><span>⌘C</span><em>→</em><span>⇧⌘N</span><em>→</em><span>⌘V</span><em>→</em><span>⏎</span></div></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:#25B35B">W</span><b>WhatsApp · Find chat…</b></header>
+      <div class="steps"><span>⌘F</span><em>→</em><span class="ask">Ask: Which chat?</span><em>→</em><span>type</span><em>→</em><span>↓ ⏎</span></div></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:#5B2A86">S</span><b>Slack · Jump to…</b></header>
+      <div class="steps"><span>⌘K</span><em>→</em><span class="ask">Ask: Channel or person</span><em>→</em><span>⏎</span></div></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:#D97757">A</span><b>Claude · New chat from clipboard</b></header>
+      <div class="steps"><span>⌘N</span><em>→</em><span>wait 0.3 s</span><em>→</em><span>⌘V</span></div></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:#2E8BF0">F</span><b>Finder · New folder, named</b></header>
+      <div class="steps"><span>⇧⌘N</span><em>→</em><span class="ask">Ask: Folder name</span><em>→</em><span>⏎</span></div></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:#1C7CF5">X</span><b>Xcode · Clean and run</b></header>
+      <div class="steps"><span>⇧⌘K</span><em>→</em><span>wait</span><em>→</em><span>⌘R</span></div></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:var(--accent)">M</span><b>Mac · Focus</b></header>
+      <div class="steps"><span>Do Not Disturb on</span><em>→</em><span>⌥⌘H hide others</span><em>→</em><span>full screen</span></div></div>
+    <div class="recipe-card"><header><span class="appdot" style="background:var(--accent)">M</span><b>Mac · Start a call</b></header>
+      <div class="steps"><span>open Zoom</span><em>→</em><span>wait</span><em>→</em><span>⌃⌘V join</span><em>→</em><span>mute music</span></div></div>
+  </div>
+  <p class="note">Ask can create these too: "make a key that copies the page link and opens it in Incognito" becomes an Action you review before saving. Ask already turns a sentence into one step, so this extends it to several.</p>
+</section>
+
+<!-- 5 -->
+<section>
+  <div class="eyebrow">Proposal 3 · Home</div>
+  <h2>A Home page that follows you</h2>
+  <p>The Deck's first page becomes <b>Now</b>: it changes with the Mac's front app and with what you do, and everything is learned on the iPad (nothing leaves the device).</p>
+  <div class="band"><div class="pad">
+    <div class="hdr"><span class="shelf">Now · front app: Chrome · 14:20</span><span class="spacer"></span><div class="seg"><span class="on">Now</span><span>Pages</span><span>Ask</span></div></div>
+    <span class="shelf">For Chrome</span>
+    <div class="keys" style="grid-template-columns:repeat(6,1fr)">
+      <div class="key recipe"><span class="g">▶</span>Copy page link<i>3 steps</i></div>
+      <div class="key"><span class="g">↺</span>Reopen Closed<i>⇧⌘T</i></div>
+      <div class="key"><span class="g">＋</span>New Tab<i>⌘T</i></div>
+      <div class="key"><span class="g">⌕</span>Focus URL<i>⌘L</i></div>
+      <div class="key"><span class="g">◐</span>Incognito<i>⇧⌘N</i></div>
+      <div class="key"><span class="g">↓</span>Downloads<i>⇧⌘J</i></div>
+    </div>
+    <span class="shelf">Your usual next step</span>
+    <div class="keys" style="grid-template-columns:repeat(6,1fr)">
+      <div class="key"><span class="g">◧</span>Switch to Slack<i>you go here after Chrome</i></div>
+      <div class="key recipe"><span class="g">▶</span>Slack · Jump to…<i>used 9× this week</i></div>
+      <div class="key"><span class="g">◑</span>Claude<i>open</i></div>
+      <div class="key sys"><span class="g">⏻</span>Lock Screen<i>Mac</i></div>
+      <div class="key sys"><span class="g">▦</span>Mission Control<i>Mac</i></div>
+      <div class="key sys"><span class="g">✦</span>Add an Action<i>suggested</i></div>
+    </div>
+  </div></div>
+  <ul class="clean">
+    <li><b>Top row follows the front app:</b> its 6 essentials, Actions first.</li>
+    <li><b>Second row is your habits:</b> the app you usually switch to next, Actions you use often at this time of day, and the Mac keys.</li>
+    <li><b>Your pages stay:</b> pages you build by hand are under <b>Pages</b>, unchanged. Pin any key on Now so it stops moving.</li>
+    <li><b>Explained:</b> each suggested key says why it's there in small text ("used 9× this week"), so it never feels random.</li>
+  </ul>
+</section>
+
+<!-- 6 -->
+<section>
+  <div class="eyebrow">Proposal 4 · layout</div>
+  <h2>Fewer controls around the screen</h2>
+  <p>Today six controls do three jobs. The dashed outlines below mark the ones that overlap.</p>
+  <div class="tablebox"><table>
+    <tr><th>Job</th><th>Controls today</th></tr>
+    <tr><td>Open the Macs list</td><td>Left sidebar button · Mac pill dropdown</td></tr>
+    <tr><td>Show the right column</td><td>Right column button · Vertical handle (when collapsed) · Portrait button bottom-right</td></tr>
+    <tr><td>Open Ask</td><td>⌘K header button · Ask tab in the column</td></tr>
+  </table></div>
+
+  <div class="band"><div class="pad">
+    <span class="shelf">Today · landscape</span>
+    <div class="hdr">
+      <span class="ic dup">▯</span>
+      <div class="pill"><span class="m"></span><div><b>MacBook Pro ⌄</b><small>Claude</small></div></div>
+      <span class="spacer"></span>
+      <span class="ic">☰</span><span class="ic on">▭</span><span class="ic">◸</span>
+      <span class="ic dup" style="width:56px">⌘K</span><span class="ic">⌗</span><span class="ic">↑</span><span class="ic">⋯</span>
+      <div class="seg"><span class="on">Deck</span><span class="" style="outline:2px dashed var(--bad);outline-offset:1px">Ask</span></div>
+      <span class="ic dup">▯</span>
+    </div>
+    <div class="body"><div class="screen"><span class="stat">MUHAMMAD'S · DESK 1/3</span><div class="win"></div></div><div class="col"><div class="chips"><span class="chip bad">Force Quit</span><span class="chip bad">Force Quit Claude</span></div><div class="keys"><div class="key bad">Apple › Force Quit</div><div class="key bad">Apple › Lock Screen</div><div class="key bad">Apple › Log Out</div></div></div></div>
+    <div class="dock"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div></div>
+
+  <div class="tabs" role="tablist" aria-label="Layout options">
+    <button role="tab" aria-selected="true" data-opt="a" id="tab-a">A · Edges only <small>(recommended)</small></button>
+    <button role="tab" aria-selected="false" data-opt="b" id="tab-b">B · One corner button</button>
+    <button role="tab" aria-selected="false" data-opt="c" id="tab-c">C · Mac pill as hub</button>
+  </div>
+
+  <div class="opt" data-opt="a">
+    <div class="grid2">
+      <div class="band"><div class="pad" style="min-width:560px">
+        <span class="shelf">A · landscape</span>
+        <div class="hdr">
+          <div class="pill"><span class="m"></span><div><b>MacBook Pro</b><small>Claude</small></div></div>
+          <span class="spacer"></span>
+          <span class="ic">☰</span><span class="ic on">▭</span><span class="ic">◸</span>
+          <span class="ic" style="width:56px">✦ Ask</span><span class="ic">⌗</span><span class="ic">↑</span><span class="ic">⋯</span>
+        </div>
+        <div class="body" style="position:relative"><span class="handle l"></span><div class="screen"><span class="stat">MUHAMMAD'S · DESK 1/3</span><div class="win"></div></div><div class="col"><div class="seg" style="width:fit-content"><span class="on">Now</span><span>Pages</span><span>Ask</span></div><div class="keys"><div class="key recipe">▶ Copy link</div><div class="key">Reopen Closed</div><div class="key">New Tab</div><div class="key">Focus URL</div><div class="key">Incognito</div><div class="key">Downloads</div></div></div></div>
+        <div class="dock"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div></div>
+      <div class="card">
+        <h3>A · Edges only</h3>
+        <ul class="clean">
+          <li>Both sidebar buttons go. Each side gets one thin handle on its edge: tap or swipe in to open, swipe out to close. One rule for both sides.</li>
+          <li>Tap the Mac pill: the Macs list slides in from the left, the same as the left handle.</li>
+          <li>The header button becomes <b>✦ Ask</b>. It opens the column on its Ask tab and focuses the field. The column's tabs read Now · Pages · Ask.</li>
+          <li>Portrait keeps its bottom-right button, the one you liked. It's the only button for the column, because in portrait the column is a sheet.</li>
+        </ul>
+        <span class="tag t-rec">Removes 3 controls · no new gestures to learn</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt" data-opt="b" hidden>
+    <div class="grid2">
+      <div class="band"><div class="pad" style="min-width:560px">
+        <span class="shelf">B · landscape, column closed</span>
+        <div class="hdr">
+          <span class="ic">▯</span>
+          <div class="pill"><span class="m"></span><div><b>MacBook Pro ⌄</b><small>Claude</small></div></div>
+          <span class="spacer"></span>
+          <span class="ic">☰</span><span class="ic on">▭</span><span class="ic">◸</span><span class="ic">⌗</span><span class="ic">↑</span><span class="ic">⋯</span>
+        </div>
+        <div class="body" style="position:relative"><div class="screen"><span class="stat">MUHAMMAD'S · DESK 1/3</span><div class="win"></div></div></div>
+        <div class="dock"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <span class="fab">▦</span>
+      </div></div>
+      <div class="card">
+        <h3>B · One corner button, every orientation</h3>
+        <ul class="clean">
+          <li>The portrait bottom-right button becomes the only way into the column, in landscape too. Tap it to open Deck; long-press it to jump straight to Ask.</li>
+          <li>The header loses ⌘K, the right column button and the handle.</li>
+          <li>The left sidebar button stays for the Macs list.</li>
+        </ul>
+        <span class="tag t-warn">Very consistent · the button can cover the mirror's corner</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt" data-opt="c" hidden>
+    <div class="grid2">
+      <div class="band"><div class="pad" style="min-width:560px">
+        <span class="shelf">C · Mac pill with switch gesture</span>
+        <div class="hdr">
+          <div class="pill" style="outline:2px solid var(--accent);outline-offset:2px"><span class="m"></span><div><b>MacBook Pro</b><small>‹ swipe to switch ›</small></div></div>
+          <span class="spacer"></span>
+          <span class="ic">☰</span><span class="ic on">▭</span><span class="ic">◸</span><span class="ic" style="width:56px">✦ Ask</span><span class="ic">⌗</span><span class="ic">↑</span><span class="ic">⋯</span>
+        </div>
+        <div class="body" style="position:relative"><div class="screen"><span class="stat">MAC MINI · DESK 1/1</span><div class="win"></div></div><div class="col"><div class="keys"><div class="key">…</div><div class="key">…</div><div class="key">…</div></div></div><span class="handle hi"></span></div>
+        <div class="dock"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div></div>
+      <div class="card">
+        <h3>C · Mac pill as hub</h3>
+        <ul class="clean">
+          <li>Remove the left sidebar entirely. Swipe the Mac pill left or right to switch Macs, like swiping between apps on the iPhone's home bar.</li>
+          <li>Tap the pill for a compact list of Macs with their status, plus Add a Mac.</li>
+          <li>With one Mac paired, the pill doesn't swipe and shows no arrow.</li>
+          <li>The right column works as in A.</li>
+        </ul>
+        <span class="tag t-warn">Cleanest · swipe-to-switch has to be discovered</span>
+      </div>
+    </div>
+  </div>
+  <p class="note">A and C combine well: A's edge handles for the column, plus C's swipe on the pill once you have two or more Macs.</p>
+</section>
+
+<!-- 7 -->
+<section>
+  <div class="eyebrow">Bug · motion</div>
+  <h2>The sliding green dot and the noisy transition</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Green dot</h3>
+      <p>The "live" dot breathes using an animation that repeats forever. When the dot appears inside something that's sliding in (the Macs sidebar, the Send sheet), that repeating animation also catches the dot's position, so it glides from wherever it was first drawn to its real place.</p>
+      <div class="dotdemo">
+        <div><div class="track bad"><span class="d"></span></div><small style="color:var(--ink2)">Today: moves while breathing</small></div>
+        <div><div class="track good"><span class="d"></span></div><small style="color:var(--ink2)">Fix: stays put, only brightness changes</small></div>
+      </div>
+      <p><b>Fix:</b> limit the dot's animation to brightness and glow, so it can never move the dot. The dot also waits until the sidebar or sheet has finished sliding before it starts breathing.</p>
+    </div>
+    <div class="card">
+      <h3>Noise transition</h3>
+      <p>Switching between Pointer, Screen and Deck uses the pixel dissolve: the old view breaks into small squares. On the iPhone's small screen, and over a moving mirror, it reads as video glitching.</p>
+      <p><b>Fix:</b> use a quick fade (about 0.16 s) for switching surfaces on every device. Keep the pixel effects for the moments that should feel special: connecting, pairing done, Pro unlocked, onboarding.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section>
+  <div class="eyebrow">Next</div>
+  <h2>How I'd build it, and what I need from you</h2>
+  <div class="tablebox"><table>
+    <tr><th>Lane</th><th>Contents</th><th>Size</th></tr>
+    <tr><td><b>Motion fixes</b></td><td>Green dot, fade between surfaces. Can go into build 33 right away.</td><td>S</td></tr>
+    <tr><td><b>Smart shortcuts</b></td><td>The three shelves, ranking with your usage, short labels and glyphs, an import that filters, a one-time cleanup of keys already imported, a 6-chip strip with More</td><td>M</td></tr>
+    <tr><td><b>Actions + palette</b></td><td>The Action library for ~15 common apps, the "Ask me" step, an Action editor, Ask creating Actions, the ⌘K palette search</td><td>L</td></tr>
+    <tr><td><b>Now page + layout</b></td><td>The adaptive first page, and whichever layout option you pick</td><td>M</td></tr>
+    <tr><td><b>Leftovers</b></td><td>Scroll step, copy tweaks</td><td>S</td></tr>
+  </table></div>
+  <ol class="clean decisions">
+    <li><b>Layout:</b> A, B, C, or A + C?</li>
+    <li><b>Imported keys you already have:</b> clean them up automatically (move system ones to the Mac group, keep everything else under More), or leave existing pages as they are and only change future imports?</li>
+    <li><b>Now page:</b> replace the first Deck page, or add it alongside?</li>
+    <li><b>Order:</b> should these start after build 32 is green, or now, alongside it?</li>
+  </ol>
+</section>
+
+</div>
+
+<script>
+(function(){
+  var tabs=document.querySelectorAll('.tabs button'), opts=document.querySelectorAll('.opt');
+  function show(k){
+    tabs.forEach(function(t){t.setAttribute('aria-selected', String(t.dataset.opt===k));});
+    opts.forEach(function(o){o.hidden = o.dataset.opt!==k;});
+    try{localStorage.setItem('ph-layout-opt',k);}catch(e){}
+  }
+  tabs.forEach(function(t){t.addEventListener('click',function(){show(t.dataset.opt);});});
+  try{var s=localStorage.getItem('ph-layout-opt'); if(s) show(s);}catch(e){}
+})();
+</script>

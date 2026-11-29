@@ -2,6 +2,8 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
+> **Deck rethink approved (2026-11-30, DECISIONS.md, `Product/Design/08-Deck-Rethink.md`).** Wave 1 running: `polish33` (motion, scroll step, copy), `smart-shortcuts` (shelves, ranking, labels, filtered import, cleanup), `shell-edges` (layout A + C). Wave 2 after smart-shortcuts merges: `actions-palette` (Actions library, Ask-me step, editor, ⌘K palette) and `deck-now` (Now tab). Merge each when READY TO MERGE and queue builds in batches.
+
 > **Build 32 queued (2026-11-29):** build 31 plus the secure-entry (P1), owner31-mac and owner31-typepanel lanes, merged in that order. Waiting on the Mac build loop, then the owner's re-check of build 31 bugs 1–11.
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.

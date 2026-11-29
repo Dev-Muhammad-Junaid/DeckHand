@@ -3,6 +3,40 @@
 Recorded by the coordinating session ("Deckhand project status review").
 Newest first. If a doc elsewhere disagrees, this file wins.
 
+## 2026-11-30 — Deck rethink: shortcuts, Actions, Now page, layout A + C
+The owner reviewed the proposal (`Product/Design/08-Deck-Rethink.md`, page
+https://claude.ai/artifact/PN8hPaS1TcmnhgUt6aP23g) and approved the recommendations:
+- **Three shelves:** Mac keys (Lock Screen, Log Out, Force Quit, Settings,
+  Spotlight, Mission Control, Show Desktop) appear once, in a Mac group,
+  never on app pages. Each app shows at most 6 chips and one Deck page of
+  12 essentials, ranked by local usage, the app's own menus, the known-
+  useful list and chord difficulty. Everything else stays under More and
+  the ⌘K palette.
+- **Labels:** no menu path ("Force Quit", not "Apple › Force Quit Claude"),
+  no app name, a category glyph per key; the menu as a caption only when
+  two names collide.
+- **Clean up keys already imported** (one-time migration): system keys move
+  to the Mac group, generic keys go under More; nothing is deleted.
+- **Import filters** like Suggest does.
+- **Actions:** a ready-made multi-step library for common apps (built on
+  `Action.sequence`), plus an "Ask me" step that asks for text on the
+  device; Ask can create Actions; the ⌘K palette searches keys, menu
+  commands and Mac actions.
+- **Now page:** a new first tab in the Deck column (Now · Pages · Ask). It
+  follows the front app and learned habits, on the device only. Hand-built
+  pages stay under Pages, unchanged. Suggested keys say why they're there.
+- **Layout A + C:** no sidebar buttons. One thin edge handle per side (tap or
+  swipe). Tapping the Mac pill opens the left sidebar (the Macs list), and
+  swiping the pill switches Macs when 2+ are paired. The header ⌘K button
+  becomes "✦ Ask" and opens the column on Ask. Portrait keeps the
+  bottom-right column button.
+- **Motion:** the live dot animates brightness only and never moves. Surface
+  switches use a 0.16 s fade on every device; the pixel effects stay for
+  connecting, pairing, Pro unlocked and onboarding.
+- Scroll step: one third of a screen per press, repeats while held, always
+  in the labelled direction. The UX polish copy tweaks are approved.
+- Starts now, in parallel with the build 32 Mac pass.
+
 ## 2026-11-29 — Owner testing build 31: decisions
 - **Security first:** the Mac lock screen (`loginwindow`), System Settings
   password boxes and any field of unknown type while the Mac is locked are
