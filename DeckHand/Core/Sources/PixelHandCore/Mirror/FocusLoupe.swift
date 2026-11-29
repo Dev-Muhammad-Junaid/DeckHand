@@ -266,3 +266,21 @@ public enum FocusLoupe {
         return min(maxWidth, max(120, Int(wanted.rounded(.up))))
     }
 }
+
+// MARK: - Following the caret (build 31 bug 9)
+
+extension FocusLoupe {
+    /// Whether the loupe eases from one crop to the next. The picture
+    /// already comes from the mirror (a frame or two behind the text
+    /// line); easing every caret step on top of that made it trail
+    /// further. Small moves (the caret stepping along a line) jump; only
+    /// a jump to somewhere else (another field, a new line far away)
+    /// eases, so the eye can follow it.
+    public static func easesPan(from previous: LoupeRect?, to next: LoupeRect) -> Bool {
+        guard let previous, previous.width > 0, previous.height > 0 else { return false }
+        if abs(next.width - previous.width) > previous.width * 0.25 { return true }
+        let dx = abs((next.x + next.width / 2) - (previous.x + previous.width / 2))
+        let dy = abs((next.y + next.height / 2) - (previous.y + previous.height / 2))
+        return dx > previous.width / 2 || dy > previous.height
+    }
+}
