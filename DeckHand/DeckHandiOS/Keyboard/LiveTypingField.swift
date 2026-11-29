@@ -12,8 +12,11 @@
 //  Korean, …). Nothing is sent while the input method is composing (marked
 //  text); when the text is committed, Core's `TypingEdit` diffs it against
 //  the last commit and the Mac replays it as Backspaces plus text at its
-//  own cursor. The caret is kept at the end so the diff and the Mac's
-//  cursor agree. Hardware keyboards: arrows, Escape, Tab, Home/End, Page
+//  own cursor. Build 31 (bug 5): the caret is free inside what was typed
+//  here (`BlindCaretBuffer`): the panel's arrows, the joystick, a
+//  space-bar drag (sent to the Mac as arrows, like the joystick) and taps
+//  move it, and edits are replayed relative to the Mac's caret; a move it
+//  can't follow starts the field fresh. Hardware keyboards: arrows, Escape, Tab, Home/End, Page
 //  Up/Down, Forward Delete and any ⌘ / ⌃ chord go to the Mac as key
 //  presses instead of editing the local buffer. Backspace in an empty field
 //  still deletes on the Mac.
@@ -24,12 +27,14 @@
 //  selection. Edits go out as anchored range edits with local echo, one in
 //  flight (Core's `TextSyncReconciler`); the caret is free: taps, the
 //  keyboard's space-bar trackpad and the selection handles move the Mac's
-//  caret too (`textSelect`). Keyboard (owner decision 2): autocorrect and
+//  caret too (`textSelect`). Without the keyboard (hidden, the numpad's
+//  line, the joystick driving) the field marks the Mac's caret and
+//  selection itself (`SyncedCaretMark`, build 31 bug 5). Keyboard (owner decision 2): autocorrect and
 //  predictions on, smart quotes and dashes off, the spell-check underline
 //  off, and no local undo: undo (shake, three-finger swipe, ⌘Z) goes to the
 //  Mac. Nothing goes while an input method composes. When the field can't
-//  be read, it falls back to the blind buffer above and the placeholder
-//  says why.
+//  be read, it falls back to the blind buffer above; the header chip says
+//  why (build 31 bug 2: never over the field).
 //
 //  Compose: an ordinary local field (caret, selection, paste, dictation),
 //  up to a few lines. Return sends (the keyboard's key reads "Send");
@@ -58,7 +63,9 @@ struct LiveTypingField: UIViewRepresentable {
     /// Take the height the parent proposes (the Type panel's field fills
     /// its band, OT-11) instead of sizing to the text; scrolls past it.
     var fillsHeight = false
-    var onEdit: (TypingEdit) -> Void
+    /// Blind Live: what to send so the Mac follows the field (arrows,
+    /// Backspaces and text, in order; build 31 bug 5).
+    var onBlindSteps: ([BlindTypingStep]) -> Void
     var onKey: (RemoteKey, [KeyModifier]) -> Void
     var onChord: ([String]) -> Void
     var onModifiersUsed: () -> Void
@@ -69,6 +76,9 @@ struct LiveTypingField: UIViewRepresentable {
     /// Live text sync: the Mac's text, when it can be read (`nil` in the
     /// classic layout: always blind).
     var sync: LiveTextSync? = nil
+    /// Lets the panel tell the field about keys it sent (blind Live's
+    /// caret follows them).
+    var relay: LiveFieldRelay? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -107,7 +117,8 @@ struct LiveTypingField: UIViewRepresentable {
     private func apply(to view: LiveTypingTextView, context: Context) {
         view.placeholder = placeholder
         view.latchedModifiers = latchedModifiers
-        view.onEdit = onEdit
+        view.onBlindSteps = onBlindSteps
+        relay?.field = view
         view.onKey = onKey
         view.onChord = onChord
         view.onModifiersUsed = onModifiersUsed
@@ -130,6 +141,7 @@ struct LiveTypingField: UIViewRepresentable {
         }
 
         view.syncStateChanged()
+        view.refreshCaretMark()
 
         if wantsFocus {
             if context.coordinator.lastFocusRequest != focusRequest {
@@ -153,7 +165,7 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         didSet { placeholderLabel.text = placeholder }
     }
     var latchedModifiers: [KeyModifier] = []
-    var onEdit: (TypingEdit) -> Void = { _ in }
+    var onBlindSteps: ([BlindTypingStep]) -> Void = { _ in }
     var onKey: (RemoteKey, [KeyModifier]) -> Void = { _, _ in }
     var onChord: ([String]) -> Void = { _ in }
     var onModifiersUsed: () -> Void = {}
@@ -182,21 +194,30 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
         if became { onFocus() }
+        refreshCaretMark()
         return became
     }
 
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        refreshCaretMark()
+        return resigned
+    }
+
     private(set) var mode: TypeMode = .live
-    /// What the Mac has been sent, as this field showed it (Live).
-    private var committed = ""
+    /// Blind Live: what was typed here and where the Mac's caret is in it
+    /// (build 31 bug 5).
+    private var blind = BlindCaretBuffer()
+    /// A space-bar drag in blind Live: arrows for the Mac.
+    private var floatingStepper = FloatingCaretStepper()
+    private var floatingBlind = false
+    /// Synced Live without the keyboard: the Mac's caret or selection,
+    /// drawn here (UIKit draws neither for a field without focus).
+    private let caretMarkLayer = CAShapeLayer()
     /// Presses handled here (sent to the Mac), so their ends aren't
     /// passed to UIKit either.
     private var handledPresses: Set<ObjectIdentifier> = []
     private let placeholderLabel = UILabel()
-
-    /// Past this many characters the buffer is cut back to its end, so the
-    /// diff stays cheap; autocorrect only looks at the last word anyway.
-    private static let bufferLimit = 400
-    private static let bufferKeep = 40
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -220,11 +241,21 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         placeholderLabel.textColor = .placeholderText
         placeholderLabel.translatesAutoresizingMaskIntoConstraints = false
         placeholderLabel.isAccessibilityElement = false
+        // Build 31 bugs 2 and 10: one line, cut at the field's width (it
+        // ran past the field, under +⏎, until the panel was resized). The
+        // frame guide, not the scroll content, so it stays put.
+        placeholderLabel.numberOfLines = 1
+        placeholderLabel.lineBreakMode = .byTruncatingTail
+        placeholderLabel.adjustsFontSizeToFitWidth = true
+        placeholderLabel.minimumScaleFactor = 0.85
         addSubview(placeholderLabel)
         NSLayoutConstraint.activate([
-            placeholderLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: textContainer.lineFragmentPadding),
-            placeholderLabel.topAnchor.constraint(equalTo: topAnchor, constant: textContainerInset.top),
+            placeholderLabel.leadingAnchor.constraint(equalTo: frameLayoutGuide.leadingAnchor, constant: textContainer.lineFragmentPadding),
+            placeholderLabel.trailingAnchor.constraint(lessThanOrEqualTo: frameLayoutGuide.trailingAnchor, constant: -textContainer.lineFragmentPadding),
+            placeholderLabel.topAnchor.constraint(equalTo: frameLayoutGuide.topAnchor, constant: textContainerInset.top),
         ])
+        caretMarkLayer.zPosition = -1
+        layer.addSublayer(caretMarkLayer)
         setMode(.live, draft: "")
     }
 
@@ -236,7 +267,7 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     /// the kept draft.
     func setMode(_ newMode: TypeMode, draft: String) {
         mode = newMode
-        committed = ""
+        blind.reset()
         textContainer.maximumNumberOfLines = newMode == .live ? 1 : 0
         textContainer.lineBreakMode = newMode == .live ? .byTruncatingHead : .byWordWrapping
         returnKeyType = newMode == .compose ? .send : .default
@@ -253,6 +284,18 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         syncStateChanged()
         refreshPlaceholder()
         if isFirstResponder { reloadInputViews() }
+    }
+
+    // MARK: - Layout
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // Build 31 bug 2: text that fits starts at the top, never scrolled
+        // part-way up (the first line was clipped at the top).
+        if contentSize.height <= bounds.height + 0.5, abs(contentOffset.y + adjustedContentInset.top) > 0.5 {
+            contentOffset = CGPoint(x: contentOffset.x, y: -adjustedContentInset.top)
+        }
+        refreshCaretMark()
     }
 
     // MARK: - Live text sync
@@ -284,16 +327,148 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         refreshPlaceholder()
         scrollRangeToVisible(selectedRange)
         undoManager?.removeAllActions()
+        refreshCaretMark()
     }
 
     func becameBlind() {
         guard mode == .live else { return }
         applyingRemote = true
-        committed = ""
+        blind.reset()
         if markedTextRange == nil { text = "" }
         applyingRemote = false
         syncStateChanged()
         refreshPlaceholder()
+        refreshCaretMark()
+    }
+
+    /// Synced Live without the keyboard: marks the Mac's caret or
+    /// selection (Core's `SyncedCaretMark`).
+    func refreshCaretMark() {
+        let length = (text as NSString?)?.length ?? 0
+        let mark = SyncedCaretMark.mark(isSynced: isSynced, fieldHasFocus: isFirstResponder, selection: currentSelection, textLength: length)
+        let accent = tintColor ?? .systemBlue
+        switch mark {
+        case .none:
+            caretMarkLayer.path = nil
+        case let .caret(offset):
+            guard let position = position(from: beginningOfDocument, offset: offset) else {
+                caretMarkLayer.path = nil
+                return
+            }
+            let rect = caretRect(for: position)
+            caretMarkLayer.fillColor = accent.cgColor
+            caretMarkLayer.path = UIBezierPath(rect: CGRect(x: rect.minX, y: rect.minY, width: 2, height: rect.height)).cgPath
+        case let .selection(range):
+            guard let start = position(from: beginningOfDocument, offset: range.start),
+                  let end = position(from: start, offset: range.length),
+                  let textRange = textRange(from: start, to: end) else {
+                caretMarkLayer.path = nil
+                return
+            }
+            let path = UIBezierPath()
+            for rect in selectionRects(for: textRange).map(\.rect) where !rect.isEmpty {
+                path.append(UIBezierPath(rect: rect))
+            }
+            caretMarkLayer.fillColor = accent.withAlphaComponent(0.28).cgColor
+            caretMarkLayer.path = path.cgPath
+        }
+    }
+
+    // MARK: - Blind caret (build 31 bug 5)
+
+    /// The panel sent keys or text to the Mac's caret in blind Live (its
+    /// arrows, the joystick, ⌫, the numpad, a hardware key): the field's
+    /// caret follows, or the field starts fresh.
+    func blindInputSent(_ input: TextSyncRawInput) {
+        guard mode == .live, !isSynced, markedTextRange == nil else { return }
+        switch input {
+        case let .keys(chord): blind.keysSent(chord)
+        case let .text(typed): blind.textSent(typed)
+        }
+        showBlind()
+    }
+
+    /// Puts the buffer's text and caret in the field (not an edit).
+    private func showBlind() {
+        guard markedTextRange == nil else { return }
+        applyingRemote = true
+        let shown = blind.text
+        if text != shown { text = shown }
+        selectedRange = Self.nsRange(characters: blind.selection, in: shown)
+        applyingRemote = false
+        refreshPlaceholder()
+    }
+
+    /// The field's selection in characters (blind Live counts characters,
+    /// as the Mac's ← and ⌫ do).
+    private var characterSelection: CharacterSpan {
+        let current = text ?? ""
+        let utf16 = current.utf16
+        func characters(at offset: Int) -> Int {
+            let clamped = min(max(0, offset), utf16.count)
+            let index = String.Index(utf16Offset: clamped, in: current)
+            return current[..<index].count
+        }
+        let start = characters(at: selectedRange.location)
+        let end = characters(at: selectedRange.location + selectedRange.length)
+        return CharacterSpan(start: start, length: max(0, end - start))
+    }
+
+    private static func nsRange(characters span: CharacterSpan, in text: String) -> NSRange {
+        let count = text.count
+        let start = text.index(text.startIndex, offsetBy: min(max(0, span.start), count))
+        let end = text.index(start, offsetBy: min(span.length, text.distance(from: start, to: text.endIndex)))
+        return NSRange(start..<end, in: text)
+    }
+
+    /// Sends what the Mac needs to follow the field.
+    private func sendBlindPlan() {
+        let steps = blind.plan(to: text ?? "", selection: characterSelection)
+        if blind.trimmed() { showBlind() }
+        if !steps.isEmpty { onBlindSteps(steps) }
+    }
+
+    // MARK: Space-bar drag
+
+    /// The on-screen keyboard's space-bar trackpad. In blind Live the
+    /// field can't see past what was typed here, so the drag drives the
+    /// Mac's caret with arrows, like the joystick; the field's caret
+    /// follows inside its text. Synced Live and Compose keep UIKit's own.
+    override func beginFloatingCursor(at point: CGPoint) {
+        guard mode == .live, !isSynced else {
+            floatingBlind = false
+            super.beginFloatingCursor(at: point)
+            return
+        }
+        floatingBlind = true
+        let size = font?.pointSize ?? 17
+        floatingStepper = FloatingCaretStepper(columnWidth: Double(size) * 0.55, lineHeight: Double(font?.lineHeight ?? 22))
+        floatingStepper.begin(x: Double(point.x), y: Double(point.y))
+    }
+
+    override func updateFloatingCursor(at point: CGPoint) {
+        guard floatingBlind else {
+            super.updateFloatingCursor(at: point)
+            return
+        }
+        for key in floatingStepper.move(x: Double(point.x), y: Double(point.y)) {
+            onKey(key, [])
+        }
+    }
+
+    override func endFloatingCursor() {
+        guard floatingBlind else {
+            super.endFloatingCursor()
+            return
+        }
+        floatingStepper.end()
+        // UIKit may still set a caret of its own as the drag ends: keep
+        // the buffer's until this run loop is done.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.floatingBlind = false
+            self.showBlind()
+        }
     }
 
     private static func nsRange(_ range: TextRange, in text: String) -> NSRange {
@@ -349,30 +524,26 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             return
         }
         // An input method is composing: wait for the commit.
-        guard markedTextRange == nil else { return }
+        guard markedTextRange == nil, !applyingRemote else { return }
         let current = text ?? ""
-        let edit = TypingEdit.between(committed, current)
-        guard !edit.isEmpty else { return }
+        guard current != blind.text else { return }
 
         // A latched modifier turns the next letter into a chord (⌘C).
-        if !latchedModifiers.isEmpty, edit.deletes == 0, edit.insert.count == 1,
-           let character = edit.insert.first {
+        let change = TextEdit.between(blind.text, current)
+        if !latchedModifiers.isEmpty, change.range.length == 0, change.replacement.count == 1,
+           let character = change.replacement.first {
             let name = String(character).lowercased()
             if KeyTable.keyCode(for: name) != nil {
-                text = committed
-                refreshPlaceholder()
+                showBlind()
                 onChord(KeyModifier.pressOrder.filter(latchedModifiers.contains).map(\.wireName) + [name])
                 onModifiersUsed()
                 return
             }
         }
 
-        committed = current
-        onEdit(edit)
-        if committed.count > Self.bufferLimit {
-            committed = String(committed.suffix(Self.bufferKeep))
-            text = committed
-        }
+        // Build 31 bug 5: replayed relative to the Mac's caret (arrows,
+        // Backspaces, text, arrows back), wherever the caret is.
+        sendBlindPlan()
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {
@@ -387,13 +558,18 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             sync.localSelection(currentSelection, fieldText: text ?? "")
             return
         }
-        // Blind Live keeps the caret at the end: the Mac's cursor can't follow a
-        // caret moved here, so edits always apply at the end.
-        guard mode == .live, markedTextRange == nil else { return }
-        let end = (text as NSString?)?.length ?? 0
-        if selectedRange.location != end || selectedRange.length != 0 {
-            selectedRange = NSRange(location: end, length: 0)
+        // Blind Live (build 31 bug 5): a tap or the handles move the
+        // caret inside what was typed here, and the Mac's with arrows. A
+        // typed character's caret comes before its text: the text change
+        // carries it.
+        guard mode == .live, markedTextRange == nil, !applyingRemote else { return }
+        guard (text ?? "") == blind.text else { return }
+        if floatingBlind {
+            // A space-bar drag drives the Mac; UIKit's own caret doesn't.
+            showBlind()
+            return
         }
+        sendBlindPlan()
     }
 
     /// Build 30 bug 1: a tap at the caret (or where it lands) in Live puts
@@ -407,8 +583,9 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     }
 
     override func deleteBackward() {
-        // Live, nothing left here to delete: delete on the Mac anyway.
-        if mode == .live, !isSynced, markedTextRange == nil, (text ?? "").isEmpty {
+        // Live, nothing before the caret here: delete on the Mac anyway
+        // (what's before the text typed here).
+        if mode == .live, !isSynced, markedTextRange == nil, selectedRange.location == 0, selectedRange.length == 0 {
             onKey(.delete, latchedModifiers)
             if !latchedModifiers.isEmpty { onModifiersUsed() }
             return
@@ -522,4 +699,15 @@ final class MacUndoManager: UndoManager {
     override var redoActionName: String { "on the Mac" }
     override func undo() { onUndo() }
     override func redo() { onRedo() }
+}
+
+/// The Type panel's line to its field: keys the panel sent to the Mac in
+/// blind Live, so the field's caret follows them (build 31 bug 5).
+@MainActor
+final class LiveFieldRelay {
+    weak var field: LiveTypingTextView?
+
+    func blindInputSent(_ input: TextSyncRawInput) {
+        field?.blindInputSent(input)
+    }
 }

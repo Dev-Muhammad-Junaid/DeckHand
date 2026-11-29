@@ -227,16 +227,28 @@ struct AskShortcutButton: View {
     let macName: String
     var state: HeaderAskButton.State = .idle
     let action: () -> Void
+    /// Build 31 bug 11: "⌘K" shows only with a hardware keyboard; the
+    /// shortcut stays registered (it's in the iPad's ⌘ menu either way).
+    @Environment(\.showsShortcutHints) private var showsShortcutHints
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: PixelHandTheme.Space.sm) {
-                PHGlyph(glyph: PixelGlyphs.ask, pitch: PixelPitch.header)
-                Text(HeaderAskButton.chord)
-                    .font(.phChord)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityHidden(true)
+                // An icon-only label with a title, so the iPad's ⌘ menu
+                // still lists "Ask ⌘K" with the chord hidden.
+                Label {
+                    Text("Ask")
+                } icon: {
+                    PHGlyph(glyph: PixelGlyphs.ask, pitch: PixelPitch.header)
+                }
+                .labelStyle(.iconOnly)
+                if ShortcutHints.shows(hardwareKeyboard: showsShortcutHints) {
+                    Text(HeaderAskButton.chord)
+                        .font(.phChord)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .accessibilityHidden(true)
+                }
             }
             .foregroundStyle(state.isLit ? PixelHandTheme.accent : PixelHandTheme.ink)
             .padding(.horizontal, PixelHandTheme.Space.md)

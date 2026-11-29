@@ -21,7 +21,12 @@ final class RemoteClipboard {
     private(set) var lastFromMac: String?
     private(set) var lastFromMacAt: Date?
     /// A short line about the last Paste to Mac.
-    private(set) var pasteStatus: String?
+    private(set) var pasteStatus: String? {
+        didSet { pasteStatusSerial &+= 1 }
+    }
+    /// Goes up each time `pasteStatus` is set, even to the same words, so
+    /// the Type panel shows its toast again (build 31 bug 8).
+    private(set) var pasteStatusSerial = 0
 
     /// Text the Mac copied. Put on this device's clipboard while sync is on.
     func receivedFromMac(_ text: String, syncEnabled: Bool) {

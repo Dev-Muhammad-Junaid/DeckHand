@@ -289,3 +289,28 @@ presets, ⌘K, the circles, More. No command palette yet; it would plug in
 at `HeaderAskButton.Command`.
 
 Identifier: `ph.ask` (the button). Check: `test26_HeaderAskButton`.
+
+Build 31 (bug 11): "⌘K", and the context chips' chords (⌘X, ⌘C), show
+only with a hardware keyboard (attached, or the Mac's keyboard driving the
+iPad); without one the button is the Ask glyph alone. ⌘K stays registered
+and listed in the iPad's ⌘ menu as "Ask" (`ShortcutHints`,
+`\.showsShortcutHints`).
+
+## 12. Type panel status, caret and toasts (owner testing, build 31)
+
+| Item | Rule |
+|---|---|
+| Status | Live's status is in the header's app chip, after the app: "TextEdit · ● Sync". A 7 pt dot and a short caption-weight word: Sync (mint), Sending (glow), Mac wins (amber, word amber too), Blind (dim ink), Secure (accent). Never colour alone. The word never truncates; the app's name gives way first. Compose shows no status. Core: `TypeStatusChip` |
+| Explain | A tap on the status opens a popover (280 pt ideal width) with what it means, and for Blind or Secure the Mac's reason ("Web text is off for Claude"); a pointer gets the same as a tooltip. Nothing is drawn over the field: the field has its whole width, its placeholder is one line cut at the field's edge, and text that fits starts at the top |
+| Toast | A paste's note ("Too long to send…") and the sync's "nothing was typed" note are a capsule toast 8 pt above the panel (below it when the panel is parked within 56 pt of the top), for 3.5 s (`TypePanelToast`). They never replace the app's name |
+| Modifiers | ⌘ ⌥ ⌃ ⇧ chips: off plain; held for the next key tinted with a 1.5 pt accent outline; locked filled accent with a small lock glyph top-trailing (`ModifierChipLook`) |
+| Mode switch | Live │ Compose segments are never truncated (fixed size, 10 pt sides); in narrow panels the header's second row gives way to it. A Compose field under 236 pt reads "Type, then Send" |
+| Hardware keyboard | Compose keeps +⏎ and Send beside the field |
+| Numpad, synced | A one-line field of the Mac's text above the arrows and the numpad, the panel's full inner width, no buttons |
+| Caret | Blind Live: the field's caret moves with the arrows, the joystick and a space-bar drag inside what was typed here (`BlindCaretBuffer`); a move it can't follow empties the field. Synced Live without the keyboard: the Mac's caret (2 pt accent bar) or selection (accent at 28 %) is drawn in the field (`SyncedCaretMark`) |
+| Loupe | Never over the shell's header or the mirror's status line: above the panel when that's clear, else below, else squeezed to at least 96 pt (`TypePanelGeometry.loupeFrame(panel:keepClear:)`). Caret steps pan at once; only a jump elsewhere eases |
+
+Identifiers: `ph.type.sync` (the status; its label is the spoken state,
+"In sync with the Mac"), `ph.type.sync.explain`, `ph.type.toast`,
+`ph.type.syncNote` (the sync's note, as a toast). Check:
+`test31_TypePanelOwnerBuild31`.

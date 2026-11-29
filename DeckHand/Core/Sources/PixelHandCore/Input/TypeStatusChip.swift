@@ -84,6 +84,18 @@ public struct TypeStatusChip: Sendable, Hashable {
     /// content viewer use it).
     public var caption: String { "\(app) · ● \(word)" }
 
+    /// What VoiceOver and the walks read: the sync badge's words (the
+    /// walks wait for "In sync with the Mac"), or the secure field's.
+    public var spokenLabel: String {
+        switch kind {
+        case .sync: SyncBadge.sync.spokenLabel
+        case .sending: SyncBadge.sending.spokenLabel
+        case .macWins: SyncBadge.macWins.spokenLabel
+        case .blind: SyncBadge.blind.spokenLabel
+        case .secure: "Secure field: typing shows as dots"
+        }
+    }
+
     /// What a tap on the status explains.
     public var explanation: String {
         switch kind {

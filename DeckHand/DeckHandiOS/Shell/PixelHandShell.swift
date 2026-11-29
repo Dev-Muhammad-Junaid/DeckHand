@@ -177,6 +177,8 @@ struct PixelHandShell: View {
         // rides on top of it (OT-2).
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .environment(\.typePanel, typePanel)
+        // Build 31 bug 11: shortcut hints only with a hardware keyboard.
+        .environment(\.showsShortcutHints, ShortcutHints.shows(hardwareKeyboard: typePanel.hardwareKeyboardAttached))
         .duoHingeStatus($hingeStatus)
         .sheet(isPresented: $isAskPresented) {
             AskSheet(session: session, macName: peerName)
@@ -976,6 +978,8 @@ struct PixelHandShell: View {
             showsMirrorToggle: showsMirrorToggle,
             horizontalPadding: horizontalPadding
         )
+        // Build 31 bug 9: the Type panel's loupe never covers it.
+        .loupeKeepClear(.shellHeader, owner: session.sender)
     }
 
     /// Host permission and lock warnings: the Mac reports what it can do, so

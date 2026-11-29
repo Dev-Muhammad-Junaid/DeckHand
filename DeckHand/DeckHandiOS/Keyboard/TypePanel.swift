@@ -62,6 +62,9 @@ struct TypePanel: View {
     /// The Live field opened (`true`) or closed: the Mac sends text only
     /// while it's open (`ControlSessionModel.setLiveTextWanted`).
     var onLiveTextWanted: ((Bool) -> Void)? = nil
+    /// The panel is parked near the top: toasts show under it, not above
+    /// (build 31 bug 8).
+    var toastBelow = false
 
     @EnvironmentObject private var settings: DeckHandSettings
     @Environment(\.entitlements) private var entitlements
@@ -70,6 +73,13 @@ struct TypePanel: View {
     @State private var heldReturn: (() -> Void)?
     /// The arrow joystick (hold an arrow, then drag).
     @State private var joystick = ArrowJoystickModel()
+    /// Keys sent in blind Live reach the field, so its caret follows
+    /// (build 31 bug 5).
+    @State private var fieldRelay = LiveFieldRelay()
+    /// The status's tap-to-explain is open (build 31 bug 2).
+    @State private var explainsStatus = false
+    /// The last paste's note, for a few seconds (build 31 bug 8).
+    @State private var pasteToast: TypePanelToast?
     private let target = TypingTarget.shared
 
     private var presence: TypePanelPresence { model.presence }
@@ -119,6 +129,15 @@ struct TypePanel: View {
         }
         .onDisappear { onLiveTextWanted?(false) }
         .onChange(of: presence.mode) { _, mode in onLiveTextWanted?(mode == .live) }
+        // Build 31 bug 8: the paste's note is a toast that goes by itself,
+        // never the header chip.
+        .onChange(of: clipboard?.pasteStatusSerial ?? 0) { _, _ in showPasteToast() }
+        .overlay(alignment: toastBelow ? .bottom : .top) {
+            toast
+                .alignmentGuide(toastBelow ? .bottom : .top) { d in
+                    toastBelow ? d[.top] - 8 : d[.bottom] + 8
+                }
+        }
         .background(
             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
                 .fill(PixelHandTheme.raised)
@@ -175,7 +194,8 @@ struct TypePanel: View {
                 .frame(height: CGFloat(TypePanelLayout.headerHeight))
                 HStack(spacing: PixelHandTheme.Space.sm) {
                     ModeSwitch(mode: $model.mode)
-                    statusText
+                        .layoutPriority(2)
+                    appNameText
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: CGFloat(TypePanelLayout.headerHeight))
@@ -184,6 +204,7 @@ struct TypePanel: View {
             HStack(spacing: PixelHandTheme.Space.xs) {
                 gripHandle
                 ModeSwitch(mode: $model.mode)
+                    .layoutPriority(2)
                 targetChip(showsName: layout.showsAppName)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 headerButtons
@@ -237,9 +258,29 @@ struct TypePanel: View {
     /// Where keys go, shown once (OT-11): the Mac app's icon, its name when
     /// there's room, and a small magnifier. Tapping it zooms to the Mac's
     /// focused field (OT-12, Pro); without a loupe it only names the app.
+    /// Build 31 bug 2: Live's status rides in the same chip, a dot and a
+    /// short word ("TextEdit · ● Sync"); a tap on it explains (why it's
+    /// blind), never over the field.
     @ViewBuilder
     private func targetChip(showsName: Bool) -> some View {
         let caption = TypingTargetGuard.caption(frontApp: target.frontApp)
+        let status = statusChip
+        let isOn = zoom?.isOn == true
+        HStack(spacing: 0) {
+            appPart(showsName: showsName, caption: caption)
+            if let status {
+                statusPart(status, separated: showsName)
+            }
+        }
+        .padding(.horizontal, PixelHandTheme.Space.xs)
+        .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.secondary)
+        .background(Capsule().fill(isOn ? PixelHandTheme.accentTint : PixelHandTheme.fill))
+        .frame(height: PixelHandTheme.ControlHeight.hit)
+    }
+
+    /// The app's icon, its name and the magnifier: the zoom button.
+    @ViewBuilder
+    private func appPart(showsName: Bool, caption: String) -> some View {
         let label = HStack(spacing: PixelHandTheme.Space.xs) {
             Group {
                 if let targetIcon {
@@ -250,17 +291,15 @@ struct TypePanel: View {
             }
             .frame(width: 24, height: 24)
             if showsName {
-                statusText
+                appNameText
             }
             if zoom != nil {
                 PHGlyph(glyph: PixelGlyphs.find, pitch: 1.4)
                     .foregroundStyle(zoom?.isOn == true ? PixelHandTheme.accentInk : PixelHandTheme.ink2)
             }
         }
-        .padding(.horizontal, PixelHandTheme.Space.sm)
-        .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.secondary)
-        .background(Capsule().fill(zoom?.isOn == true ? PixelHandTheme.accentTint : PixelHandTheme.fill))
-        .frame(height: PixelHandTheme.ControlHeight.hit)
+        .padding(.horizontal, PixelHandTheme.Space.xs)
+        .frame(minWidth: 36, minHeight: PixelHandTheme.ControlHeight.hit)
         .contentShape(Rectangle())
 
         if let zoom {
@@ -283,17 +322,117 @@ struct TypePanel: View {
         }
     }
 
-    /// The app's name, or what the last paste did for a moment (S10), in
-    /// the header: one line, no separate clipboard row eating the panel's
-    /// height.
-    private var statusText: some View {
-        Text(clipboard?.pasteStatus ?? (target.frontApp ?? "Mac"))
+    /// "· ● Sync": the dot (colour), the word (never colour alone). A tap
+    /// explains it; a pointer hovering gets the same as a tooltip.
+    private func statusPart(_ status: TypeStatusChip, separated: Bool) -> some View {
+        Button {
+            GestureHaptic.selection.trigger()
+            explainsStatus.toggle()
+        } label: {
+            HStack(spacing: 5) {
+                if separated {
+                    Text("·")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(PixelHandTheme.ink3)
+                }
+                StatusDot(tone: status.tone)
+                Text(status.word)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(status.tone == .warning ? PixelHandTheme.warning : PixelHandTheme.ink2)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .padding(.horizontal, PixelHandTheme.Space.xs)
+            .frame(minHeight: PixelHandTheme.ControlHeight.hit)
+            .contentShape(Rectangle())
+            .animation(.easeInOut(duration: 0.15), value: status.kind)
+        }
+        .buttonStyle(ChipPressStyle())
+        .layoutPriority(1)
+        .help(status.explanation)
+        .popover(isPresented: $explainsStatus, arrowEdge: .top) {
+            Text(status.explanation)
+                .font(.callout)
+                .foregroundStyle(PixelHandTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(idealWidth: 280, maxWidth: 320, alignment: .leading)
+                .padding(PixelHandTheme.Space.md)
+                .presentationCompactAdaptation(.popover)
+                .accessibilityIdentifier("ph.type.sync.explain")
+        }
+        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.secondary / 2)
+        .accessibilityLabel(status.spokenLabel)
+        .accessibilityValue(status.kind == .blind || status.kind == .secure ? (status.reason ?? "") : "")
+        .accessibilityHint("Explains the status")
+        .accessibilityIdentifier("ph.type.sync")
+    }
+
+    /// Live's status now, or `nil` (Compose, the classic layout). Secure
+    /// comes from the field's classification (`TextReadability.secure`;
+    /// the secure-entry rules own what counts as secure).
+    private var statusChip: TypeStatusChip? {
+        guard let liveSync else { return nil }
+        return TypeStatusChip.make(
+            mode: presence.mode,
+            hasSync: true,
+            badge: liveSync.badge,
+            isSecure: liveSync.readability == .secure,
+            readability: liveSync.readability,
+            frontApp: target.frontApp
+        )
+    }
+
+    /// The app's name, one line, always the app (build 31 bug 8: a paste's
+    /// note no longer takes its place).
+    private var appNameText: some View {
+        Text(target.frontApp ?? "Mac")
             .font(.caption.weight(.medium))
             .foregroundStyle(PixelHandTheme.ink2)
             .lineLimit(1)
             .truncationMode(.tail)
             .accessibilityHidden(true)
     }
+
+    // MARK: Toast (build 31 bug 8)
+
+    /// The last paste's note, or the sync's "nothing was typed" note, over
+    /// the panel's edge for a few seconds.
+    @ViewBuilder
+    private var toast: some View {
+        let note = presence.mode == .live ? liveSync?.note : nil
+        if let text = TypePanelToast.current(paste: pasteToast, syncNote: note, now: Self.now()) {
+            Text(text)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(pasteToast == nil ? PixelHandTheme.warning : PixelHandTheme.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, PixelHandTheme.Space.md)
+                .padding(.vertical, PixelHandTheme.Space.xs + 2)
+                .background(
+                    Capsule().fill(pasteToast == nil ? PixelHandTheme.warningTint : PixelHandTheme.raised)
+                        .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+                )
+                .overlay(Capsule().strokeBorder(PixelHandTheme.hairline, lineWidth: PixelHandTheme.Stroke.hairline))
+                .frame(maxWidth: CGFloat(layout.panelWidth) - 24)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .accessibilityIdentifier(pasteToast == nil ? "ph.type.syncNote" : "ph.type.toast")
+        }
+    }
+
+    private func showPasteToast() {
+        guard let text = clipboard?.pasteStatus else { return }
+        let shown = TypePanelToast(text: text, shownAt: Self.now())
+        withAnimation(.easeInOut(duration: 0.15)) { pasteToast = shown }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(TypePanelToast.duration))
+            if pasteToast == shown {
+                withAnimation(.easeInOut(duration: 0.2)) { pasteToast = nil }
+            }
+        }
+    }
+
+    private static func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
     /// The numpad replaces the key rows or goes away (OT-7, OT-11).
     private var numpadToggle: some View {
@@ -350,20 +489,31 @@ struct TypePanel: View {
             mode: presence.mode,
             // The target chip names the app, in the header or, with no
             // header, beside the field (`targetPlace`): the placeholder
-            // stays neutral, so the target shows exactly once.
-            // Blind Live says why it can't show the Mac's text ("Password
-            // field: the text stays on the Mac").
-            placeholder: (presence.mode == .live ? liveSync?.reasonLine : nil) ?? presence.mode.placeholder,
+            // stays neutral, so the target shows exactly once. Why Live is
+            // blind is the chip's (build 31 bug 2); a narrow Compose field
+            // gets the short placeholder (bug 10).
+            placeholder: presence.mode.placeholder(fieldWidth: layout.fieldWidth - 2 * Double(PixelHandTheme.Space.md)),
             latchedModifiers: presence.modifiers.held,
             draft: $model.draft,
             wantsFocus: presence.wantsFocus || layout.body == .keysOnly,
             focusRequest: presence.focusRequest,
             composeLines: layout.fieldLines,
             fillsHeight: true,
-            onEdit: { edit in
+            onBlindSteps: { steps in
                 onActivity()
-                guardReturn(if: edit.insert.contains("\n")) {
-                    Task { await sender.sendTypingEdit(edit) }
+                let typesReturn = steps.contains { step in
+                    if case let .edit(edit) = step { edit.insert.contains("\n") } else { false }
+                }
+                guardReturn(if: typesReturn) {
+                    // In order: arrows to the edit, the edit, arrows back.
+                    Task {
+                        for step in steps {
+                            switch step {
+                            case let .keys(chord): await sender.sendShortcut(chord)
+                            case let .edit(edit): await sender.sendTypingEdit(edit)
+                            }
+                        }
+                    }
                 }
             },
             onKey: { key, modifiers in
@@ -379,34 +529,13 @@ struct TypePanel: View {
             onModifiersUsed: { _ = model.presence.modifiers.consume() },
             onSubmit: { sendDraft() },
             onFocus: { model.presence.fieldFocused() },
-            sync: liveSync
+            sync: liveSync,
+            relay: fieldRelay
         )
         .padding(.horizontal, PixelHandTheme.Space.md)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) {
-            if presence.mode == .live, let liveSync {
-                SyncBadgeView(badge: liveSync.badge, reason: liveSync.reasonLine)
-                    .padding(PixelHandTheme.Space.xs)
-            }
-        }
-        // Build 29 bug 9: when the Mac can't put its caret where an edit
-        // goes it types nothing (never at a guessed place) and says so.
-        .overlay(alignment: .bottomLeading) {
-            if presence.mode == .live, let note = liveSync?.note {
-                Text(note)
-                    .font(.caption2)
-                    .foregroundStyle(PixelHandTheme.warning)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: PixelHandTheme.Radius.badge, style: .continuous)
-                            .fill(PixelHandTheme.warningTint)
-                    )
-                    .padding(PixelHandTheme.Space.xs)
-                    .allowsHitTesting(false)
-                    .accessibilityIdentifier("ph.type.syncNote")
-            }
-        }
+        // Build 31 bug 2: nothing is drawn over the field; the status is
+        // the header chip's, the sync's note a toast.
         .background(
             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                 .fill(PixelHandTheme.fill)
@@ -586,11 +715,14 @@ struct TypePanel: View {
     private func modifierChip(_ modifier: KeyModifier) -> some View {
         let state = presence.modifiers.state(modifier)
         let lit = state != .off
+        // Build 31 bug 7: held for the next key is tinted and outlined;
+        // locked is filled, with a small lock.
+        let look = ModifierChipLook(state)
         return Button {
             GestureHaptic.selection.trigger()
             model.presence.modifiers.tap(modifier)
         } label: {
-            KeyCap(legend: .text(modifier.chipGlyph), style: lit ? .lit : .plain, isLocked: state == .locked)
+            KeyCap(legend: .text(modifier.chipGlyph), style: look.isFilled ? .lit : (look.isTinted ? .tint : .plain), isLocked: look.showsLock, isOutlined: look.isTinted)
         }
         .buttonStyle(ChipPressStyle())
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.kbd)
@@ -713,6 +845,8 @@ struct TypePanel: View {
         if let syncedLive {
             syncedLive.sendRaw(.keys(keys))
         } else {
+            // Blind Live: the field's caret follows (build 31 bug 5).
+            if presence.mode == .live { fieldRelay.blindInputSent(.keys(keys)) }
             Task { await sender.sendShortcut(keys) }
         }
     }
@@ -722,6 +856,7 @@ struct TypePanel: View {
         if let syncedLive {
             syncedLive.sendRaw(.text(text))
         } else {
+            if presence.mode == .live { fieldRelay.blindInputSent(.text(text)) }
             Task { await sender.typeText(text) }
         }
     }
@@ -801,13 +936,38 @@ struct TypePanelZoom {
     var toggle: () -> Void
 }
 
+// MARK: - Status dot (build 31 bug 2)
+
+/// The header chip's status dot: mint (sync), the phosphor glow
+/// (sending), amber (Mac wins), dim (blind), accent (secure). Always beside
+/// its word, never colour alone.
+private struct StatusDot: View {
+    let tone: TypeStatusChip.Tone
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 7, height: 7)
+            .shadow(color: tone == .busy ? PixelHandTheme.Brand.glow : .clear, radius: 2)
+            .accessibilityHidden(true)
+    }
+
+    private var color: Color {
+        switch tone {
+        case .live: PixelHandTheme.Brand.mint
+        case .busy: PixelHandTheme.Brand.phosphor
+        case .warning: PixelHandTheme.warning
+        case .dim: PixelHandTheme.ink3
+        case .secure: PixelHandTheme.accent
+        }
+    }
+}
+
 // MARK: - Sync badge (live text sync)
 
-/// The Live field's sync badge, dot-matrix in its top-trailing corner:
-/// SYNC with a mint pixel (live), SENDING with a glow pixel (an edit in
-/// flight), MAC WINS in amber for 1.4 s after a conflict, BLIND dim when
-/// the field can't be read. Decorative for touch (it takes none); VoiceOver
-/// reads the state and, when blind, the reason.
+/// The dot-matrix sync badge (SYNC, SENDING, MAC WINS, BLIND). Build 31
+/// moved Live's status to the header chip (`StatusDot`); this stays for
+/// any surface that shows the badge on its own.
 struct SyncBadgeView: View {
     let badge: SyncBadge
     var reason: String?
@@ -873,8 +1033,10 @@ private struct ModeSwitch: View {
                     Text(item.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
+                        // Build 31 bug 10: never "Com…" in a narrow panel.
+                        .fixedSize()
                         .foregroundStyle(isOn ? Color.white : PixelHandTheme.ink2)
-                        .padding(.horizontal, PixelHandTheme.Space.md)
+                        .padding(.horizontal, PixelHandTheme.Space.sm + 2)
                         .frame(minHeight: 32)
                         .background(Capsule().fill(isOn ? PixelHandTheme.accent : Color.clear))
                         .contentShape(Capsule())
@@ -889,6 +1051,7 @@ private struct ModeSwitch: View {
         }
         .padding(2)
         .background(PixelHandTheme.fill, in: Capsule())
+        .fixedSize()
         .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
     }
 }
@@ -1038,7 +1201,10 @@ private struct KeyCap: View {
 
     let legend: Legend
     var style: Style = .plain
+    /// A locked modifier: a small lock in the corner (build 31 bug 7).
     var isLocked = false
+    /// A modifier held for the next key: an accent outline.
+    var isOutlined = false
 
     @Environment(\.typeKeyCell) private var cell
 
@@ -1091,13 +1257,21 @@ private struct KeyCap: View {
             }
         }
         .foregroundStyle(ink)
-        // Locked modifier: a 2 pt ring just inside the cell.
+        // Held for the next key: the accent outline on the tint.
         .overlay(
-            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd + 2, style: .continuous)
-                .strokeBorder(PixelHandTheme.accent, lineWidth: PixelHandTheme.Stroke.selection)
-                .padding(-inset)
-                .opacity(isLocked ? 1 : 0)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
+                .strokeBorder(PixelHandTheme.accent, lineWidth: 1.5)
+                .opacity(isOutlined ? 1 : 0)
         )
+        // Locked: filled, with a small lock in the top-trailing corner.
+        .overlay(alignment: .topTrailing) {
+            if isLocked {
+                PHGlyph(glyph: PixelGlyphs.lock, pitch: 0.9 * scale)
+                    .foregroundStyle(Color.white)
+                    .padding(3 * scale)
+                    .accessibilityHidden(true)
+            }
+        }
         .padding(inset)
         .contentShape(Rectangle())
     }
@@ -1308,7 +1482,8 @@ struct TypePanelHost: View {
                                 },
                                 zoom: TypePanelZoom(isOn: showsLoupe) { showsLoupe.toggle() },
                                 liveSync: session.liveText,
-                                onLiveTextWanted: { session.setLiveTextWanted($0) }
+                                onLiveTextWanted: { session.setLiveTextWanted($0) },
+                                toastBelow: frame.minY - Double(container.minY) < 56
                             )
                                 .overlay(alignment: .bottomLeading) {
                                     if geometry.canResize { resizeHandle(.leading, geometry: geometry, frame: frame) }
@@ -1325,8 +1500,10 @@ struct TypePanelHost: View {
                 // OT-12: the loupe on the Mac's focused field, attached to
                 // the panel (above it, or below when it's parked at the
                 // top). Pro, like the mirror it cuts from.
+                // Build 31 bug 9: never over the shell's header (the Mac's
+                // name and buttons) or the mirror's status line.
                 if model.isShown, !model.isCollapsed, showsLoupe, entitlements.allows(.mirror),
-                   let loupe = geometry.loupeFrame(panel: frame) {
+                   let loupe = geometry.loupeFrame(panel: frame, keepClear: loupeKeepClear) {
                     FocusLoupeView(session: session)
                         .frame(width: CGFloat(loupe.width), height: CGFloat(loupe.height))
                         .offset(x: CGFloat(loupe.x) - container.minX, y: CGFloat(loupe.y) - container.minY)
@@ -1391,8 +1568,18 @@ struct TypePanelHost: View {
             panelHeight: height,
             roomHeight: room,
             showsNumpad: model.presence.tab == .numpad,
-            mode: model.presence.mode
+            mode: model.presence.mode,
+            // Build 31 suggestion: in a synced app the numpad shows a line
+            // of the Mac's text above it.
+            liveLine: session.liveText?.isSynced == true
         )
+    }
+
+    /// What the loupe keeps clear of, in global points (build 31 bug 9).
+    private var loupeKeepClear: [PanelRect] {
+        MirrorTileKeepOut.shared.frames([.shellHeader, .mirrorStatus], for: session.sender).map { rect in
+            PanelRect(x: Double(rect.minX), y: Double(rect.minY), width: Double(rect.width), height: Double(rect.height))
+        }
     }
 
     // MARK: Moving

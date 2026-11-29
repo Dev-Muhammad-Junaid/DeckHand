@@ -1716,6 +1716,10 @@ final class PixelHandUITests: XCTestCase {
             XCTFail("The badge never said SYNC (label: \(badge.label), value: \(badge.value ?? "")). Is TextEdit in front on the Mac?")
             return nil
         }
+        // Build 31 bug 2: the status is in the header's app chip, never
+        // over the field.
+        XCTAssertFalse(badge.frame.intersects(field.frame), "The sync status overlaps the field: \(badge.frame) vs \(field.frame)")
+        XCTAssertLessThanOrEqual(badge.frame.maxY, field.frame.minY + 1, "The sync status isn't above the field (in the header)")
         field.tap()
         sleep(1)
         snap("\(tag)-synced")
@@ -1812,6 +1816,90 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
         snap("edit-read-back")
         XCTAssertEqual(fieldText(reopened), expected, "The Mac's document isn't exactly what was typed where it was typed")
+        tapIfExists("ph.type.close")
+    }
+
+    /// The owner's build 31 Type panel findings (`LANE-owner31-typepanel.md`):
+    /// the status chip clear of the field (bug 2), Send in Compose with or
+    /// without a hardware keyboard (bug 4), once vs locked modifiers
+    /// (bug 7), the Compose tab whole in a narrow panel (bug 10) and the
+    /// loupe below a panel parked at the top, clear of the header (bug 9).
+    func test31_TypePanelOwnerBuild31() {
+        launch()
+        guard connect() else { return }
+        guard openTypePanel() else { return }
+        let panel = element("ph.type.panel")
+        XCTAssertTrue(panel.waitForExistence(timeout: 3), "No Type panel")
+        let field = element("ph.type.field")
+        // Bug 2: in Live the status (when there is one) sits in the header.
+        if tapIfExists("ph.type.mode.live", timeout: 1) { sleep(1) }
+        let status = element("ph.type.sync")
+        if status.waitForExistence(timeout: 3), field.exists {
+            XCTAssertFalse(status.frame.intersects(field.frame), "The status overlaps the field")
+            XCTAssertTrue(element("ph.type.target").exists, "The status has no app chip beside it")
+            status.tap()
+            sleep(1)
+            snap("owner31-status-explained")
+            XCTAssertTrue(element("ph.type.sync.explain").waitForExistence(timeout: 2), "Tapping the status didn't explain it")
+            app.tap() // dismiss the popover
+            sleep(1)
+        }
+        // Bug 7: once, locked, off.
+        let command = element("ph.type.modifier.command")
+        if command.waitForExistence(timeout: 2) {
+            command.tap()
+            XCTAssertEqual(command.value as? String, "Held for the next key")
+            snap("owner31-modifier-once")
+            command.tap()
+            XCTAssertEqual(command.value as? String, "Locked")
+            snap("owner31-modifier-locked")
+            command.tap()
+            XCTAssertEqual(command.value as? String, "Off")
+        }
+        // Bug 4: Compose always has Send (the simulator types from the
+        // Mac's keyboard, a hardware keyboard: the build 31 case).
+        XCTAssertTrue(tapIfExists("ph.type.mode.compose"), "No Compose tab")
+        sleep(1)
+        XCTAssertTrue(element("ph.type.send").waitForExistence(timeout: 2), "Compose has no Send")
+        XCTAssertTrue(element("ph.type.sendReturn").exists, "Compose has no +⏎")
+        snap("owner31-compose-send")
+        // Bug 10: narrowest panel, the tab reads whole and nothing overlaps.
+        let handle = element("ph.type.resize.trailing")
+        if handle.exists {
+            handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -800, dy: 0)))
+            sleep(1)
+            let compose = element("ph.type.mode.compose"), send = element("ph.type.sendReturn")
+            if compose.exists, send.exists, field.exists {
+                XCTAssertGreaterThanOrEqual(compose.frame.width, 70, "The Compose tab looks cut: \(compose.frame)")
+                XCTAssertLessThanOrEqual(field.frame.maxX, send.frame.minX + 1, "The field runs under +⏎")
+            }
+            snap("owner31-compose-narrow")
+        }
+        // Bug 9: panel parked at the top; the loupe goes below it, clear of
+        // the header.
+        let grip = element("ph.type.grip")
+        if grip.exists {
+            grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -2000)))
+            sleep(1)
+            if tapIfExists("ph.type.target") {
+                let loupe = element("ph.type.loupe")
+                if loupe.waitForExistence(timeout: 3) {
+                    sleep(1)
+                    snap("owner31-loupe-top")
+                    for id in ["ph.header.macPill", "ph.header.more", "ph.header.capture"] {
+                        let part = element(id)
+                        if part.exists {
+                            XCTAssertFalse(loupe.frame.intersects(part.frame), "The loupe covers \(id): \(loupe.frame) vs \(part.frame)")
+                        }
+                    }
+                    XCTAssertGreaterThanOrEqual(loupe.frame.minY, panel.frame.maxY - 1, "The loupe didn't flip below a panel at the top")
+                    tapIfExists("ph.type.target")
+                } else {
+                    snap("owner31-loupe-paywall")
+                }
+            }
+        }
+        tapIfExists("ph.type.mode.live")
         tapIfExists("ph.type.close")
     }
 

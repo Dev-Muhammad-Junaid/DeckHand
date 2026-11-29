@@ -45,6 +45,10 @@ final class LiveTextSync {
     private(set) var isSynced = false
     /// Why it can't, in plain words (`nil` while synced or unknown).
     private(set) var reasonLine: String?
+    /// What the Mac last said about its field (`nil` before anything, or
+    /// once watching stopped): the header chip's blind reason (build 31
+    /// bug 2).
+    private(set) var readability: TextReadability?
     /// A short note under the field when an edit didn't land as typed
     /// ("The Mac couldn't move its caret there, so nothing was typed").
     private(set) var note: String?
@@ -74,6 +78,7 @@ final class LiveTextSync {
     // MARK: From the Mac
 
     func receive(_ state: FocusedTextState) {
+        if readability != state.readable { readability = state.readable }
         run(reconciler.receive(state, now: Self.now()))
     }
 
@@ -102,6 +107,7 @@ final class LiveTextSync {
     /// Watching stopped (Live closed, the panel hidden, disconnected).
     func reset() {
         reconciler.reset()
+        readability = nil
         outbox.removeAll()
         display?.becameBlind()
         refreshBadge()

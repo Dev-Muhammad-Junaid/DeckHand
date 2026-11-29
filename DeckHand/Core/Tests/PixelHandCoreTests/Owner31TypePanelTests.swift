@@ -30,6 +30,7 @@ struct TypeStatusChipTests {
             #expect(chip?.word == word)
             #expect(chip?.tone == tone)
             #expect(chip?.caption == "TextEdit · ● \(word)")
+            #expect(chip?.spokenLabel == badge.spokenLabel)
         }
     }
 
@@ -49,6 +50,7 @@ struct TypeStatusChipTests {
             #expect(chip?.kind == .secure)
             #expect(chip?.caption == "Safari · ● Secure")
             #expect(chip?.explanation.contains("dots") == true)
+            #expect(chip?.spokenLabel.hasPrefix("Secure") == true)
         }
     }
 

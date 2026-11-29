@@ -129,7 +129,6 @@ struct FocusLoupeView: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
         .contentShape(Rectangle())
-        .animation(PixelHandMotion.quick, value: crop.rect)
     }
 
     /// A thin accent bar where the caret is, so the eye finds it.
@@ -210,12 +209,20 @@ struct FocusLoupeView: View {
             crop = nil
             return
         }
-        crop = FocusLoupe.crop(
+        let next = FocusLoupe.crop(
             for: snapshot,
             mirroredDisplayID: session.selectedMirrorDisplayID,
             loupeWidth: Double(size.width),
             loupeHeight: Double(size.height),
             previous: crop
         )
+        // Build 31 bug 9: the picture already trails the text line (it
+        // comes from the mirror); caret steps jump at once, only a move to
+        // somewhere else eases.
+        if let next, FocusLoupe.easesPan(from: crop?.rect, to: next.rect) {
+            withAnimation(PixelHandMotion.quick) { crop = next }
+        } else {
+            crop = next
+        }
     }
 }

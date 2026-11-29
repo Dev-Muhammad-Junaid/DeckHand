@@ -32,6 +32,8 @@ struct ContextChip: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
+    /// Build 31 bug 11: the chord shows only with a hardware keyboard.
+    @Environment(\.showsShortcutHints) private var showsShortcutHints
 
     var body: some View {
         Button(action: action) {
@@ -71,7 +73,7 @@ struct ContextChip: View {
                         .lineLimit(stacked ? 2 : 1)
                 }
             }
-            if let chord {
+            if let chord = ShortcutHints.chord(chord, hardwareKeyboard: showsShortcutHints) {
                 Text(chord)
                     .font(.phChord)
                     .foregroundStyle(kind == .defaultAction ? Color.white.opacity(0.7) : PixelHandTheme.ink3)
@@ -125,6 +127,20 @@ struct ContextChip: View {
         case .suggestion:
             shape.strokeBorder(PixelHandTheme.accent.opacity(0.65), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         }
+    }
+}
+
+/// Whether shortcut hints (the chips' chords, the header's ⌘K) show:
+/// only with a hardware keyboard, attached or the Mac's driving the iPad
+/// (build 31 bug 11). The shell sets it from `TypePanelModel`.
+private struct ShowsShortcutHintsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var showsShortcutHints: Bool {
+        get { self[ShowsShortcutHintsKey.self] }
+        set { self[ShowsShortcutHintsKey.self] = newValue }
     }
 }
 
