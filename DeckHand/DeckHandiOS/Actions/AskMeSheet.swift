@@ -107,6 +107,7 @@ final class AskMePresenter: ActionQuestionAsking {
     static let shared = AskMePresenter()
 
     /// Resumes its continuation once, whichever way the sheet ends.
+    @MainActor
     private final class Once<T> {
         private var continuation: CheckedContinuation<T, Never>?
         init(_ continuation: CheckedContinuation<T, Never>) { self.continuation = continuation }
@@ -117,6 +118,7 @@ final class AskMePresenter: ActionQuestionAsking {
     }
 
     /// Dismissed by a swipe: counts as Cancel.
+    @MainActor
     private final class DismissWatcher: NSObject, UIAdaptivePresentationControllerDelegate {
         let onDismiss: () -> Void
         init(onDismiss: @escaping () -> Void) { self.onDismiss = onDismiss }

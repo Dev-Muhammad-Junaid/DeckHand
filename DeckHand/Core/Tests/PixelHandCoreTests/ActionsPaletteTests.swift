@@ -209,6 +209,16 @@ struct AskMeStepTests {
         #expect(ActionValidation.Issue.badPrompt.message.contains("question"))
     }
 
+    @Test("Widgets and Siri don't list a key that asks questions")
+    func widgets() {
+        var deck = DeckDocument.empty
+        _ = deck.addAction(ActionRecipes.recipe(id: "finder.newFolder")!)
+        _ = deck.addAction(ActionRecipes.recipe(id: "finder.downloads")!)
+        let snapshot = WidgetDeckSnapshot.make(from: deck, macs: [], isPro: true, now: Date())
+        #expect(!snapshot.allKeys.contains { $0.id == ActionRecipes.recipe(id: "finder.newFolder")!.keyID })
+        #expect(snapshot.allKeys.contains { $0.id == ActionRecipes.recipe(id: "finder.downloads")!.keyID })
+    }
+
     @Test("Run plan: ask, confirm typing, or send")
     func runPlan() {
         let asks = Action.sequence(steps: [.ask(prompt: "Who?"), typeAnswer()])
