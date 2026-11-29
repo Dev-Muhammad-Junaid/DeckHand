@@ -37,6 +37,14 @@
 //  place in the column wherever there is one, and in its sheet elsewhere.
 //  Panels fade; nothing slides in.
 //
+//  Layout A + C (`08-Deck-Rethink.md` §8): on iPad landscape the header has
+//  no sidebar or column buttons. A thin edge handle on each side opens the
+//  hidden panel (tap or swipe in), and swiping the open panel back out
+//  closes it (`EdgeHandle`, `EdgeHandlePlan`). Tapping the Mac pill opens
+//  the Macs sidebar (`MacPillTap`). Portrait, iPhone and narrow Stage
+//  Manager windows have no handles: portrait's bottom-right button brings
+//  back a collapsed column (`PortraitColumnButton`).
+//
 //  The keyboard (owner testing, build 24, OT-2): the shell plans its form
 //  from the window and lays out under the on-screen keyboard (it ignores
 //  the keyboard's safe area), so the keyboard never changes the
@@ -369,7 +377,7 @@ struct PixelHandShell: View {
                 stripOnly(metrics: metrics, foldedDock: false, margin: margin)
                 HStack(spacing: PixelHandTheme.Space.md) {
                     dock
-                    AskCircleButton(action: { openAsk(plan) })
+                    portraitColumnButton(plan: plan)
                 }
                 .padding(.horizontal, margin)
             }
@@ -387,7 +395,7 @@ struct PixelHandShell: View {
                     currentMacName: peerName,
                     currentSubtitle: headerSubtitle,
                     isLive: isLive,
-                    onCollapse: { sidebarCollapsed = true },
+                    onCollapse: { setSidebarCollapsed(true) },
                     onOpenMacs: { isMyMacsPresented = true }
                 )
                 .transition(.opacity) // Glyph rule: panels fade, never slide.
@@ -399,7 +407,7 @@ struct PixelHandShell: View {
                     presets: preset,
                     onAsk: { openAsk(plan) },
                     askState: askButtonState(plan),
-                    onShowSidebar: showSidebarAction(plan),
+                    pillTap: MacPillTap.action(plan: plan),
                     showsMirrorToggle: false,
                     horizontalPadding: 0
                 )
@@ -428,13 +436,23 @@ struct PixelHandShell: View {
         .padding(.leading, plan.showsSidebar ? 0 : CGFloat(metrics.margin))
         .padding(.trailing, CGFloat(metrics.margin))
         .padding(.bottom, PixelHandTheme.Space.sm)
+        // Layout A: the leading edge handle, in the margin the hidden
+        // sidebar leaves, centred on the window's height.
+        .overlay(alignment: .leading) {
+            if EdgeHandlePlan.handles(plan: plan, column: rightColumn(plan)).contains(.leading) {
+                EdgeHandle(side: .leading) { setSidebarCollapsed(false) }
+                    .frame(width: CGFloat(RightColumnPlan.handleWidth))
+                    .frame(maxHeight: .infinity)
+                    .transition(.opacity)
+            }
+        }
     }
 
-    /// The header's sidebar button, only while the sidebar could show but
-    /// is collapsed.
-    private func showSidebarAction(_ plan: CanvasPlan) -> (() -> Void)? {
-        guard plan.canShowSidebar, !plan.showsSidebar else { return nil }
-        return { sidebarCollapsed = false }
+    /// Shows or hides the Macs sidebar (the edge handle, the pill, the
+    /// swipe out).
+    private func setSidebarCollapsed(_ collapsed: Bool) {
+        guard sidebarCollapsed != collapsed else { return }
+        sidebarCollapsed = collapsed
     }
 
     // MARK: - iPhone Duo (UX-040)
@@ -634,11 +652,15 @@ struct PixelHandShell: View {
         let column = rightColumn(plan)
         Group {
             if column.isCollapsed {
-                RightColumnHandle(mode: columnMode.wrappedValue) { setCollapsed(false, column) }
-                    .transition(.opacity)
+                // Portrait has no edge handle: the bottom-right button
+                // brings the column back (`portraitColumnButton`).
+                EmptyView()
             } else {
                 VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
-                    RightColumnSwitch(mode: columnMode, canCollapse: column.canCollapse) { setCollapsed(true, column) }
+                    RightColumnSwitch(
+                        mode: columnMode,
+                        canCollapse: EdgeHandlePlan.columnShowsCollapseButton(form: plan.form, column: column)
+                    ) { setCollapsed(true, column) }
                     Group {
                         if columnMode.wrappedValue == .ask {
                             askColumn(framed: true)
@@ -656,16 +678,47 @@ struct PixelHandShell: View {
         .animation(Animation.phPanelFade(reduceMotion: reduceMotion), value: columnMode.wrappedValue)
     }
 
-    /// iPad landscape's trailing column.
+    /// Portrait's bottom-right button beside the dock: Ask, or, while the
+    /// column beside the pad is collapsed, the button that brings it back.
+    @ViewBuilder
+    private func portraitColumnButton(plan: CanvasPlan) -> some View {
+        let column = rightColumn(plan)
+        switch PortraitColumnButton.role(form: plan.form, column: column) {
+        case .showColumn:
+            ShowColumnCircleButton(mode: columnMode.wrappedValue) { setCollapsed(false, column) }
+                // ⌘K keeps opening Ask while the Ask circle stands aside.
+                .background {
+                    Button("Ask") { openAsk(plan) }
+                        .keyboardShortcut(KeyEquivalent(HeaderAskButton.key), modifiers: .command)
+                        .opacity(0)
+                        .frame(width: 0, height: 0)
+                        .accessibilityHidden(true)
+                }
+                .transition(.opacity)
+        case .ask:
+            AskCircleButton(action: { openAsk(plan) })
+                .transition(.opacity)
+        }
+    }
+
+    /// iPad landscape's trailing column. Collapsed: the trailing edge
+    /// handle in the column's slim slot (layout A). Open: no collapse
+    /// button; swiping the Deck | Ask row toward the edge collapses it.
     @ViewBuilder
     private func wideColumn(plan: CanvasPlan) -> some View {
         let column = rightColumn(plan)
         if column.isCollapsed {
-            RightColumnHandle(mode: columnMode.wrappedValue) { setCollapsed(false, column) }
+            EdgeHandle(side: .trailing) { setCollapsed(false, column) }
+                .frame(width: CGFloat(RightColumnPlan.handleWidth))
+                .frame(maxHeight: .infinity)
                 .transition(.opacity)
         } else {
             VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
-                RightColumnSwitch(mode: columnMode, canCollapse: column.canCollapse) { setCollapsed(true, column) }
+                RightColumnSwitch(
+                    mode: columnMode,
+                    canCollapse: EdgeHandlePlan.columnShowsCollapseButton(form: plan.form, column: column),
+                    swipeCloses: EdgeHandlePlan.closes(.trailing, plan: plan, column: column)
+                ) { setCollapsed(true, column) }
                     .frame(height: PixelHandTheme.ControlHeight.standard)
                 Group {
                     if columnMode.wrappedValue == .ask {
@@ -967,7 +1020,7 @@ struct PixelHandShell: View {
         presets: Binding<LayoutPreset>? = nil,
         onAsk: (() -> Void)? = nil,
         askState: HeaderAskButton.State = .idle,
-        onShowSidebar: (() -> Void)? = nil,
+        pillTap: MacPillTap = .myMacs,
         showsMirrorToggle: Bool = true,
         horizontalPadding: CGFloat = PixelHandTheme.Space.lg
     ) -> some View {
@@ -985,14 +1038,19 @@ struct PixelHandShell: View {
             onWindow: { session.capture.openWindowPicker() },
             onOCR: { session.capture.beginCapture(intent: .ocr, mode: .fullScreen, quality: settings.screenshotQuality) },
             onPrimaryCapture: { session.capture.beginDefaultCapture(settings: settings) },
-            onMacs: { isMyMacsPresented = true },
+            onMacs: {
+                switch pillTap {
+                case .showSidebar: setSidebarCollapsed(false)
+                case .myMacs: isMyMacsPresented = true
+                }
+            },
             onSettings: onSettings,
             onClassicLayout: onClassicLayout,
             onDisconnect: onDisconnect,
             presets: presets,
             onAsk: onAsk,
             askState: askState,
-            onShowSidebar: onShowSidebar,
+            pillOpensSidebar: pillTap == .showSidebar,
             showsMirrorToggle: showsMirrorToggle,
             horizontalPadding: horizontalPadding
         )

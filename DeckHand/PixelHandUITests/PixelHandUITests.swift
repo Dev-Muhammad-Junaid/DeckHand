@@ -337,7 +337,11 @@ final class PixelHandUITests: XCTestCase {
     }
 
     /// OR-06: the right column on iPad (landscape, then portrait):
-    /// collapse to the edge handle, bring it back, and switch Deck | Ask.
+    /// collapse it, bring it back, and switch Deck | Ask. Layout A: in
+    /// landscape the column has no collapse button (swipe its Deck | Ask
+    /// row toward the edge, bring it back with `ph.edge.right`); portrait
+    /// keeps the collapse button and brings it back with the bottom-right
+    /// button (`ph.column.expand`).
     func test13_RightColumn() {
         launch()
         guard connect() else { return }
@@ -351,8 +355,15 @@ final class PixelHandUITests: XCTestCase {
             }
             snap("\(tag)-column-deck")
             if tapIfExists("ph.column.ask") { sleep(1); snap("\(tag)-column-ask") }
-            if tapIfExists("ph.column.collapse") { sleep(1); snap("\(tag)-column-collapsed") }
-            if tapIfExists("ph.column.expand") { sleep(1); snap("\(tag)-column-expanded") }
+            if orientation == .portrait {
+                if tapIfExists("ph.column.collapse") { sleep(1); snap("\(tag)-column-collapsed") }
+                if tapIfExists("ph.column.expand") { sleep(1); snap("\(tag)-column-expanded") }
+            } else {
+                element("ph.column.deck").swipeRight()
+                sleep(1)
+                snap("\(tag)-column-collapsed")
+                if tapIfExists("ph.edge.right") { sleep(1); snap("\(tag)-column-expanded") }
+            }
             tapIfExists("ph.column.deck")
         }
         XCUIDevice.shared.orientation = .portrait
@@ -1159,8 +1170,8 @@ final class PixelHandUITests: XCTestCase {
         sleep(1)
     }
 
-    /// OT-18: the header's compact ⌘K button. In iPad landscape: about 80
-    /// pt wide, 44 tall, centred on the header's line; a tap opens Ask in
+    /// OT-18: the header's compact ⌘K button, "✦ Ask" since layout A. In
+    /// iPad landscape: at most 120 pt wide, 44 tall, centred on the header's line; a tap opens Ask in
     /// the column with its field focused, and the button then reads open;
     /// with Ask back to the deck, ⌘K opens it again.
     func test26_HeaderAskButton() {
@@ -1175,7 +1186,7 @@ final class PixelHandUITests: XCTestCase {
             return
         }
         snap("header-ask-button")
-        XCTAssertLessThanOrEqual(ask.frame.width, 96, "Compact ⌘K button, not a field: \(ask.frame)")
+        XCTAssertLessThanOrEqual(ask.frame.width, 120, "Compact ⌘K button, not a field: \(ask.frame)")
         XCTAssertLessThanOrEqual(abs(ask.frame.height - 44), 1, "44 pt tall: \(ask.frame)")
         let more = element("ph.header.more")
         if more.exists {
@@ -1359,6 +1370,139 @@ final class PixelHandUITests: XCTestCase {
     }
 
     /// Closes the Ask sheet, or returns the right column to the deck.
+    // MARK: - Layout A + C (shell-edges)
+
+    /// Layout A (`08-Deck-Rethink.md` §8), iPad landscape: no sidebar or
+    /// column buttons in the header. Swiping the Macs sidebar toward the
+    /// leading edge hides it and leaves `ph.edge.left`; a tap on it brings
+    /// the sidebar back. Swiping the column's Deck | Ask row toward the
+    /// trailing edge collapses it to `ph.edge.right`; swiping in from that
+    /// handle opens it. Portrait has neither handle.
+    func test40_EdgeHandles() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("edges-landscape")
+        XCTAssertFalse(element("ph.header.sidebar").exists, "No sidebar button in the header")
+        XCTAssertFalse(element("ph.column.collapse").exists, "No column collapse button in landscape")
+
+        let card = element("ph.sidebar.mac")
+        if card.waitForExistence(timeout: 3) {
+            card.swipeLeft()
+            sleep(1)
+            snap("edges-sidebar-hidden")
+        }
+        let left = element("ph.edge.left")
+        if left.waitForExistence(timeout: 3) {
+            XCTAssertGreaterThanOrEqual(left.frame.width, 44, "44 pt touch target: \(left.frame)")
+            XCTAssertLessThan(left.frame.minX, 40, "On the leading edge: \(left.frame)")
+            left.tap()
+            sleep(1)
+            snap("edges-sidebar-shown")
+            XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The left handle opens the Macs sidebar")
+        } else {
+            snap("edges-no-left-handle")
+        }
+
+        let deckSwitch = element("ph.column.deck")
+        if deckSwitch.waitForExistence(timeout: 3) {
+            deckSwitch.swipeRight()
+            sleep(1)
+            snap("edges-column-collapsed")
+            let right = element("ph.edge.right")
+            if right.waitForExistence(timeout: 3) {
+                XCTAssertGreaterThanOrEqual(right.frame.width, 44, "44 pt touch target: \(right.frame)")
+                right.swipeLeft()
+                sleep(1)
+                snap("edges-column-swiped-in")
+                XCTAssertTrue(element("ph.column.deck").waitForExistence(timeout: 3), "Swiping in from the right handle opens the column")
+            } else {
+                XCTFail("Swiping the Deck | Ask row toward the edge should collapse the column")
+            }
+        }
+
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        snap("edges-portrait")
+        XCTAssertFalse(element("ph.edge.left").exists, "No handles in portrait")
+        XCTAssertFalse(element("ph.edge.right").exists, "No handles in portrait")
+    }
+
+    /// Layout C: in iPad landscape with the sidebar hidden, tapping the Mac
+    /// pill opens the Macs sidebar; with it showing, the pill opens My
+    /// Macs. With one Mac the pill has no "Next Mac" action; with two or
+    /// more, a swipe on it switches (recorded as screenshots).
+    func test41_MacPillOpensSidebar() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        let card = element("ph.sidebar.mac")
+        if card.waitForExistence(timeout: 3) {
+            card.swipeLeft()
+            sleep(1)
+        }
+        let pill = element("ph.header.macPill")
+        guard pill.waitForExistence(timeout: 3) else {
+            snap("pill-missing")
+            XCUIDevice.shared.orientation = .portrait
+            return
+        }
+        if element("ph.edge.left").exists {
+            pill.tap()
+            sleep(1)
+            snap("pill-opens-sidebar")
+            XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The pill opens the Macs sidebar")
+        }
+        let macs = app.descendants(matching: .any).matching(identifier: "ph.sidebar.mac").count
+        if macs >= 2 {
+            pill.swipeLeft()
+            sleep(3)
+            snap("pill-swiped-next")
+        } else {
+            pill.swipeLeft()
+            sleep(1)
+            snap("pill-one-mac-no-swipe")
+        }
+        pill.tap()
+        sleep(1)
+        snap("pill-opens-my-macs")
+        dismissSheet()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// The header's "✦ Ask" opens the right column on its Ask tab with the
+    /// field focused, opening the column first when it is collapsed.
+    func test42_AskOpensCollapsedColumn() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        let deckSwitch = element("ph.column.deck")
+        if deckSwitch.waitForExistence(timeout: 3) {
+            deckSwitch.swipeRight()
+            sleep(1)
+        }
+        snap("ask-column-collapsed")
+        let ask = element("ph.ask")
+        guard ask.waitForExistence(timeout: 3) else {
+            snap("ask-missing")
+            XCUIDevice.shared.orientation = .portrait
+            return
+        }
+        XCTAssertEqual(ask.label, "Ask")
+        ask.tap()
+        sleep(1)
+        snap("ask-column-opened")
+        XCTAssertTrue(element("ph.column.ask").waitForExistence(timeout: 3), "Ask opens the column")
+        XCTAssertTrue(element("ph.ask.field").waitForExistence(timeout: 3), "on its Ask tab")
+        closeAsk()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
     private func closeAsk() {
         let deckSwitch = element("ph.column.deck")
         if deckSwitch.exists, deckSwitch.isHittable {

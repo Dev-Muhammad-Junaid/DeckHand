@@ -15,12 +15,18 @@
 //
 //  On iPad (UX-007) the header also carries the layout presets, and on
 //  wide windows the compact ⌘K button for Ask between them and capture
-//  (OT-18: it replaced the wide "Tell <Mac>…" field). While the Macs
-//  sidebar is hidden, its show button leads the row, before the Mac pill:
-//  the same spot the hide button takes in the sidebar's title row, so the
-//  button never jumps (OR-05, `SidebarTogglePlacement`). In the iPhone
+//  (OT-18: it replaced the wide "Tell <Mac>…" field). In the iPhone
 //  landscape rail it sits on top of the deck column without padding or the
 //  screen button (the rail has the Screen tab).
+//
+//  Layout A + C (`08-Deck-Rethink.md` §8): no sidebar button any more (the
+//  edge handles open the panels). The ⌘K button reads "✦ Ask". A tap on
+//  the Mac pill opens the Macs sidebar where the window has one (the shell
+//  decides, `MacPillTap`), else My Macs. With two or more Macs in reach a
+//  sideways swipe on the pill switches to the next or previous Mac: a
+//  light haptic, the name slides the way the finger went, and VoiceOver
+//  gets "Next Mac" and "Previous Mac". With one Mac the pill doesn't swipe
+//  and shows no chevron (`MacPillSwitchPlan`).
 //
 
 import PixelHandCore
@@ -40,8 +46,9 @@ struct ShellHeader: View {
     let onWindow: () -> Void
     let onOCR: () -> Void
     let onPrimaryCapture: () -> Void
-    /// Tap on the Mac pill: My Macs. Swiping the pill sideways switches to
-    /// the next or previous Mac (UX-030), or opens My Macs with no other.
+    /// Tap on the Mac pill: the Macs sidebar where the window has one, else
+    /// My Macs (the shell picks, `MacPillTap`). Swiping the pill sideways
+    /// switches Macs when two or more are in reach (`MacPillSwitchPlan`).
     let onMacs: () -> Void
     let onSettings: () -> Void
     let onClassicLayout: () -> Void
@@ -53,9 +60,8 @@ struct ShellHeader: View {
     /// What the ⌘K button shows: idle, Ask open in the column, or lit
     /// while Ask's field has focus.
     var askState: HeaderAskButton.State = .idle
-    /// Wide, sidebar hidden: the button that shows it again. It leads the
-    /// row and never folds into More (OR-05).
-    var onShowSidebar: (() -> Void)?
+    /// Whether the pill's tap opens the Macs sidebar (for its hint).
+    var pillOpensSidebar = false
     var showsMirrorToggle = true
     var horizontalPadding: CGFloat = PixelHandTheme.Space.lg
 
@@ -64,6 +70,8 @@ struct ShellHeader: View {
     @Environment(\.entitlements) private var entitlements
     @EnvironmentObject private var settings: DeckHandSettings
     @State private var swipeOffset: CGFloat = 0
+    /// Which way the pill's name slides on the next Mac change.
+    @State private var nameSlide: MacPillSwitchPlan.Slide?
     /// The header's measured width, for `ShellHeaderPlan`.
     @State private var width: CGFloat = 0
     /// Stage Manager's window controls (iPadOS 26), measured by
@@ -81,7 +89,11 @@ struct ShellHeader: View {
     /// Room the presets and the Ask circle take in the row.
     private var reservedWidth: Double {
         (presets == nil ? 0 : 168) + (onAsk == nil ? 0 : HeaderAskButton.reservedWidth) + (linkBadge == nil ? 0 : 72)
-            + (onShowSidebar == nil ? 0 : SidebarTogglePlacement.buttonSide + 8)
+    }
+
+    /// Two or more Macs in reach: the pill swipes (layout C).
+    private var pillSwitches: Bool {
+        MacSwitcher.shared.pillSwitches
     }
 
     /// Which circles stay in the row; the rest fold into More (VQ-032,
@@ -99,21 +111,27 @@ struct ShellHeader: View {
 
     var body: some View {
         let fit = self.actions
+        let switches = pillSwitches
         HStack(spacing: PixelHandTheme.Space.sm) {
-            if let onShowSidebar {
-                SidebarToggleButton(sidebarShown: false, action: onShowSidebar)
+            ZStack(alignment: .leading) {
+                MacPill(
+                    name: peerName,
+                    subtitle: subtitle,
+                    status: isLocked ? .locked : (isLive ? .online : .offline),
+                    nameLines: ShellHeaderPlan.pillNameLines(band: typeSize.typeBand),
+                    action: onMacs,
+                    showsChevron: false
+                )
+                .accessibilityHint(MacPillSwitchPlan.hint(canSwitch: switches, opensSidebar: pillOpensSidebar))
+                .modifier(PillSwitchActions(isEnabled: switches, onStep: switchMac))
+                .accessibilityIdentifier("ph.header.macPill")
+                // A switch slides the name the way the finger went.
+                .id(peerName)
+                .transition(nameTransition)
             }
-            MacPill(
-                name: peerName,
-                subtitle: subtitle,
-                status: isLocked ? .locked : (isLive ? .online : .offline),
-                nameLines: ShellHeaderPlan.pillNameLines(band: typeSize.typeBand),
-                action: onMacs
-            )
-            .accessibilityHint("Shows My Macs.")
-            .accessibilityIdentifier("ph.header.macPill")
+            .animation(PixelHandMotion.reduced(PixelHandMotion.spring, reduceMotion: reduceMotion), value: peerName)
             .offset(x: swipeOffset)
-            .simultaneousGesture(pillSwipe)
+            .simultaneousGesture(pillSwipe, including: switches ? .all : .subviews)
             .layoutPriority(1)
             if fit == .full, let badge = linkBadge {
                 LinkBadge(kind: badge)
@@ -171,23 +189,51 @@ struct ShellHeader: View {
         }
     }
 
-    /// The pill swipe placeholder (UX-008): follows the finger a little
-    /// with resistance, springs back, and opens My Macs past 40 pt.
+    /// The pill swipe (layout C; only attached with two or more Macs):
+    /// follows the finger a little with resistance, springs back, and past
+    /// 40 pt switches to the next (swipe left) or previous Mac, wrapping.
     private var pillSwipe: some Gesture {
         DragGesture(minimumDistance: 16)
             .onChanged { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                swipeOffset = reduceMotion ? 0 : max(-24, min(24, value.translation.width * 0.25))
+                swipeOffset = CGFloat(MacPillSwitchPlan.followOffset(
+                    translationX: Double(value.translation.width),
+                    translationY: Double(value.translation.height),
+                    canSwitch: pillSwitches,
+                    reduceMotion: reduceMotion
+                ))
             }
             .onEnded { value in
                 withAnimation(PixelHandMotion.reduced(PixelHandMotion.spring, reduceMotion: reduceMotion)) {
                     swipeOffset = 0
                 }
-                if abs(value.translation.width) > 40, abs(value.translation.width) > abs(value.translation.height) {
-                    GestureHaptic.selection.trigger()
-                    if !MacSwitcher.shared.step(by: value.translation.width < 0 ? 1 : -1) { onMacs() } // Multi-Mac lane: swipe = next/previous Mac
+                if let step = MacPillSwitchPlan.step(
+                    translationX: Double(value.translation.width),
+                    translationY: Double(value.translation.height)
+                ) {
+                    switchMac(step)
                 }
             }
+    }
+
+    /// Next (1) or previous (-1) Mac, from the swipe or VoiceOver.
+    private func switchMac(_ step: Int) {
+        guard pillSwitches else { return }
+        nameSlide = MacPillSwitchPlan.slide(step: step)
+        if MacSwitcher.shared.pillStep(by: step) {
+            GestureHaptic.light.trigger()
+        }
+    }
+
+    /// The pill's name change: slides 24 pt the way the finger went with a
+    /// fade, or just fades under Reduce Motion or without a swipe.
+    private var nameTransition: AnyTransition {
+        guard !reduceMotion, let nameSlide else { return .opacity }
+        let travel: CGFloat = 24
+        let enter: CGFloat = nameSlide == .towardLeading ? travel : -travel
+        return .asymmetric(
+            insertion: .offset(x: enter).combined(with: .opacity),
+            removal: .offset(x: -enter).combined(with: .opacity)
+        )
     }
 
     /// Quiet on plain Wi-Fi: only cable and VPN get a badge.
@@ -337,24 +383,20 @@ struct ShellHeader: View {
     }
 }
 
-/// The Macs sidebar's show/hide button (OR-05). The header leads with it
-/// while the sidebar is hidden; `MacsSidebar` leads its title row with it
-/// while the sidebar shows. Same size, same row height, same leading inset,
-/// so it stays in one spot. Lit (accent) while the sidebar shows: state by
-/// colour only.
-struct SidebarToggleButton: View {
-    let sidebarShown: Bool
-    let action: () -> Void
+/// "Next Mac" and "Previous Mac" on the pill for VoiceOver, only with two
+/// or more Macs in reach.
+private struct PillSwitchActions: ViewModifier {
+    let isEnabled: Bool
+    let onStep: (Int) -> Void
 
-    var body: some View {
-        GlassCircleButton(
-            glyph: PixelGlyphs.sidebar,
-            label: SidebarTogglePlacement.label(sidebarShown: sidebarShown),
-            size: CGFloat(SidebarTogglePlacement.buttonSide),
-            isOn: sidebarShown,
-            action: action
-        )
-        .accessibilityIdentifier("ph.header.sidebar")
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content
+                .accessibilityAction(named: Text(MacPillSwitchPlan.nextActionName)) { onStep(1) }
+                .accessibilityAction(named: Text(MacPillSwitchPlan.previousActionName)) { onStep(-1) }
+        } else {
+            content
+        }
     }
 }
 

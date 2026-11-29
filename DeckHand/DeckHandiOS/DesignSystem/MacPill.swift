@@ -24,6 +24,9 @@ struct MacPill: View {
     /// "…" (`ShellHeaderPlan.pillNameLines`, VQ-065).
     var nameLines = 1
     var action: (() -> Void)?
+    /// The trailing ⌄. The shell's pill opens the Macs sidebar (or My
+    /// Macs), not a dropdown, so it leaves it out (layout C, §8).
+    var showsChevron = true
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -54,7 +57,7 @@ struct MacPill: View {
                         .lineLimit(1)
                 }
             }
-            if action != nil {
+            if action != nil && showsChevron {
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(PixelHandTheme.ink2)
