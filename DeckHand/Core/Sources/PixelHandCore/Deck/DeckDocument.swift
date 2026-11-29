@@ -34,19 +34,26 @@ public struct DeckDocument: Codable, Sendable, Equatable {
     /// Apps hidden from the app grid (carried over from the grid's own
     /// preference).
     public var hiddenAppBundleIDs: [String]
+    /// The shortcut cleanup this document has had
+    /// (`DeckMigration.shortcutCleanupVersion`), or `nil` for none yet.
+    /// Optional, so documents from older builds decode unchanged and older
+    /// builds ignore it.
+    public var shortcutCleanupVersion: Int?
 
     public init(
         schemaVersion: Int = DeckDocument.currentVersion,
         pages: [DeckPage],
         followFrontApp: Bool = true,
         pinnedPageID: String? = nil,
-        hiddenAppBundleIDs: [String] = []
+        hiddenAppBundleIDs: [String] = [],
+        shortcutCleanupVersion: Int? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.pages = pages
         self.followFrontApp = followFrontApp
         self.pinnedPageID = pinnedPageID
         self.hiddenAppBundleIDs = hiddenAppBundleIDs
+        self.shortcutCleanupVersion = shortcutCleanupVersion
     }
 
     /// A first-run deck: an empty Home page.
@@ -56,10 +63,17 @@ public struct DeckDocument: Codable, Sendable, Equatable {
 
     /// The page to show when `bundleID` is frontmost: its own app page if
     /// it has one, otherwise Home, otherwise the first page that isn't tied
-    /// to an app.
+    /// to an app (or the Mac page).
     public func page(forFrontmostApp bundleID: String?) -> DeckPage? {
         if let bundleID, let own = appPage(for: bundleID) { return own }
-        return pages.first { $0.kind == .home } ?? pages.first { $0.appBundleID == nil }
+        return pages.first { $0.kind == .home }
+            ?? pages.first { $0.appBundleID == nil && !$0.isMacPage }
+            ?? pages.first { $0.appBundleID == nil }
+    }
+
+    /// The Mac group's page (`08-Deck-Rethink.md` §2), if the deck has one.
+    public var macPage: DeckPage? {
+        pages.first { $0.isMacPage }
     }
 
     public func appPage(for bundleID: String) -> DeckPage? {
@@ -119,6 +133,13 @@ public struct DeckPage: Codable, Sendable, Equatable, Identifiable {
 
     /// The ID an app page gets in a migrated deck.
     public static func appPageID(for bundleID: String) -> String { "app.\(bundleID)" }
+
+    /// The Mac group's page: a custom page with this ID, so builds that
+    /// predate it read it as an ordinary page.
+    public static let macID = "mac"
+
+    /// Whether this is the Mac group's page (Lock Screen, Force Quit…).
+    public var isMacPage: Bool { id == Self.macID && kind == .custom }
 }
 
 public struct DeckKey: Codable, Sendable, Equatable, Identifiable {

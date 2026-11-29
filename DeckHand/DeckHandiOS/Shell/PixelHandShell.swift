@@ -893,7 +893,7 @@ struct PixelHandShell: View {
                 sender: sender,
                 mode: stripMode(metrics: metrics),
                 frontApp: frontApp,
-                bindings: session.activeBundleID.map { shortcuts.bindings(for: $0) } ?? [],
+                bindings: session.activeBundleID.map { shortcuts.stripBindings(for: $0, appName: frontApp?.displayName) } ?? [],
                 foldedApps: foldedDock ? dockEntries.compactMap { apps[$0.bundleID] } : nil,
                 margin: margin,
                 onOpenAppSheet: { shortcutsApp = $0 },
