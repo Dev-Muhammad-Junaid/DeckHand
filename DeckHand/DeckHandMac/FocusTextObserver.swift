@@ -24,9 +24,11 @@
 //    field's window moves, and it doubles as a safety net for missed
 //    notifications (`FocusTextSync.pollTick`).
 //
-//  Privacy (`TextSyncPolicy.readability`, checked before any value is
-//  read): nothing while the Mac is locked, nothing under secure event input
-//  (`IsSecureEventInputEnabled`, TN2150), never a password field, never
+//  Privacy (`TextSyncPolicy.readability` and `SecureFieldPolicy`, checked
+//  before any value is read): nothing while the Mac is locked, nothing
+//  under secure event input (`IsSecureEventInputEnabled`, TN2150), never a
+//  password field, the lock screen, an auth prompt (`SecurityAgent`,
+//  Touch ID sheets) or a System Settings text input (build 31 bug 1), never
 //  web or Electron content (`AXWebArea` ancestors; Phase 2), never a
 //  terminal. Text is read as a window of ≤ 1 000 UTF-16 units with
 //  `AXStringForRange`, never `AXValue` of a long field.
@@ -185,6 +187,24 @@ final class FocusTextObserver: @unchecked Sendable {
         IsSecureEventInputEnabled()
     }
 
+    /// The process that owns `element`: its bundle ID and executable name
+    /// (`SecurityAgent`, `loginwindow`, a Settings pane extension).
+    /// `NSRunningApplication` may be used from any thread.
+    static func owner(of element: AXUIElement) -> (bundleID: String?, name: String?)? {
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, pid > 0 else { return nil }
+        let app = NSRunningApplication(processIdentifier: pid)
+        return (app?.bundleIdentifier, app?.executableURL?.lastPathComponent)
+    }
+
+    /// A field's labels for `SecureFieldPolicy` (description, title,
+    /// placeholder, identifier, help). Never `AXValue`.
+    static func labels(of element: AXUIElement) -> [String] {
+        ["AXDescription", "AXTitle", "AXPlaceholderValue", "AXIdentifier", "AXHelp"]
+            .compactMap { stringValue(element, $0) }
+            .filter { !$0.isEmpty }
+    }
+
     // MARK: Observer
 
     private func follow(_ front: Front?) {
@@ -278,21 +298,31 @@ final class FocusTextObserver: @unchecked Sendable {
         let role = element.flatMap { Self.stringValue($0, kAXRoleAttribute) }
         let subrole = element.flatMap { Self.stringValue($0, kAXSubroleAttribute) }
         let key = element.map { Self.key($0, pid: front?.pid ?? 0) }
-        // Role, subrole and web ancestry first: a password or web field's
-        // value is never asked for.
+        // Build 31 bug 1: who owns the field (a SecurityAgent sheet, a
+        // System Settings pane extension, `loginwindow`), its role
+        // description and labels. Names only, never the value.
+        let owner = element.flatMap { Self.owner(of: $0) }
+        let roleDescription = element.flatMap { Self.stringValue($0, "AXRoleDescription") }
+        let labels = element.map { Self.labels(of: $0) } ?? []
+        // Secure input may have come on since the check above.
+        let secureNow = Self.secureInputEnabled()
+        // Role, subrole, owner, labels and web ancestry first: a password
+        // or web field's value is never asked for.
         let preliminary = TextSyncPolicy.readability(
-            lock: lock, secureInput: false, hasFocus: element != nil, axRole: role, axSubrole: subrole,
+            lock: lock, secureInput: secureNow, hasFocus: element != nil, axRole: role, axSubrole: subrole,
             inWebContent: element.map(isInWebContent) ?? false, appName: front?.name, bundleID: front?.bundleID,
-            characterCount: nil, hasInsertionPointLine: true
+            characterCount: nil, hasInsertionPointLine: true,
+            ownerBundleID: owner?.bundleID, ownerName: owner?.name, axRoleDescription: roleDescription, labels: labels
         )
         guard preliminary == .yes, let element else { return unreadable(preliminary, key: key) }
 
         let count = Self.int(element, kAXNumberOfCharactersAttribute)
         let hasLine = Self.int(element, kAXInsertionPointLineNumberAttribute) != nil
         let readable = TextSyncPolicy.readability(
-            lock: lock, secureInput: false, hasFocus: true, axRole: role, axSubrole: subrole,
+            lock: lock, secureInput: Self.secureInputEnabled(), hasFocus: true, axRole: role, axSubrole: subrole,
             inWebContent: false, appName: front?.name, bundleID: front?.bundleID,
-            characterCount: count, hasInsertionPointLine: hasLine
+            characterCount: count, hasInsertionPointLine: hasLine,
+            ownerBundleID: owner?.bundleID, ownerName: owner?.name, axRoleDescription: roleDescription, labels: labels
         )
         guard readable == .yes else { return unreadable(readable, key: key) }
 

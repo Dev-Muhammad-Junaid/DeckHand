@@ -117,7 +117,12 @@ struct TypePanel: View {
             liveSync?.confirmReturn = { send in guardReturn(if: true, send: send) }
             onLiveTextWanted?(presence.mode == .live)
         }
-        .onDisappear { onLiveTextWanted?(false) }
+        .onDisappear {
+            onLiveTextWanted?(false)
+            // Build 31 bug 1: a secure draft isn't kept while the panel
+            // is away.
+            if secureEntry { model.draft = "" }
+        }
         .onChange(of: presence.mode) { _, mode in onLiveTextWanted?(mode == .live) }
         .background(
             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
@@ -353,7 +358,10 @@ struct TypePanel: View {
             // stays neutral, so the target shows exactly once.
             // Blind Live says why it can't show the Mac's text ("Password
             // field: the text stays on the Mac").
-            placeholder: (presence.mode == .live ? liveSync?.reasonLine : nil) ?? presence.mode.placeholder,
+            // Secure entry (build 31 bug 1) says so when the Mac gave no
+            // reason of its own.
+            placeholder: (presence.mode == .live ? liveSync?.reasonLine : nil)
+                ?? (secureEntry ? SecureEntryPolicy.placeholder : presence.mode.placeholder),
             latchedModifiers: presence.modifiers.held,
             draft: $model.draft,
             wantsFocus: presence.wantsFocus || layout.body == .keysOnly,
@@ -379,7 +387,8 @@ struct TypePanel: View {
             onModifiersUsed: { _ = model.presence.modifiers.consume() },
             onSubmit: { sendDraft() },
             onFocus: { model.presence.fieldFocused() },
-            sync: liveSync
+            sync: liveSync,
+            secure: secureEntry
         )
         .padding(.horizontal, PixelHandTheme.Space.md)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -700,6 +709,14 @@ struct TypePanel: View {
 
     // MARK: Sending
 
+    /// Build 31 bug 1 (P1): the Mac's target is secure (a password field,
+    /// the lock screen, an auth prompt, System Settings): the field shows
+    /// dots only and keeps, learns and suggests nothing
+    /// (`SecureEntryPolicy`).
+    private var secureEntry: Bool {
+        target.requiresSecureEntry(readability: presence.mode == .live ? liveSync?.readability : nil)
+    }
+
     /// The live field shows the Mac's text: keys go through its queue.
     private var syncedLive: LiveTextSync? {
         guard model.presence.mode == .live, let liveSync, liveSync.isSynced else { return nil }
@@ -785,7 +802,9 @@ struct TypePanel: View {
     /// Sends now, or holds a Return that would land in an app the person
     /// hasn't typed into (the front app changed under them).
     private func guardReturn(if isReturn: Bool, send: @escaping () -> Void) {
-        if isReturn, target.guardrail.shouldConfirmReturn(frontApp: target.frontApp) {
+        // Build 31: while the lock banner is up (or the lock screen is in
+        // front) Return goes straight through: it unlocks the Mac.
+        if isReturn, !target.returnSkipsConfirmation, target.guardrail.shouldConfirmReturn(frontApp: target.frontApp) {
             heldReturn = send
             return
         }

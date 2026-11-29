@@ -20,8 +20,10 @@
 //  4. The display it's on (`CGGetActiveDisplayList` / `CGDisplayBounds`)
 //     and local top-left points (Core `FocusReading.display` / `local`).
 //  5. Text, only when `FocusReading.mayReadText` says so (native text role,
-//     not a password field, not inside an `AXWebArea`, Mac unlocked): the
-//     role and subrole are checked before any value is read. At most
+//     not a password field, not inside an `AXWebArea`, Mac unlocked) and
+//     `SecureFieldPolicy` doesn't (secure input, the lock screen, auth
+//     prompts, System Settings, password labels; build 31 bug 1): the
+//     role, subrole, owner and labels are checked before any value is read. At most
 //     1 000 UTF-16 units around the caret, read with `AXStringForRange`
 //     when the field is longer, so a long document isn't copied 8 times a
 //     second.
@@ -44,6 +46,7 @@
 
 import AppKit
 import ApplicationServices
+import Carbon
 import CoreGraphics
 import Foundation
 
@@ -165,6 +168,7 @@ final class FocusReader: @unchecked Sendable {
         var text: FocusedText?
         if source == .accessibility, let focused,
            FocusReading.mayReadText(axRole: axRole, axSubrole: axSubrole, inWebContent: false, lock: .unlocked),
+           !Self.isSecure(focused, axRole: axRole, axSubrole: axSubrole, front: front),
            !isInWebContent(focused) {
             // The tracker never calls `read` while locked and drops a
             // reading taken across a lock, hence `.unlocked` here.
@@ -205,6 +209,35 @@ final class FocusReader: @unchecked Sendable {
             manualAccessibilityPIDs[front.pid] = app
         }
         DeckHandLog.context.info("Focus: AXManualAccessibility on for \(front.name ?? "?", privacy: .public): \(result.rawValue, privacy: .public)")
+    }
+
+    // MARK: Secure fields
+
+    /// Build 31 bug 1: `SecureFieldPolicy` on the focused element before
+    /// any of its text is read for the loupe: secure event input, the lock
+    /// screen and auth prompts (by the element's owner and the front app),
+    /// System Settings, secure roles and password labels. Names only,
+    /// never the value.
+    private static func isSecure(_ element: AXUIElement, axRole: String?, axSubrole: String?, front: Frontmost?) -> Bool {
+        var pid: pid_t = 0
+        let owner = AXUIElementGetPid(element, &pid) == .success && pid > 0 ? NSRunningApplication(processIdentifier: pid) : nil
+        let labels = ["AXDescription", "AXTitle", "AXPlaceholderValue", "AXIdentifier", "AXHelp"]
+            .compactMap { string(element, $0) }
+            .filter { !$0.isEmpty }
+        let facts = SecureFieldFacts(
+            lock: .unlocked, // the tracker never reads while locked
+            secureInput: IsSecureEventInputEnabled(),
+            frontBundleID: front?.bundleID,
+            frontName: front?.name,
+            ownerBundleID: owner?.bundleIdentifier,
+            ownerName: owner?.executableURL?.lastPathComponent,
+            hasFocus: true,
+            axRole: axRole,
+            axSubrole: axSubrole,
+            axRoleDescription: string(element, "AXRoleDescription"),
+            labels: labels
+        )
+        return SecureFieldPolicy.isSecure(facts)
     }
 
     // MARK: Web content
