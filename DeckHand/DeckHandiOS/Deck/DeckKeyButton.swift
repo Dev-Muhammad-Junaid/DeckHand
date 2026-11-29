@@ -173,6 +173,10 @@ struct DeckKeyButton: View {
     private func tap() {
         if isEditing {
             onEdit()
+        } else if key.action.asksQuestions {
+            // "Ask me" (§6): the sheet asks, names where the answer goes,
+            // and is the confirmation; Cancel sends nothing.
+            runAskingFirst()
         } else if key.asksFirst {
             isConfirming = true
         } else {
@@ -190,12 +194,40 @@ struct DeckKeyButton: View {
         }
     }
 
+    private func runAskingFirst() {
+        GestureHaptic.light.trigger()
+        let key = key
+        let sender = sender
+        let apps = apps
+        Task { @MainActor in
+            let outcome = await ActionRunner.run(
+                key.action,
+                title: key.label,
+                confirm: key.confirm,
+                asker: AskMePresenter.shared,
+                sender: sender,
+                appName: { apps[$0]?.displayName },
+                frontApp: TypingTarget.shared.frontApp
+            )
+            if case let .sent(delivery) = outcome {
+                recordPress()
+                await DeliveryTracker.run($tracker) { delivery }
+            }
+        }
+    }
+
     /// Counts the press for the essentials ranking (08-Deck-Rethink §3),
-    /// on this device only, under the app the key works in.
+    /// on this device only, under the app the key works in. An Action
+    /// counts under the one app its steps work in (§6: used Actions come
+    /// first).
     private func recordPress() {
         switch key.action {
         case let .appShortcut(bundleID, _), let .menuCommand(bundleID, _):
             ShortcutStore.shared.recordPress(bundleID: bundleID, keyID: key.id)
+        case .sequence:
+            if let bundleID = ActionRunner.usageBundleID(for: key.action) {
+                ShortcutStore.shared.recordPress(bundleID: bundleID, keyID: key.id)
+            }
         default:
             break
         }

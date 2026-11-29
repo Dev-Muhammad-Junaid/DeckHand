@@ -22,7 +22,7 @@ private func typeAnswer(_ suffix: String = "") -> SequenceStep {
 
 // MARK: - Library
 
-@Suite("Action library")
+@Suite("Action library recipes")
 struct ActionLibraryRecipeTests {
     @Test("Every app in the plan has 2 to 5 Actions, and the Mac has its own")
     func coverage() {
@@ -119,6 +119,11 @@ struct ActionLibraryRecipeTests {
         let unusedIndex = try #require(unused.ranked.firstIndex { $0.key.id == recipe.keyID })
         #expect(unusedIndex >= 1)
         #expect(ActionRanking.boost(for: recipe.key, usage: 0) == 0)
+        // The strip: the used Action leads and takes a chip's place.
+        #expect(used.stripActions.map(\.key.id) == [recipe.keyID])
+        #expect(unused.stripActions.isEmpty)
+        #expect(used.strip.count + used.stripActions.count <= ShortcutRanking.stripLimit)
+        #expect(deck.stripActions(for: chrome, usage: [recipe.keyID: 1]).map(\.id) == [recipe.keyID])
         #expect(ActionRanking.boost(for: pinned, usage: 9) == 0)
     }
 }

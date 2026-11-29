@@ -127,7 +127,14 @@ struct ActionLibrarySheet: View {
     }
 
     private func presetRow(_ preset: ActionPreset) -> some View {
-        row(glyph: preset.glyph, title: preset.title, subtitle: preset.action.chordText ?? preset.action.summary(appName: appName), accessory: "plus.circle.fill") {
+        let recipe = ActionRecipes.recipe(forKeyID: ActionRecipes.keyPrefix + preset.id.replacingOccurrences(of: "recipe.", with: ""))
+        return row(glyph: preset.glyph, title: preset.title, subtitle: recipe?.stepsLine(appName: appName) ?? preset.action.chordText ?? preset.action.summary(appName: appName), accessory: "plus.circle.fill") {
+            // A ready-made Action keeps its recipe's key (§6), so the deck
+            // knows it has it.
+            if preset.id.hasPrefix("recipe."), let recipe {
+                onPick(recipe.key, false)
+                return
+            }
             let label = preset.action.bundleID != nil && preset.title.contains(" › ")
                 ? preset.title.components(separatedBy: " › ").last
                 : preset.title

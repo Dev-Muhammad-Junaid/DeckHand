@@ -363,6 +363,8 @@ public enum ActionRanking {
     /// first once used (§6, "Actions first when used"). Above any
     /// shortcut's possible score; pinned keys still lead.
     public static let usedBoost: Double = 100
+    /// Most Actions on the strip; the rest of its chips stay shortcuts.
+    public static let stripLimit = 2
 
     /// Whether `key` is an Action (a multi-step sequence).
     public static func isAction(_ key: DeckKey) -> Bool {

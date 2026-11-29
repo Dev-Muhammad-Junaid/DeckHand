@@ -29,6 +29,8 @@ struct ContextStrip: View {
     let mode: ContextStripPlan.Mode
     let frontApp: InstalledAppInfo?
     let bindings: [AppShortcutBinding]
+    /// Used Actions that lead the chips (08-Deck-Rethink §6).
+    var actions: [PixelHandCore.DeckKey] = []
     /// When set, the dock is folded into a leading app chip with these apps.
     var foldedApps: [InstalledAppInfo]?
     var margin: CGFloat = PixelHandTheme.Space.lg
@@ -162,7 +164,8 @@ struct ContextStrip: View {
         case .dialog(_, _, let buttons):
             return buttons.map(StripItem.dialog)
         case .app(let limit, let editing):
-            var result = bindings.prefix(limit).map(StripItem.shortcut)
+            let leading = actions.prefix(limit).map(StripItem.action)
+            var result = leading + bindings.prefix(max(0, limit - leading.count)).map(StripItem.shortcut)
             if let editing {
                 result += TextFieldAction.actions(for: editing).map(StripItem.edit)
             }
@@ -183,6 +186,8 @@ struct ContextStrip: View {
 enum StripItem: Identifiable {
     case dialog(DialogButton)
     case shortcut(AppShortcutBinding)
+    /// A used Action from the app's page (§6): asks its questions first.
+    case action(PixelHandCore.DeckKey)
     case edit(TextFieldAction)
     case media(MediaKey)
     case moreShortcuts
@@ -193,6 +198,7 @@ enum StripItem: Identifiable {
         switch self {
         case .dialog(let button): "dialog-\(button.id)"
         case .shortcut(let binding): "shortcut-\(binding.id)"
+        case .action(let key): "action-\(key.id)"
         case .edit(let action): "edit-\(action.id)"
         case .media(let key): "media-\(key.rawValue)"
         case .moreShortcuts: "more"
@@ -205,6 +211,7 @@ enum StripItem: Identifiable {
         switch self {
         case .dialog(let button): button.title
         case .shortcut(let binding): binding.shortDisplayName
+        case .action(let key): key.label
         case .edit(let action): action.label
         case .media(.previous): "Previous track"
         case .media(.playPause): "Play or pause"
@@ -238,6 +245,8 @@ private struct StripChip: View {
                 glyph: ShortcutLabel.make(displayName: binding.displayName, menu: binding.category, appName: nil).glyph,
                 chord: binding.keyGlyphs
             )
+        case .action(let key):
+            chip(title: key.label, glyph: PixelGlyphs.named(PaletteCatalog.glyphName(for: key)) ?? PixelGlyphs.build)
         case .edit(let action):
             chip(title: action.label, chord: ChordText.glyphs(action.keys))
         case .media(let key):
@@ -299,6 +308,17 @@ private struct StripChip: View {
         case .shortcut(let binding):
             ShortcutStore.shared.recordPress(bundleID: binding.bundleID, keyID: binding.id)
             return await sender.sendConfirmed(.appShortcut(bundleID: binding.bundleID, keys: binding.keys))
+        case .action(let key):
+            let outcome = await ActionRunner.run(
+                key.action, title: key.label, confirm: key.confirm,
+                asker: AskMePresenter.shared, sender: sender,
+                frontApp: TypingTarget.shared.frontApp
+            )
+            guard case let .sent(delivery) = outcome else { return .sent }
+            if let bundleID = ActionRunner.usageBundleID(for: key.action) {
+                ShortcutStore.shared.recordPress(bundleID: bundleID, keyID: key.id)
+            }
+            return delivery
         case .edit(let action):
             return await sender.sendConfirmed(.shortcut(keys: action.keys))
         case .media(let key):

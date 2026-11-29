@@ -305,7 +305,8 @@ public enum PaletteCatalog {
         return place
     }
 
-    static func glyphName(for key: DeckKey) -> String {
+    /// The pixel glyph a key shows: its own, else its action's.
+    public static func glyphName(for key: DeckKey) -> String {
         if case let .pixel(id)? = key.appearance.glyph { return id }
         return DeckGlyphs.glyph(for: key.action).name
     }
