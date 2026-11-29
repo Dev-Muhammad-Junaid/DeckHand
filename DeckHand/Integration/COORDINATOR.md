@@ -34,6 +34,10 @@ weekly usage limit is close).
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
 
+| Deck rethink wave 1: motion, scroll step, copy | session_01H5HwATHzXtwPxBZJrvEBtY | claude/pixelhand-lane-polish33 | `LANE-polish33.md` ends `Lane: READY TO MERGE` |
+| Deck rethink wave 1: shelves, ranking, labels, import, cleanup | session_01H5HwAVu8BzErcqvS3ZksYL | claude/pixelhand-lane-smart-shortcuts | `LANE-smart-shortcuts.md` ends `Lane: READY TO MERGE` |
+| Deck rethink wave 1: layout A + C | session_01H5HwAW5PpjnBb4ozFwi1fh | claude/pixelhand-lane-shell-edges | `LANE-shell-edges.md` ends `Lane: READY TO MERGE` |
+
 ## Queue (start in order, max 3 running)
 
 **Sill phase complete; roadmap + redesign phase started 2026-11-19.**
@@ -309,3 +313,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - UI tests renumbered test31–34.
   - Core 1550/1550 passes; the type check passes; the UI tests parse and balance.
   - **Build 32 queued.**
+- 2026-11-29 22:30 UTC (owner's 30 Nov): the owner approved the deck rethink (DECISIONS.md; `Product/Design/08-Deck-Rethink.md`; page https://claude.ai/artifact/PN8hPaS1TcmnhgUt6aP23g). Started wave 1: polish33, smart-shortcuts, shell-edges (`d680552` briefs). Wave 2 (actions-palette, deck-now) starts when smart-shortcuts merges.
