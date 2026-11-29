@@ -142,6 +142,9 @@ final class ContextObserver {
     // MARK: - App attach / detach
 
     private func attach(to app: NSRunningApplication) {
+        // Universal Control, Spotlight, Mission Control…: keep the last
+        // real app's dialog and field chips (build 31, bug 3).
+        guard app.transientSystemUI == nil else { return }
         // Only observe regular user-facing apps. Agents/menu-bar apps rarely
         // host modal dialogs the user cares about, and observing them is
         // noise.

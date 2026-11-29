@@ -83,6 +83,8 @@ struct PixelHandShell: View {
     /// Ask's field in the column has focus (the header's ⌘K button lights).
     @State private var askFieldFocused = false
     @State private var isAskPresented = false
+    /// The dock's app search (build 31).
+    @State private var isAppSearchPresented = false
     @State private var isMyMacsPresented = false
     /// The Type panel: open/closed, mode, tab (OT-2, OT-3). One per window.
     @State private var typePanel = TypePanelModel()
@@ -192,6 +194,20 @@ struct PixelHandShell: View {
                 }
             )
         }
+        .sheet(isPresented: $isAppSearchPresented) {
+            // Build 31 (owner suggestion): the dock's app search. Here at
+            // the root, not on the dock, so a rotation keeps it open.
+            AppSearchSheet(
+                apps: session.installedApps,
+                running: session.runningBundleIDs,
+                front: session.activeBundleID,
+                onOpen: { app in
+                    guard let sender = session.sender else { return }
+                    Task { await sender.sendLaunchApp(app.bundleID) }
+                }
+            )
+            .appSearchPresentation()
+        }
         .sheet(item: $shortcutsApp) { app in
             if let sender = session.sender {
                 AppShortcutsSheet(app: app, sender: sender) { shortcutsApp = nil }
@@ -199,6 +215,7 @@ struct PixelHandShell: View {
                     .presentationDragIndicator(.visible)
             }
         }
+        .transferSheetPresentation() // Build 31 bug 6: Send / Inbox survives rotation
         .perMacSurface($surfaceRawValue) // Multi-Mac lane: each Mac keeps its surface
         .onChange(of: session.runningBundleIDs, initial: true) { _, running in
             dockOrder = AppDockPlan.order(previous: dockOrder, running: running)
@@ -918,7 +935,8 @@ struct PixelHandShell: View {
                 onShortcuts: { shortcutsApp = $0 },
                 onHide: { app in Task { _ = await sender.sendConfirmed(.appShortcut(bundleID: app.bundleID, keys: ["cmd", "h"])) } },
                 onQuit: { app in Task { _ = await sender.sendConfirmed(.appShortcut(bundleID: app.bundleID, keys: ["cmd", "q"])) } },
-                onKeyboard: { typePanel.toggle() }
+                onKeyboard: { typePanel.toggle() },
+                onSearch: { isAppSearchPresented = true }
             )
             .padding(.horizontal, PixelHandTheme.Space.md)
             // With a hardware or minimised keyboard, iPadOS's slim bar

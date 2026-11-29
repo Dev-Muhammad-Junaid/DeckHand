@@ -39,6 +39,12 @@
 //    selection are ignored for `selectGrace`. A selection callback that
 //    comes with a text change (UIKit reports the caret before the text)
 //    is not a caret move: the change carries it.
+//  - Paused (owner testing build 31, bug 3: the Mac's pointer is on
+//    another device, or other transient system UI is in front;
+//    `FrontAppTarget`): nothing goes out and the Mac's states are held.
+//    The field keeps its text and takes typing. At `resume`, what was
+//    typed meanwhile goes out as one edit, merged with any change the
+//    Mac made, or the Mac wins when the two touch or the field changed.
 //  - Timeouts run from `tick(now:)` (the host schedules it at
 //    `nextDeadline(now:)`), not only when a state happens to arrive.
 //
@@ -186,8 +192,24 @@ public struct TextSyncReconciler: Sendable {
     private var macWinsUntil = -Double.infinity
     private var shownNote: (note: TextSyncNote, until: Double)?
     private var nextRequest: UInt32 = 1
+    /// Set while sync waits (`pause(reason:)`): the reason, and the Mac's
+    /// text the field had then, to merge against at `resume`.
+    private var paused: (reason: String, text: String?, windowStart: Int)?
 
     public init() {}
+
+    /// Sync waits (`pause(reason:)`).
+    public var isPaused: Bool { paused != nil }
+
+    /// Why sync waits, while it does.
+    public var pauseReason: String? { paused?.reason }
+
+    /// The status line to show: the pause first, else why the field can't
+    /// sync (`nil` while it syncs).
+    public var statusReason: String? {
+        if let paused { return paused.reason }
+        return isSynced ? nil : reasonLine
+    }
 
     /// The field shows the Mac's text (not the blind buffer).
     public var isSynced: Bool {
@@ -208,6 +230,9 @@ public struct TextSyncReconciler: Sendable {
     }
 
     public func badge(now: Double) -> SyncBadge {
+        // Paused reads as blind (the field isn't following the Mac);
+        // `isPaused` and `statusReason` say why (build 31, bug 3).
+        if paused != nil { return .blind }
         guard isSynced else { return .blind }
         if now < macWinsUntil { return .macWins }
         return flight != nil || !queue.isEmpty ? .sending : .sync
@@ -240,7 +265,7 @@ public struct TextSyncReconciler: Sendable {
 
     /// A `system.textState`.
     public mutating func receive(_ state: FocusedTextState, now: Double) -> [Effect] {
-        if composing {
+        if composing || paused != nil {
             heldState = state
             return []
         }
@@ -289,7 +314,7 @@ public struct TextSyncReconciler: Sendable {
         composing = nowComposing
         guard !nowComposing, isSynced else { return [] }
         var effects = pump(now: now)
-        if wasComposing, let held = heldState {
+        if wasComposing, paused == nil, let held = heldState {
             heldState = nil
             effects += apply(held, now: now)
         }
@@ -336,6 +361,46 @@ public struct TextSyncReconciler: Sendable {
             effects += settleRaw(now: now)
         }
         return effects
+    }
+
+    /// Sync waits: nothing goes out, the Mac's states are held, the field
+    /// keeps taking typing. Calling it again only updates the reason.
+    public mutating func pause(reason: String) {
+        if var current = paused {
+            current.reason = reason
+            paused = current
+            return
+        }
+        paused = (reason, isSynced ? mac?.window?.value : nil, windowStart)
+    }
+
+    /// Sync resumes: the held state applies, and what was typed during the
+    /// pause goes out as one edit, merged with what the Mac did meanwhile
+    /// (the Mac wins when they touch, or when the field changed).
+    public mutating func resume(now: Double) -> [Effect] {
+        guard let base = paused else { return [] }
+        paused = nil
+        // A composition still up: the held state waits for it to end.
+        guard !composing else { return [] }
+        guard let state = heldState ?? mac else { return [] }
+        heldState = nil
+        guard let baseText = base.text, text != baseText,
+              let previous = mac, previous.field == state.field,
+              state.readable.isReadable, let window = state.window,
+              window.start == base.windowStart, window.start == windowStart,
+              flight == nil, raw == nil
+        else {
+            // Keys pressed during the pause go out now, in order.
+            return apply(state, now: now) + pump(now: now)
+        }
+        mac = state
+        let macChange = TextEdit.between(baseText, window.value)
+        if macChange.isEmpty { return pump(now: now) }
+        let localChange = TextEdit.between(baseText, text)
+        guard let merged = Self.merge(base: baseText, macChange, localChange) else {
+            return macWins(now: now)
+        }
+        return adoptMerged(merged, macChange: macChange, localChange: localChange) + pump(now: now)
     }
 
     /// Watching stopped or the field closed: forget everything.
@@ -511,7 +576,7 @@ public struct TextSyncReconciler: Sendable {
     /// and a moved caret. Nothing while an edit is in flight; while raw
     /// input is out, only more raw input pressed with nothing typed.
     private mutating func pump(now: Double) -> [Effect] {
-        guard !composing, isSynced, flight == nil, let mac, let window = mac.window, window.start == windowStart else { return [] }
+        guard !composing, paused == nil, isSynced, flight == nil, let mac, let window = mac.window, window.start == windowStart else { return [] }
         if var current = raw {
             guard text == current.base, !current.caretMoved else { return [] }
             var effects: [Effect] = []

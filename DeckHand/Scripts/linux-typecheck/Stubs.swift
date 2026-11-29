@@ -268,6 +268,7 @@ final class FocusReader: @unchecked Sendable {
         let bundleID: String?
     }
     @MainActor static func frontmost() -> Frontmost? { nil }
+    @MainActor static func frontTransient() -> TransientSystemUI? { nil }
     static func nothing() -> FocusedFieldSnapshot { .nothing(displayID: 1, displayWidth: 1, displayHeight: 1) }
     func read(front: Frontmost?) async -> FocusedFieldSnapshot { Self.nothing() }
     func endWatch() {}

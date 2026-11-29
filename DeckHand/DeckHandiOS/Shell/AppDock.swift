@@ -9,7 +9,9 @@
 //  dot under its icon instead of a ring box, a press dips the icon
 //  slightly, and an app that's showing a dialog has a warning dot. A
 //  hairline, then the keyboard button, which sits in the dock so the
-//  keyboard can never cover its own toggle.
+//  keyboard can never cover its own toggle. The app row ends with the
+//  search button (build 31, owner suggestion): it opens the Mac's
+//  installed apps to search and open (`AppSearchSheet`).
 //
 //  The row shows whole icons only (`AppDockFit`): it snaps its width to a
 //  whole number of slots, rests on whole icons when scrolled, and fades
@@ -34,6 +36,8 @@ struct AppDock: View {
     let onHide: (InstalledAppInfo) -> Void
     let onQuit: (InstalledAppInfo) -> Void
     let onKeyboard: () -> Void
+    /// Opens the app search; `nil` hides the button.
+    var onSearch: (() -> Void)?
 
     /// The room the app row may take, measured; the row then snaps to
     /// whole icons (`AppDockFit`, VQ-039).
@@ -99,6 +103,24 @@ struct AppDock: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Apps running on the Mac")
+
+            if let onSearch {
+                // At the end of the apps, never scrolled away: the Mac's
+                // other apps are one tap from here.
+                Button(action: onSearch) {
+                    PHGlyph(glyph: PixelGlyphs.find, pitch: 1.8)
+                        .foregroundStyle(PixelHandTheme.ink)
+                        .frame(width: PixelHandTheme.ControlHeight.secondary, height: PixelHandTheme.ControlHeight.secondary)
+                        .background(PixelHandTheme.fill, in: Circle())
+                        .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(ChipPressStyle())
+                .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.hit / 2)
+                .accessibilityLabel("Find an app")
+                .accessibilityHint("Searches the Mac's apps and opens one.")
+                .accessibilityIdentifier("ph.dock.search")
+            }
 
             Rectangle()
                 .fill(PixelHandTheme.hairline)

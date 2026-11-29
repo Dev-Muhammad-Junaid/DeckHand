@@ -43,7 +43,10 @@ struct TransferSheet: View {
         case floating(container: CGSize, close: () -> Void)
     }
 
-    @State private var tab: Tab
+    /// The tab lives in the presenter's draft, so a rotation that re-lays
+    /// the sheet out keeps it (build 31, bug 6).
+    private var tab: Tab { presenter.tab }
+    private let presenter = TransferSheetPresenter.shared
     private let presentation: Presentation
     /// The Send tab's measured content height; `nil` until laid out. Kept
     /// while Inbox shows, so both tabs share one height (OT-15).
@@ -56,8 +59,7 @@ struct TransferSheet: View {
     private let center = TransferCenter.shared
     private let switcher = MacSwitcher.shared
 
-    init(tab: Tab = .send, presentation: Presentation = .sheet) {
-        _tab = State(initialValue: tab)
+    init(presentation: Presentation = .sheet) {
         self.presentation = presentation
     }
 
@@ -161,7 +163,7 @@ struct TransferSheet: View {
     /// (OT-15: Done centred in its 44 pt target sat inset from the margin).
     private var header: some View {
         HStack(alignment: .center, spacing: PixelHandTheme.Space.md) {
-            SendInboxSwitch(tab: $tab, unseen: center.inbox.unseenCount)
+            SendInboxSwitch(tab: Bindable(presenter).tab, unseen: center.inbox.unseenCount)
             Spacer(minLength: PixelHandTheme.Space.sm)
             Button {
                 close()
@@ -230,7 +232,6 @@ struct TransferSheet: View {
 /// rises with the keyboard and stays centred in what's left. A tap on the
 /// scrim, Done, Escape or the VoiceOver escape gesture closes it.
 struct TransferSheetHost: View {
-    let tab: TransferSheet.Tab
     let onDismiss: () -> Void
 
     @State private var isShown = false
@@ -244,7 +245,7 @@ struct TransferSheetHost: View {
                     .contentShape(Rectangle())
                     .onTapGesture { close() }
                     .accessibilityHidden(true)
-                TransferSheet(tab: tab, presentation: .floating(container: proxy.size, close: close))
+                TransferSheet(presentation: .floating(container: proxy.size, close: close))
                     .opacity(isShown ? 1 : 0)
                     .scaleEffect(isShown || reduceMotion ? 1 : 0.96)
                     .accessibilityAddTraits(.isModal)
@@ -434,13 +435,29 @@ private struct SendPanel: View {
     /// Reports the content's height, for the sheet's detent.
     let onContentHeight: (CGFloat) -> Void
 
-    @State private var staged: [StagedTransferItem] = []
+    // The draft lives in the presenter, so turning the iPad (which re-lays
+    // the sheet out) or switching to Inbox and back keeps it (build 31,
+    // bug 6).
+    private let presenter = TransferSheetPresenter.shared
+    private var staged: [StagedTransferItem] {
+        get { presenter.staged }
+        nonmutating set { presenter.staged = newValue }
+    }
+    private var typedText: String {
+        get { presenter.draft.typedText }
+        nonmutating set { presenter.draft.typedText = newValue }
+    }
+    /// The items of the last send, for the beam.
+    private var lastSent: [UUID] {
+        get { presenter.lastSent }
+        nonmutating set { presenter.lastSent = newValue }
+    }
+    private var lastTarget: MacListing? {
+        get { presenter.lastTarget }
+        nonmutating set { presenter.lastTarget = newValue }
+    }
     @State private var photoSelection: [PhotosPickerItem] = []
     @State private var showsFileImporter = false
-    @State private var typedText = ""
-    /// The items of the last send, for the beam.
-    @State private var lastSent: [UUID] = []
-    @State private var lastTarget: MacListing?
     @State private var loadingPhotos = false
     /// A passing line under the field ("The clipboard is empty.").
     @State private var fieldNote: String?
@@ -533,7 +550,7 @@ private struct SendPanel: View {
     private var field: some View {
         VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
             HStack(spacing: PixelHandTheme.Space.sm) {
-                TextField("Type text or a link", text: $typedText, axis: .vertical)
+                TextField("Type text or a link", text: Bindable(presenter).draft.typedText, axis: .vertical)
                     .lineLimit(1...4)
                     .submitLabel(.done)
                     .font(.body)

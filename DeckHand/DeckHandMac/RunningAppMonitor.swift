@@ -51,7 +51,9 @@ final class RunningAppMonitor {
         center.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .sink { [weak self] note in
                 guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                      let id = app.bundleIdentifier else { return }
+                      let id = app.bundleIdentifier,
+                      // Transient system UI isn't a running app to list (build 31, bug 3).
+                      app.transientSystemUI == nil else { return }
                 Task { await self?.handleActivate(bundleID: id) }
             }
             .store(in: &cancellables)

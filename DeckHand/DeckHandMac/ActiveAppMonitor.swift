@@ -8,6 +8,13 @@
 //  `addConnection` / `removeConnection` are also where the Mac system
 //  control lane's other monitors learn about connections
 //  (`MacSystemSession`), so `ControlReceiver` registers each connection once.
+//
+//  Build 31, bug 3: Universal Control and other transient system UI are
+//  still reported when they come to the front (remotes keep their target
+//  and pause live sync on them, Core `FrontAppTarget`), but the monitor
+//  remembers the last real app, so a remote that connects, or a Mac that
+//  unlocks, while one is up still learns the target first. An activation
+//  also tells live text sync to read again once a real app is back.
 
 import AppKit
 import Combine
@@ -20,6 +27,8 @@ final class ActiveAppMonitor {
 
     private var cancellables = Set<AnyCancellable>()
     private var activeConnections: [UUID: LoomConnectionHandle] = [:]
+    /// The last real (not transient system UI) app in front.
+    private var lastRealApp: (name: String, bundleID: String?)?
 
     private init() {
         // Observe app activations
@@ -27,8 +36,12 @@ final class ActiveAppMonitor {
             .sink { [weak self] notification in
                 if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                    let name = app.localizedName {
-                    Task {
-                        await self?.broadcastActiveApp(name: name, bundleID: app.bundleIdentifier)
+                    let transient = app.transientSystemUI
+                    let bundleID = app.bundleIdentifier
+                    Task { @MainActor in
+                        if transient == nil { self?.lastRealApp = (name, bundleID) }
+                        FocusTextSync.shared.frontAppChanged()
+                        await self?.broadcastActiveApp(name: name, bundleID: bundleID)
                     }
                 }
             }
@@ -42,12 +55,13 @@ final class ActiveAppMonitor {
         MacSystemSession.connectionAdded(handle, id: id)
         activeConnections[id] = handle
 
-        // Send current frontmost app immediately
-        if !isWithheld,
-           let currentApp = NSWorkspace.shared.frontmostApplication,
-           let name = currentApp.localizedName {
-            Task {
-                try? await handle.send(.apps(.activeAppUpdate(name: name, bundleID: currentApp.bundleIdentifier)))
+        // Send current frontmost app immediately (the last real one first
+        // when transient system UI is in front).
+        guard !isWithheld else { return }
+        let reports = currentReports()
+        Task {
+            for report in reports {
+                try? await handle.send(.apps(.activeAppUpdate(name: report.name, bundleID: report.bundleID)))
             }
         }
     }
@@ -59,10 +73,25 @@ final class ActiveAppMonitor {
 
     /// The Mac locked or unlocked: at the unlock, send the frontmost app.
     func contextVisibilityChanged() {
-        guard !isWithheld,
-              let currentApp = NSWorkspace.shared.frontmostApplication,
-              let name = currentApp.localizedName else { return }
-        Task { await broadcastActiveApp(name: name, bundleID: currentApp.bundleIdentifier) }
+        guard !isWithheld else { return }
+        let reports = currentReports()
+        Task {
+            for report in reports {
+                await broadcastActiveApp(name: report.name, bundleID: report.bundleID)
+            }
+        }
+    }
+
+    /// What a remote needs to know now: the front app, preceded by the
+    /// last real app when the front one is transient system UI.
+    private func currentReports() -> [(name: String, bundleID: String?)] {
+        guard let currentApp = NSWorkspace.shared.frontmostApplication,
+              let name = currentApp.localizedName else { return [] }
+        if currentApp.transientSystemUI == nil {
+            lastRealApp = (name, currentApp.bundleIdentifier)
+            return [(name, currentApp.bundleIdentifier)]
+        }
+        return (lastRealApp.map { [$0] } ?? []) + [(name, currentApp.bundleIdentifier)]
     }
 
     private var isWithheld: Bool {

@@ -35,6 +35,12 @@
 //  - Locked (`LockPolicy.withholdsText`): one `.locked` state, nothing
 //    read, edits dropped. Secure input: `.secure`, edits refused, keys
 //    still go (they type the password).
+//  - Universal Control or other transient system UI in front (build 31,
+//    bug 3; Core `TransientSystemUI`): nothing is read or sent, the last
+//    state stands, edits are refused (`fieldChanged`) and selections and
+//    caret moves dropped, so nothing is typed while the pointer drives
+//    another device. Remotes pause on the same front-app report. When a
+//    real app is back (`frontAppChanged`), it reads again.
 //  - Logs name revisions and offsets only (`TextSyncLog`), never text.
 //
 
@@ -119,6 +125,14 @@ final class FocusTextSync {
         }
     }
 
+    /// An app came to the front. Back from transient system UI to the same
+    /// app, the observer has nothing new to notice: read now.
+    func frontAppChanged() {
+        guard isWatching, FocusReader.frontTransient() == nil else { return }
+        observer.start(front: Self.front())
+        refresh()
+    }
+
     /// The geometry poll looked (4–8 a second): catch anything the
     /// observer missed.
     func pollTick() {
@@ -168,6 +182,10 @@ final class FocusTextSync {
         if LockPolicy.withholdsText(lock) {
             return publish(elementKey: nil, reading: .init(readable: .locked, window: nil, length: 0, selection: .caret(0), canSetSelection: false, canEdit: false))
         }
+        if FocusReader.frontTransient() != nil {
+            // The pointer is on another device (or Spotlight…): hold.
+            return lastSent ?? .unreadable(.noField)
+        }
         readSequence += 1
         let sequence = readSequence
         let result = await observer.read(front: Self.front(), lock: lock, previousStart: windowStart)
@@ -207,6 +225,10 @@ final class FocusTextSync {
 
     func caretMove(_ move: CaretMove) {
         inOrder {
+            guard FocusReader.frontTransient() == nil else {
+                DeckHandLog.input.info("Focus text: caret move dropped (transient system UI in front)")
+                return
+            }
             guard TextSyncPolicy.allowsCaretMove(secureInput: FocusTextObserver.secureInputEnabled(), lock: MacLockMonitor.shared.state) else {
                 DeckHandLog.input.info("Focus text: caret move refused (secure input or locked)")
                 return
@@ -245,6 +267,13 @@ final class FocusTextSync {
 
     private func applyEdit(_ request: TextEditRequest, from connection: LoomConnectionHandle) async {
         DeckHandLog.input.info("Focus text: \(TextSyncLog.describe(request), privacy: .public)")
+        if FocusReader.frontTransient() != nil {
+            // Never type while the pointer drives another device.
+            let result = TextEditResult(field: request.field, request: request.request, outcome: .refused(reason: .fieldChanged), revision: lastSent?.revision ?? 0)
+            DeckHandLog.input.info("Focus text: \(TextSyncLog.describe(result), privacy: .public) (transient system UI in front)")
+            send(.system(.textEditResult(result: result)), to: [connection])
+            return
+        }
         // Earlier typing first, and until the field shows it, so the field
         // we check is the one we type in.
         await TypingQueue.shared.idle()
@@ -290,6 +319,10 @@ final class FocusTextSync {
     }
 
     private func applySelect(_ request: TextSelectRequest) async {
+        guard FocusReader.frontTransient() == nil else {
+            DeckHandLog.input.info("Focus text: \(TextSyncLog.describe(request), privacy: .public) dropped (transient system UI in front)")
+            return
+        }
         await TypingQueue.shared.idle()
         let observed = await readStable()
         let state = observed.state
@@ -385,8 +418,10 @@ final class FocusTextSync {
         }
     }
 
+    /// The app to observe: `nil` while transient system UI is in front,
+    /// so the observer keeps the last real app.
     private static func front() -> FocusTextObserver.Front? {
-        guard let front = FocusReader.frontmost() else { return nil }
+        guard FocusReader.frontTransient() == nil, let front = FocusReader.frontmost() else { return nil }
         return FocusTextObserver.Front(pid: front.pid, name: front.name, bundleID: front.bundleID)
     }
 }

@@ -79,6 +79,14 @@ final class FocusReader: @unchecked Sendable {
         return Frontmost(pid: app.processIdentifier, name: app.localizedName, bundlePath: app.bundleURL?.path, bundleID: app.bundleIdentifier)
     }
 
+    /// Universal Control or other transient system UI in front (build 31,
+    /// bug 3): the tracker and text sync hold their last reading until a
+    /// real app is back.
+    @MainActor
+    static func frontTransient() -> TransientSystemUI? {
+        NSWorkspace.shared.frontmostApplication?.transientSystemUI
+    }
+
     /// "Nothing to show" on the main display. Reads no Accessibility.
     static func nothing() -> FocusedFieldSnapshot {
         let id = CGMainDisplayID()
