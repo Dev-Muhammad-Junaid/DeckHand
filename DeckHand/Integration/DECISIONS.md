@@ -3,6 +3,25 @@
 Recorded by the coordinating session ("Deckhand project status review").
 Newest first. If a doc elsewhere disagrees, this file wins.
 
+## 2026-11-29 — Owner testing build 31: decisions
+- **Security first:** the Mac lock screen (`loginwindow`), System Settings
+  password boxes and any field of unknown type while the Mac is locked are
+  treated as **secure**: dots only on the iPad, no autocorrect,
+  predictions, spell check or keyboard learning, never logged, never in
+  Sentry or diagnostics. Return goes straight through while the lock
+  banner is up (no "Send Return to …?" check).
+- **Live status moves to the header's app chip:** "TextEdit · ● Sync",
+  "Claude · ● Blind" (dot plus a short word, never colour alone). The field
+  gets its full width. (Owner agreed.)
+- **Universal Control:** while the Mac pointer is on another device, keep
+  the last real app as the target, pause sync, and say "Your Mac's pointer
+  is on another device". Never block Universal Control.
+- **VoiceOver isn't a target use case** for Pixel Hand; accessibility work
+  can skip VoiceOver-specific polish (keep text alternatives to colour).
+- **New feature (owner suggestion):** a "+" / search button at the end of
+  the dock that searches the Mac's apps and opens one.
+- Shortcut hints (⌘K, ⌘X/⌘C on chips) show only with a hardware keyboard.
+
 ## 2026-11-27 — Live text sync and caret gestures: recommendations approved
 The owner approved the R&D proposal (`DeckHand/Product/Design/RD-live-sync-and-caret.md`,
 board https://claude.ai/artifact/GWCG3cn1GAqmD2Dyg37fq5): "go with the
