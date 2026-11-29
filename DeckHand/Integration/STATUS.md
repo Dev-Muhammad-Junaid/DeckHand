@@ -2844,3 +2844,49 @@ landed.
   not colour alone).
 
 Status: BUILT (build 31) — 11 bugs
+
+## Build 32 queued (2026-11-29)
+
+Build 32 is build 31 plus the three owner31 lanes, merged in this order
+(conflicts resolved in favour of secure entry):
+
+1. **`LANE-secure-entry.md`** (`be74c86`), the **P1**: when the Mac's field
+   is secure or the Mac is locked, the Type panel's field is in secure
+   entry. It shows no typed character, says "Secure entry, N characters",
+   allows paste only, keeps the caret at the end, and a Return that unlocks
+   the Mac isn't held for confirmation.
+2. **`LANE-owner31-mac.md`** (`d190b99`): Universal Control and system UI
+   pause sync (bug 3) instead of counting as the front app; the Send sheet
+   survives rotation (bug 6); app search from the dock.
+3. **`LANE-owner31-typepanel.md`** (`a9d6d65`): the status chip in the
+   header (bug 2); Send in Compose with a hardware keyboard (bug 4); the
+   blind caret (bug 5); modifier looks (bug 7); the paste toast (bug 8);
+   loupe placement (bug 9); the narrow Compose tab (bug 10); ⌘K hints only
+   with a keyboard (bug 11); the numpad's synced field.
+
+Protocol 17, unchanged. UI tests renumbered: `test31_SecureEntryWhenTargetSecure`,
+`test32_SendSheetSurvivesRotation`, `test33_DockAppSearch`,
+`test34_TypePanelOwnerBuild31`. Polish Spec §12 is app search and §13 is the
+Type panel status.
+
+Linux: Core **1550 / 1550 pass** (283 suites); `linux-typecheck/run.sh`
+passes; the UI tests parse and their braces balance.
+
+**Mac should do:**
+1. The build and all tests.
+2. Install on the Mac and the iPad.
+3. Walks on the iPad Pro 11" (portrait and landscape) and the iPhone
+   17 Pro: `test31` with `PH_QA_SECURE_FIELD=1`, `test32` to `test34`, and
+   the rest of the set that sends nothing to the Mac. The walks that type on
+   the Mac (`test18`, `test20`, `test27` to `test30`) need the owner's OK
+   to use the Mac, with the scratch TextEdit document reset before each.
+4. With the Mac free: the `LANE-live-sync.md` and `LANE-live-sync-edits.md`
+   checklists, a password field (nothing readable on the iPad) and the lock
+   screen.
+
+Owner re-check on the real iPad: build 31 bugs 1–11.
+
+If there are no P1 or P2 findings, the coordinator publishes the owner's
+review page.
+
+Status: READY FOR MAC BUILD (build 32)

@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 31 built; the owner tested it on the real iPad: 11 bugs** (P1: the Mac's password shown in plain text). The primary started three lanes; don't duplicate them. **Merge order:** secure-entry first (P1; it can go out alone as build 32 if it's ready well before the others), then owner31-mac, then owner31-typepanel. Resolve conflicts in favour of the secure-entry logic. Queue a build after each sensible batch. Decisions: DECISIONS.md `19f3a22`.
+> **Build 32 queued (2026-11-29):** build 31 plus the secure-entry (P1), owner31-mac and owner31-typepanel lanes, merged in that order. Waiting on the Mac build loop, then the owner's re-check of build 31 bugs 1–11.
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.
 
@@ -31,9 +31,6 @@ weekly usage limit is close).
 | Coordinator (cloud, self-waking via `send_later`) | session_01H5HwAUp6YcDNLee7GQSMJp | claude/pixelhand-integration | programme complete |
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
-| Build 31 P1: secure entry (bug 1, plus Return while unlocking); started by the primary; merge first | session_01H5HwAU7FeTerjdeeh6mndJ | claude/pixelhand-lane-secure-entry | `LANE-secure-entry.md` ends `Lane: READY TO MERGE` |
-| Build 31: Mac side (bug 3 Universal Control, bug 6 Send sheet rotation, dock app search); started by the primary; merge second | session_01H5HwASLpfLcoSft4KX67HP | claude/pixelhand-lane-owner31-mac | `LANE-owner31-mac.md` ends `Lane: READY TO MERGE` |
-| Build 31: Type panel (bugs 2, 4, 5, 7–11, numpad field); started by the primary; merge third | session_01H5HwAVLCHwxSdGTQpL6hYC | claude/pixelhand-lane-owner31-typepanel | `LANE-owner31-typepanel.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -304,3 +301,9 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - The owner tested on the real iPad and passed most of the A–E checklist: live sync in TextEdit and Notes, Mac wins on conflicts, the password field, the loupe, the joystick.
   - 11 bugs (`cff138d`); the P1 is the Mac's password shown in plain text.
   - The primary started lanes secure-entry, owner31-mac and owner31-typepanel.
+- 2026-11-29 20:22 UTC: all three lanes were READY TO MERGE. Merged in the primary's order:
+  - secure-entry `be74c86`; owner31-mac `d190b99`; owner31-typepanel `a9d6d65`.
+  - Conflicts were resolved with secure entry first: the field keeps the caret at the end and sends no blind plan.
+  - UI tests renumbered test31–34.
+  - Core 1550/1550 passes; the type check passes; the UI tests parse and balance.
+  - **Build 32 queued.**
