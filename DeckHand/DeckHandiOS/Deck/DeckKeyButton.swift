@@ -197,7 +197,8 @@ struct DeckKeyButton: View {
         case let .appShortcut(bundleID, _), let .menuCommand(bundleID, _):
             ShortcutStore.shared.recordPress(bundleID: bundleID, keyID: key.id)
         default:
-            break
+            // Keys that work anywhere still teach the Now page (§7).
+            NowHabitStore.shared.recordPress(keyID: key.id, bundleID: nil)
         }
     }
 }

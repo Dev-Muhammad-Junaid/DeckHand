@@ -17,12 +17,16 @@
 import PixelHandCore
 import SwiftUI
 
-/// Deck | Ask, then the collapse button where the arrangement allows it
-/// (portrait). In landscape (`swipeCloses`) the row has no button: swiping
-/// it toward the trailing edge collapses the column, and VoiceOver gets
-/// "Hide the column" on each segment (layout A).
+/// Now · Pages · Ask (`08-Deck-Rethink.md` §7: Now and Pages both show
+/// the column's Deck mode, Pages being the Deck as it was), then the
+/// collapse button where the arrangement allows it (portrait). In
+/// landscape (`swipeCloses`) the row has no button: swiping it toward the
+/// trailing edge collapses the column, and VoiceOver gets "Hide the
+/// column" on each segment (layout A). The segments' capsule keeps the old
+/// `ph.column.deck` ID as a container, so tapping it lands on Pages.
 struct RightColumnSwitch: View {
     @Binding var mode: RightColumnMode
+    @Binding var deckTab: DeckTab
     let canCollapse: Bool
     var swipeCloses = false
     let onCollapse: () -> Void
@@ -32,12 +36,14 @@ struct RightColumnSwitch: View {
     var body: some View {
         HStack(spacing: PixelHandTheme.Space.sm) {
             HStack(spacing: 2) {
-                ForEach(RightColumnMode.allCases, id: \.self) { item in
+                ForEach(DeckColumnTab.allCases, id: \.self) { item in
                     segment(item)
                 }
             }
             .padding(2)
             .background(PixelHandTheme.fill, in: Capsule())
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("ph.column.deck")
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if canCollapse {
@@ -55,25 +61,31 @@ struct RightColumnSwitch: View {
         .edgeSwipeOut(.trailing, isEnabled: swipeCloses, announces: false, onClose: onCollapse)
     }
 
-    private func segment(_ item: RightColumnMode) -> some View {
-        let isSelected = mode == item
+    private var selected: DeckColumnTab {
+        DeckColumnTab(mode: mode, deckTab: deckTab)
+    }
+
+    private func segment(_ item: DeckColumnTab) -> some View {
+        let isSelected = selected == item
         return Button {
-            guard mode != item else { return }
+            guard selected != item else { return }
             GestureHaptic.selection.trigger()
-            mode = item
+            if let tab = item.deckTab { deckTab = tab }
+            mode = item.mode
         } label: {
             HStack(spacing: PixelHandTheme.Space.xs) {
-                PHGlyph(glyph: item == .deck ? PixelGlyphs.deck : PixelGlyphs.ask, pitch: PixelPitch.chip, stepsWithType: true)
-                // VQ-087: glyphs only at AX3+ ("De… | Ask"); the Large
-                // Content Viewer shows the word.
+                PHGlyph(glyph: Self.glyph(item), pitch: PixelPitch.chip, stepsWithType: true)
+                // VQ-087: glyphs only at AX3+; the Large Content Viewer
+                // shows the word.
                 if RightColumnMode.switchShowsTitles(band: typeSize.typeBand) {
                     Text(item.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
             .foregroundStyle(isSelected ? Color.white : PixelHandTheme.ink2)
-            .padding(.horizontal, PixelHandTheme.Space.md)
+            .padding(.horizontal, PixelHandTheme.Space.sm)
             .frame(maxWidth: .infinity, minHeight: 32)
             .background(
                 Capsule().fill(isSelected ? PixelHandTheme.accent : Color.clear)
@@ -87,8 +99,16 @@ struct RightColumnSwitch: View {
         }
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier(item == .deck ? "ph.column.deck" : "ph.column.ask")
+        .accessibilityIdentifier(item.identifier)
         .modifier(CloseColumnAction(isEnabled: swipeCloses, onClose: onCollapse))
+    }
+
+    static func glyph(_ item: DeckColumnTab) -> GlyphBitmap {
+        switch item {
+        case .now: PixelGlyphs.wake
+        case .pages: PixelGlyphs.deck
+        case .ask: PixelGlyphs.ask
+        }
     }
 }
 

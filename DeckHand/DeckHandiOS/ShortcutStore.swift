@@ -116,7 +116,10 @@ final class ShortcutStore: ObservableObject {
     /// Publishes nothing: the strip re-ranks the next time it draws (an app
     /// switch), never under the finger that just pressed.
     func recordPress(bundleID: String, keyID: String) {
+        // "Learn from what I use" off (Settings › Deck): nothing is counted.
+        guard NowHabitStore.shared.learns else { return }
         usage.record(bundleID: bundleID, keyID: keyID)
+        NowHabitStore.shared.recordPress(keyID: keyID, bundleID: bundleID)
     }
 }
 

@@ -154,6 +154,7 @@ final class PixelHandUITests: XCTestCase {
         // Build 30: a Deck tab that isn't there or can't be tapped fails the
         // walk (it used to stop early and pass).
         guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
         sleep(1)
         snap("deck")
         if tapIfExists("ph.deck.pageMenu") {
@@ -385,6 +386,7 @@ final class PixelHandUITests: XCTestCase {
         sleep(3)
         snap("mirror-running")
         guard tapIfExists("ph.tab.deck") else { return }
+        showDeckPages()
         sleep(2)
         snap("deck-with-tile")
         for id in ["ph.deck.pin", "ph.deck.edit"] {
@@ -956,6 +958,7 @@ final class PixelHandUITests: XCTestCase {
 
         // The key is on the deck, and running it asks first.
         tapIfExists("ph.tab.deck")
+        showDeckPages()
         sleep(1)
         let key = app.descendants(matching: .any)
             .matching(identifier: "ph.deck.key")
@@ -2131,6 +2134,7 @@ final class PixelHandUITests: XCTestCase {
             snap("polish33-fade-\(name)-done")
         }
         guard tapIfExists("ph.tab.deck") else { return }
+        showDeckPages()
         sleep(1)
         let key = element("ph.deck.key")
         guard key.waitForExistence(timeout: 3) else { return }
@@ -2306,6 +2310,7 @@ final class PixelHandUITests: XCTestCase {
         launch()
         guard connect() else { return }
         guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
         sleep(1)
         var opened = false
         if tapIfExists("ph.deck.macMenu") {
@@ -2345,6 +2350,7 @@ final class PixelHandUITests: XCTestCase {
         guard connect() else { return }
         guard ensureScratchFrontmost() else { return }
         guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             let tag = orientation == .portrait ? "portrait" : "landscape"
             XCUIDevice.shared.orientation = orientation
@@ -2362,6 +2368,130 @@ final class PixelHandUITests: XCTestCase {
             dismissSheet()
             sleep(1)
         }
+    }
+
+    // MARK: - Now page (deck-now, 08-Deck-Rethink §7)
+
+    /// The Deck opens on Now since deck-now: show Pages (the Deck as it
+    /// was) for the walks that check its header, pages and keys.
+    private func showDeckPages() {
+        let pages = element("ph.deck.tab.pages")
+        if pages.waitForExistence(timeout: 2), pages.isHittable {
+            pages.tap()
+            sleep(1)
+        }
+    }
+
+    /// Now is the default tab of the Deck surface (portrait) and the
+    /// column (landscape), whose tabs read Now · Pages · Ask. Pages shows
+    /// the Deck as it was.
+    func test47_NowPageDefault() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        if element("ph.tab.deck").exists {
+            guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+            sleep(1)
+        }
+        let now = element("ph.deck.tab.now")
+        XCTAssertTrue(now.waitForExistence(timeout: 3), "No Now tab")
+        XCTAssertTrue(now.isSelected, "The Deck doesn't open on Now")
+        XCTAssertTrue(element("ph.deck.now").waitForExistence(timeout: 3), "The Now page isn't showing")
+        XCTAssertTrue(element("ph.now.habitRow").exists, "Now has no habits row")
+        snap("now-portrait")
+        guard requireTap("ph.deck.tab.pages", "the Pages tab") else { return }
+        sleep(1)
+        XCTAssertFalse(element("ph.deck.now").exists, "Pages still shows Now")
+        snap("pages-portrait")
+        tapIfExists("ph.deck.tab.now")
+        sleep(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        if element("ph.column.ask").waitForExistence(timeout: 3) {
+            // The column: Now · Pages · Ask, Ask keeping its ID.
+            XCTAssertTrue(element("ph.deck.tab.now").exists, "The column has no Now tab")
+            XCTAssertTrue(element("ph.deck.tab.pages").exists, "The column has no Pages tab")
+            snap("now-landscape")
+            tapIfExists("ph.column.ask")
+            sleep(1)
+            snap("column-ask")
+            tapIfExists("ph.deck.tab.now")
+            sleep(1)
+            XCTAssertTrue(element("ph.deck.now").waitForExistence(timeout: 3), "Now doesn't come back from Ask")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Long-press › Pin keeps a key in its slot on Now; Unpin lets it go.
+    func test48_NowPinKeepsSlot() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        if element("ph.tab.deck").exists { tapIfExists("ph.tab.deck") }
+        tapIfExists("ph.deck.tab.now")
+        sleep(1)
+        let row = element("ph.now.habitRow")
+        guard row.waitForExistence(timeout: 3) else {
+            XCTFail("Now has no habits row")
+            return
+        }
+        let key = row.descendants(matching: .any).matching(identifier: "ph.deck.key").firstMatch
+        guard key.waitForExistence(timeout: 3) else {
+            snap("now-no-keys")
+            return
+        }
+        let label = key.label
+        key.press(forDuration: 1.0)
+        let pin = app.buttons["Pin"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 3), "Long-press has no Pin")
+        pin.tap()
+        sleep(1)
+        snap("now-pinned")
+        // Away and back: the pinned key is still first.
+        tapIfExists("ph.deck.tab.pages")
+        sleep(1)
+        tapIfExists("ph.deck.tab.now")
+        sleep(1)
+        let again = element("ph.now.habitRow").descendants(matching: .any).matching(identifier: "ph.deck.key").firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 3))
+        XCTAssertEqual(again.label, label, "The pinned key moved")
+        again.press(forDuration: 1.0)
+        let unpin = app.buttons["Unpin"].firstMatch
+        XCTAssertTrue(unpin.waitForExistence(timeout: 3), "A pinned key has no Unpin")
+        unpin.tap()
+        sleep(1)
+        snap("now-unpinned")
+    }
+
+    /// Settings › Deck: "Learn from what I use" and "Clear what Pixel Hand
+    /// learned" (with its confirmation).
+    func test49_SettingsDeckLearning() {
+        launch()
+        guard openSettings() else { return }
+        let list = app.collectionViews.firstMatch
+        let learn = element("ph.settings.deck.learn")
+        for _ in 0..<14 where !(learn.exists && learn.isHittable) { list.swipeUp() }
+        XCTAssertTrue(learn.exists, "Settings has no Learn from what I use")
+        snap("settings-deck")
+        let toggle = app.switches["Learn from what I use"].firstMatch
+        if toggle.exists {
+            toggle.tap()
+            sleep(1)
+            snap("settings-deck-learning-off")
+            toggle.tap()
+            sleep(1)
+        }
+        guard requireTap("ph.settings.deck.clear", "Clear what Pixel Hand learned") else { return }
+        let clear = app.buttons["Clear"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 3), "Clear asks no confirmation")
+        snap("settings-deck-clear-confirm")
+        clear.tap()
+        sleep(1)
+        dismissSheet()
     }
 
     private func tapFieldStart(_ field: XCUIElement) {
