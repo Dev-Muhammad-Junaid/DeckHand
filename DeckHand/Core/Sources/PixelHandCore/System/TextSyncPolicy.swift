@@ -73,8 +73,8 @@ public enum TextSyncPolicy {
     // MARK: Readability
 
     /// Whether the focused element's text may be read, and if not why.
-    /// Checked before any value is read. Secure input wins over
-    /// everything but the lock.
+    /// Checked before any value is read. Secure input and every other
+    /// `SecureFieldPolicy` rule win over everything but the lock.
     public static func readability(
         lock: MacLockState,
         secureInput: Bool,
@@ -85,10 +85,26 @@ public enum TextSyncPolicy {
         appName: String?,
         bundleID: String?,
         characterCount: Int?,
-        hasInsertionPointLine: Bool
+        hasInsertionPointLine: Bool,
+        ownerBundleID: String? = nil,
+        ownerName: String? = nil,
+        axRoleDescription: String? = nil,
+        labels: [String] = []
     ) -> TextReadability {
+        // Locked: `.locked`, which the remote treats as secure entry too
+        // (`SecureEntryPolicy`), with its own reason line.
         if lock.isLocked { return .locked }
-        if secureInput { return .secure }
+        // Build 31 bug 1: the lock screen, auth prompts, System Settings'
+        // password boxes, secure roles and labels, secure input
+        // (`SecureFieldPolicy`).
+        let facts = SecureFieldFacts(
+            lock: lock, secureInput: secureInput,
+            frontBundleID: bundleID, frontName: appName,
+            ownerBundleID: ownerBundleID, ownerName: ownerName,
+            hasFocus: hasFocus, axRole: axRole, axSubrole: axSubrole,
+            axRoleDescription: axRoleDescription, labels: labels
+        )
+        if SecureFieldPolicy.isSecure(facts) { return .secure }
         guard hasFocus else { return .noField }
         if FocusReading.isSecure(axRole: axRole, axSubrole: axSubrole) { return .secure }
         if let bundleID, terminalBundleIDs.contains(bundleID) { return .terminal }

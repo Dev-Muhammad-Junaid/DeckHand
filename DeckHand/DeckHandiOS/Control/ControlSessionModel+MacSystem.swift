@@ -20,6 +20,8 @@ extension ControlSessionModel {
             withAnimation(.easeInOut(duration: 0.2)) {
                 macLockState = state
             }
+            // Build 31 bug 1: the Type panel goes to secure entry at once.
+            TypingTarget.shared.macLockState = state
         case let .displayState(layout):
             displayLayout = layout
         case let .focusState(focus):

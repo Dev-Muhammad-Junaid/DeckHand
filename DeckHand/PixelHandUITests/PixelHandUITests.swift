@@ -33,6 +33,8 @@
 //                      runs connect without asking.
 //    PH_QA_MAC_NAME=<name>  the start of the Mac's name: the walks use only
 //                      that Mac (VQ-096).
+//    PH_QA_SECURE_FIELD=1  test31: a password field is focused on the Mac;
+//                      the walk checks the Type panel's secure entry.
 //    PH_QA_ALLOW_PROMPT=1  tap an unpaired Mac anyway and wait for someone
 //                      to click Allow. Without it, and without a code file,
 //                      the connect walks on an unpaired simulator are
@@ -1812,6 +1814,66 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
         snap("edit-read-back")
         XCTAssertEqual(fieldText(reopened), expected, "The Mac's document isn't exactly what was typed where it was typed")
+        tapIfExists("ph.type.close")
+    }
+
+    // MARK: - Secure entry (build 31 bug 1, P1)
+
+    /// When the Mac's target is secure, the Type panel's field is in
+    /// secure entry: it says "Secure entry, N characters" (never the
+    /// text), shows no typed character anywhere in the app, and goes back
+    /// to an ordinary field afterwards. It types into the Mac's focused
+    /// secure field, so it runs only with `PH_QA_SECURE_FIELD=1`, and
+    /// expects the QA script to have a password field focused on the Mac
+    /// (e.g. Safari on a page with `<input type=password>` and the field
+    /// clicked, or System Settings › Users & Groups' password sheet). The
+    /// walk deletes what it typed before it leaves. The suggestion bar is
+    /// outside the app's tree: check it by eye on the screenshots.
+    func test31_SecureEntryWhenTargetSecure() {
+        guard ProcessInfo.processInfo.environment["PH_QA_SECURE_FIELD"] == "1" else {
+            snap("skipped-secure-field")
+            XCTContext.runActivity(named: "SKIPPED: set PH_QA_SECURE_FIELD=1 with a password field focused on the Mac") { _ in }
+            return
+        }
+        launch()
+        guard connect() else { return }
+        sleep(1)
+        guard openTypePanel() else { return }
+        let field = element("ph.type.field")
+        guard field.waitForExistence(timeout: 3) else {
+            snap("missing-ph.type.field")
+            return
+        }
+        let live = element("ph.type.mode.live")
+        if live.waitForExistence(timeout: 2), !live.isSelected {
+            XCTAssertTrue(tapIfExists("ph.type.mode.live"), "Couldn't switch the Type panel to Live")
+            sleep(1)
+        }
+        // The Mac reports the field secure within a moment of opening Live.
+        let secure = NSPredicate(format: "value BEGINSWITH %@", "Secure entry")
+        let isSecure = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: secure, object: field)], timeout: 5)
+        snap("secure-open")
+        guard isSecure == .completed else {
+            XCTFail("The field isn't in secure entry (value “\(fieldText(field))”). Is a password field focused on the Mac?")
+            return
+        }
+        field.tap()
+        sleep(1)
+        let secret = "PhQa-s3cret"
+        app.typeText(secret)
+        sleep(1)
+        snap("secure-typed")
+        XCTAssertEqual(fieldText(field), "Secure entry, \(secret.count) characters", "The field must count, never show, what was typed")
+        XCTAssertFalse(fieldText(field).contains(secret), "The typed text shows in the field")
+        let leaked = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", secret, secret))
+        XCTAssertEqual(leaked.count, 0, "The typed text shows somewhere in the app")
+        // No undo: a shake would otherwise offer "Undo Typing".
+        XCTAssertFalse(app.buttons["Undo"].exists)
+        // Delete it again on the Mac (one Backspace a character).
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: secret.count))
+        sleep(1)
+        XCTAssertEqual(fieldText(field), "Secure entry, 0 characters", "Backspace didn't clear the dots")
+        snap("secure-cleared")
         tapIfExists("ph.type.close")
     }
 

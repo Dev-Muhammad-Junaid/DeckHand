@@ -201,6 +201,10 @@ public struct TextSyncReconciler: Sendable {
     /// Raw input waiting behind an edit.
     public var queuedRawCount: Int { queue.count }
 
+    /// What the Mac last said about its field (`nil` before it said):
+    /// the remote's secure entry follows `.secure` and `.locked`.
+    public var readability: TextReadability? { mac?.readable }
+
     /// Why the field can't sync, when it can't.
     public var reasonLine: String? {
         guard let mac else { return nil }

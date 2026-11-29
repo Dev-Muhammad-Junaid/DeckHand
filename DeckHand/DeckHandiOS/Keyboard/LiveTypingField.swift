@@ -31,6 +31,16 @@
 //  be read, it falls back to the blind buffer above and the placeholder
 //  says why.
 //
+//  Secure entry (build 31 bug 1, P1): when the Mac's target is secure (a
+//  password field, the lock screen, an auth prompt, System Settings;
+//  Core's `SecureEntryPolicy`), Live and Compose show dots only. The
+//  keyboard is locked down (`SecureEntryTraits`: secure text entry, no
+//  autocorrect, spell check, predictions, smart punctuation, Writing Tools
+//  or AutoFill guess), the text never enters the text view (each change is
+//  taken in `shouldChangeTextIn` and the view shows dots), Live keeps a
+//  count and no text, there's no undo and no copy, and leaving secure
+//  entry clears the field and Compose's draft.
+//
 //  Compose: an ordinary local field (caret, selection, paste, dictation),
 //  up to a few lines. Return sends (the keyboard's key reads "Send");
 //  ⇧Return adds a line. Nothing reaches the Mac until Send.
@@ -69,6 +79,9 @@ struct LiveTypingField: UIViewRepresentable {
     /// Live text sync: the Mac's text, when it can be read (`nil` in the
     /// classic layout: always blind).
     var sync: LiveTextSync? = nil
+    /// The Mac's target is secure: dots only, nothing kept or learned
+    /// (build 31 bug 1).
+    var secure = false
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -119,9 +132,15 @@ struct LiveTypingField: UIViewRepresentable {
         }
         if mode == .live { sync?.display = view }
 
+        // Secure entry first, so a mode switch below already shows dots.
+        view.setSecureEntry(secure, draft: draft?.wrappedValue ?? "")
+
         if context.coordinator.lastMode != mode {
             context.coordinator.lastMode = mode
             view.setMode(mode, draft: draft?.wrappedValue ?? "")
+        } else if mode == .compose, let draft, view.secureEntry {
+            // Send cleared the draft, or the numpad added to it: dots.
+            view.secureDraftChanged(draft.wrappedValue)
         } else if mode == .compose, let draft, view.text != draft.wrappedValue, view.markedTextRange == nil {
             // The model changed the draft (Send cleared it, Paste or the
             // numpad added to it).
@@ -173,16 +192,50 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     )
 
     /// Live, and the Mac's field is readable: the field holds its text.
-    var isSynced: Bool { mode == .live && (sync?.isSynced ?? false) }
+    /// Never in secure entry.
+    var isSynced: Bool { mode == .live && !secureEntry && (sync?.isSynced ?? false) }
+
+    // MARK: Secure entry state (build 31 bug 1)
+
+    /// The Mac's target is secure: dots only.
+    private(set) var secureEntry = false
+    /// How many dots show. Live keeps nothing else.
+    private var secureBuffer = SecureEntryBuffer()
+    /// Compose's draft while secure (what Send types), never in the view.
+    private var secureDraft = ""
+    /// No undo in secure entry: its history would hold the typed text.
+    private let secureUndo: UndoManager = {
+        let manager = UndoManager()
+        manager.disableUndoRegistration()
+        return manager
+    }()
+    /// Re-taking the keyboard for a trait change isn't a new focus.
+    private var refocusing = false
 
     override var undoManager: UndoManager? {
-        isSynced ? macUndo : super.undoManager
+        if secureEntry { return secureUndo }
+        return isSynced ? macUndo : super.undoManager
     }
 
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
-        if became { onFocus() }
+        if became, !refocusing { onFocus() }
         return became
+    }
+
+    /// No copy, cut, share, look up or translate of a secure field (the
+    /// clipboard syncs to other devices); paste and select stay.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if secureEntry {
+            return action == #selector(paste(_:))
+        }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    /// VoiceOver and the UI walks hear how many characters, never which.
+    override var accessibilityValue: String? {
+        get { secureEntry ? SecureEntryPolicy.accessibilityValue(count: secureBuffer.count) : super.accessibilityValue }
+        set { super.accessibilityValue = newValue }
     }
 
     private(set) var mode: TypeMode = .live
@@ -242,8 +295,15 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         returnKeyType = newMode == .compose ? .send : .default
         accessibilityLabel = newMode == .live ? "Type on the Mac" : "Compose text for the Mac"
         accessibilityHint = newMode.spokenHint
-        text = newMode == .compose ? draft : ""
-        if newMode == .live, let sync, sync.isSynced {
+        // Secure entry never puts the draft's text in the view, even for a
+        // moment.
+        text = newMode == .compose && !secureEntry ? draft : ""
+        if secureEntry {
+            // Live starts empty; Compose shows the draft as dots.
+            secureDraft = newMode == .compose ? draft : ""
+            secureBuffer = SecureEntryBuffer(count: secureDraft.count)
+            text = secureBuffer.display
+        } else if newMode == .live, let sync, sync.isSynced {
             applyingRemote = true
             text = sync.text
             selectedRange = Self.nsRange(sync.selection, in: text)
@@ -269,13 +329,145 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         // Owner decision 2: autocorrect and predictions stay on; smart
         // punctuation stays off (set in init); the spell-check underline
         // goes in synced Live (the Mac app checks its own spelling).
-        spellCheckingType = synced ? .no : .default
-        autocorrectionType = synced ? .yes : .default
+        if !secureEntry {
+            spellCheckingType = synced ? .no : .default
+            autocorrectionType = synced ? .yes : .default
+        }
         if isFirstResponder { reloadInputViews() }
     }
 
+    // MARK: - Secure entry (build 31 bug 1)
+
+    /// Turns secure entry on or off. Either way the field empties of
+    /// anything typed before: on, the blind buffer (Compose's draft shows
+    /// as dots); off, the dots and Compose's draft (nothing typed in secure
+    /// entry is kept).
+    func setSecureEntry(_ on: Bool, draft: String) {
+        guard on != secureEntry else { return }
+        secureEntry = on
+        applyingRemote = true
+        committed = ""
+        if on {
+            secureDraft = mode == .compose ? draft : ""
+            secureBuffer = SecureEntryBuffer(count: secureDraft.count)
+            text = secureBuffer.display
+        } else {
+            if mode == .compose, !(secureDraft.isEmpty && draft.isEmpty) {
+                let clear = onDraftChange
+                DispatchQueue.main.async { clear("") }
+            }
+            secureDraft = ""
+            secureBuffer.clear()
+            text = ""
+        }
+        applyingRemote = false
+        applySecureTraits()
+        // Back out: the blind or synced settings again.
+        configuredSynced = !isSynced
+        syncStateChanged()
+        if !on, mode == .live, let sync, sync.isSynced {
+            showSynced(text: sync.text, selection: sync.selection)
+        }
+        refreshPlaceholder()
+        if isFirstResponder {
+            reloadInputViews()
+            // The keyboard switches into (or out of) its secure mode, which
+            // stops learning and predictions, reliably only on a new first
+            // responder; after this update pass.
+            DispatchQueue.main.async { [weak self] in self?.refocus() }
+        }
+    }
+
+    /// Compose's model changed the draft while secure (Send cleared it,
+    /// the numpad typed): keep it and show its dots.
+    func secureDraftChanged(_ draft: String) {
+        guard secureEntry, mode == .compose, draft != secureDraft else { return }
+        secureDraft = draft
+        secureBuffer = SecureEntryBuffer(count: draft.count)
+        text = secureBuffer.display
+        refreshPlaceholder()
+    }
+
+    private func refocus() {
+        guard isFirstResponder else { return }
+        refocusing = true
+        _ = resignFirstResponder()
+        _ = becomeFirstResponder()
+        refocusing = false
+    }
+
+    /// `SecureEntryTraits.secure` on, or the field's own settings back.
+    private func applySecureTraits() {
+        if let traits = SecureEntryTraits.forSecure(secureEntry) {
+            isSecureTextEntry = traits.secureTextEntry
+            autocorrectionType = traits.autocorrection == .off ? .no : .yes
+            spellCheckingType = traits.spellChecking == .off ? .no : .yes
+            inlinePredictionType = traits.inlinePrediction == .off ? .no : .yes
+            smartQuotesType = traits.smartQuotes == .off ? .no : .yes
+            smartDashesType = traits.smartDashes == .off ? .no : .yes
+            smartInsertDeleteType = traits.smartInsertDelete == .off ? .no : .yes
+            autocapitalizationType = traits.autocapitalization == .off ? .none : .sentences
+            // An empty content type: no AutoFill guess (see the traits).
+            textContentType = UITextContentType(rawValue: traits.textContentType ?? "")
+            if #available(iOS 18.0, *) {
+                writingToolsBehavior = traits.writingTools == .off ? .none : .default
+                mathExpressionCompletionType = traits.mathCompletion == .off ? .no : .default
+            }
+            allowsEditingTextAttributes = false
+        } else {
+            isSecureTextEntry = false
+            textContentType = nil
+            inlinePredictionType = .default
+            if #available(iOS 18.0, *) {
+                writingToolsBehavior = .default
+                mathExpressionCompletionType = .default
+            }
+            // As set in `init`; autocorrect and spell check come from
+            // `syncStateChanged`.
+            smartQuotesType = .no
+            smartDashesType = .no
+            smartInsertDeleteType = .no
+            autocapitalizationType = .none
+        }
+    }
+
+    /// A change the keyboard asked for in secure entry: Live sends it at
+    /// once (Backspaces, then text), Compose keeps it for Send; the view
+    /// only ever shows dots.
+    private func takeSecureChange(_ range: NSRange, replacement: String) {
+        // A latched modifier turns the next letter into a chord (⌘A).
+        if mode == .live, !latchedModifiers.isEmpty, range.length == 0, replacement.count == 1,
+           let character = replacement.first {
+            let name = String(character).lowercased()
+            if KeyTable.keyCode(for: name) != nil {
+                onChord(KeyModifier.pressOrder.filter(latchedModifiers.contains).map(\.wireName) + [name])
+                onModifiersUsed()
+                return
+            }
+        }
+        let edit = secureBuffer.apply(rangeStart: range.location, rangeLength: range.length, replacement: replacement)
+        switch mode {
+        case .live:
+            if !edit.isEmpty { onEdit(edit) }
+        case .compose:
+            var characters = Array(secureDraft)
+            characters.removeLast(min(edit.deletes, characters.count))
+            secureDraft = String(characters) + edit.insert
+            // A pasted line break stays text in Compose (Return sends).
+            secureBuffer = SecureEntryBuffer(count: secureDraft.count)
+            onDraftChange(secureDraft)
+        }
+        applyingRemote = true
+        text = secureBuffer.display
+        selectedRange = NSRange(location: (text as NSString?)?.length ?? 0, length: 0)
+        applyingRemote = false
+        refreshPlaceholder()
+    }
+
     func showSynced(text newText: String, selection: TextRange) {
-        guard mode == .live, markedTextRange == nil else { return }
+        // Secure entry shows dots only, never the Mac's text (a stale
+        // state racing the lock).
+        guard mode == .live, !secureEntry, markedTextRange == nil else { return }
         applyingRemote = true
         if text != newText { text = newText }
         selectedRange = Self.nsRange(selection, in: newText)
@@ -287,7 +479,8 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     }
 
     func becameBlind() {
-        guard mode == .live else { return }
+        // Secure entry's dots stay: they count what the Mac's field holds.
+        guard mode == .live, !secureEntry else { return }
         applyingRemote = true
         committed = ""
         if markedTextRange == nil { text = "" }
@@ -319,11 +512,28 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             onSubmit()
             return false
         }
+        // Secure entry: the text never enters the view.
+        if secureEntry {
+            takeSecureChange(range, replacement: replacement)
+            return false
+        }
         return true
     }
 
     func textViewDidChange(_ textView: UITextView) {
         refreshPlaceholder()
+        // Secure entry takes every change in `shouldChangeTextIn`; anything
+        // that reached the view some other way (AutoFill, an input method)
+        // is wiped, never sent or kept.
+        if secureEntry {
+            if text != secureBuffer.display {
+                applyingRemote = true
+                text = secureBuffer.display
+                applyingRemote = false
+                refreshPlaceholder()
+            }
+            return
+        }
         if mode == .compose {
             onDraftChange(text ?? "")
             return
@@ -388,8 +598,9 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             return
         }
         // Blind Live keeps the caret at the end: the Mac's cursor can't follow a
-        // caret moved here, so edits always apply at the end.
-        guard mode == .live, markedTextRange == nil else { return }
+        // caret moved here, so edits always apply at the end. So does
+        // secure entry, in both modes (its dots are a count).
+        guard mode == .live || secureEntry, markedTextRange == nil else { return }
         let end = (text as NSString?)?.length ?? 0
         if selectedRange.location != end || selectedRange.length != 0 {
             selectedRange = NSRange(location: end, length: 0)
