@@ -2930,6 +2930,35 @@ here blocks queuing build 33.
 
 Status: BUILT (build 32) — 0 bugs found so far; walks and owner re-check pending
 
+### Simulator walks (build 32) — 2026-12-01
+
+Only the walks that send nothing to the Mac; the owner was using it.
+
+- **iPad Pro 11", full screen: 17 / 18 pass.**
+  - `test32` keeps the Send sheet open through portrait → landscape →
+    portrait: **build 31 bug 6 is fixed.**
+  - `test32` still fails, on "card centred": it reads the window frame as
+    (0, 0, 0, 0). This is the walk's own measuring bug (`test23` had it).
+- **iPhone 17 Pro: 17 / 18 pass.**
+  - **Regression (P2), `test22`: "Live has no Accept (Tab) action"** on
+    iPhone, in portrait and landscape. Builds 30 and 31 passed this. The
+    owner31-typepanel action layout seems to have dropped Accept from the
+    iPhone's docked Live panel.
+- **`test34_TypePanelOwnerBuild31` passes on both.** It covers build 31
+  bugs 2, 4, 7, 9 and 10: the status chip, Send in Compose, how a locked
+  modifier looks, the loupe kept clear of the header, and the narrow
+  Compose tab.
+- **`test31` (secure entry) wasn't verified.**
+  - The first run waited behind the owner's real iPad, which was holding
+    the Mac's one connection. The simulator sat at "Connecting to …" for
+    two minutes with no word that the Mac was busy. **P3:** a second
+    device should say the Mac is in use.
+  - The second run found Chrome in front, not the QA password dialog. It
+    stopped before typing, which is correct.
+  - It needs the Mac free, with a secure field focused.
+- **Not run while the owner uses the Mac:** `test33` (opens an app on the
+  Mac) and the live-sync walks.
+
 ## Build 33 queued (2026-11-30)
 
 Build 33 is build 32 (with its Mac compile fixes) plus the owner-approved
