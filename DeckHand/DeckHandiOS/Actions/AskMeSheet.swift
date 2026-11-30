@@ -108,7 +108,7 @@ final class AskMePresenter: ActionQuestionAsking {
 
     /// Resumes its continuation once, whichever way the sheet ends.
     @MainActor
-    private final class Once<T> {
+    private final class Once<T: Sendable> {
         private var continuation: CheckedContinuation<T, Never>?
         init(_ continuation: CheckedContinuation<T, Never>) { self.continuation = continuation }
         func resume(_ value: T) {
