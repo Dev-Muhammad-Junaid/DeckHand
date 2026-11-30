@@ -35,9 +35,11 @@ public enum DisplayWakePolicy {
             return true
         case let .system(m):
             switch m {
-            case .run, .switchSpace: return true
+            // Protocol 18: a person tapped Allow; the Mac's confirmation
+            // needs a lit screen.
+            case .run, .switchSpace, .allowTextReading: return true
             // OT-12: watching the focus is a subscription, not an action.
-            case .watchFocus, .displayState, .lockState, .focusState, .textState, .textEditResult: return false
+            case .watchFocus, .displayState, .lockState, .focusState, .textState, .textEditResult, .textReadingAnswer: return false
             }
         case let .apps(m):
             switch m {

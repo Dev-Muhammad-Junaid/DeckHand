@@ -170,7 +170,12 @@ public enum LockPolicy {
                 // one empty snapshot and nothing more (`withholdsFocus`),
                 // so turning it on reads nothing now.
                 return .allow
-            case .displayState, .lockState, .focusState, .textState, .textEditResult:
+            case .allowTextReading:
+                // Protocol 18: nothing is shown or decided while locked;
+                // the handler answers `refused(locked)` so the remote can
+                // say why (`WebTextPolicy.decide`).
+                return .allow
+            case .displayState, .lockState, .focusState, .textState, .textEditResult, .textReadingAnswer:
                 return .allow // Mac → remote; the handler ignores it
             }
 
