@@ -332,8 +332,11 @@ public struct TextSyncReconciler: Sendable {
     /// first), and `localChange` will carry it.
     public mutating func localSelection(_ newSelection: TextRange, fieldText: String? = nil, now: Double) -> [Effect] {
         if let fieldText, fieldText != text { return [] }
+        // b34 bug E: UIKit repeats a selection callback with the caret
+        // unchanged; that's no move. Counted as one while keys were out,
+        // it held back what the keys did and sent the old caret back.
+        if raw != nil, newSelection != selection { raw?.caretMoved = true }
         selection = newSelection
-        if raw != nil { raw?.caretMoved = true }
         guard isSynced, !composing else { return [] }
         return pump(now: now)
     }

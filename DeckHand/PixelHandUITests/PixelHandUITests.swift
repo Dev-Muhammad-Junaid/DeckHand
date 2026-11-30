@@ -1906,15 +1906,26 @@ final class PixelHandUITests: XCTestCase {
     /// the iPad's from the Mac's next value change (TextEdit has no
     /// suggestion, so Tab inserts a tab).
     func test29_LiveSyncTabAccept() {
-        guard let (field, _) = openSyncedLiveField("tab-accept") else { return }
+        guard let (field, badge) = openSyncedLiveField("tab-accept") else { return }
         app.typeText("accept")
+        // b34 bug E: Accept only once the typed text is answered (SYNC,
+        // not Sending), so the walk times the Tab, not the edit before it.
+        let inSync = NSPredicate(format: "label == %@", "In sync with the Mac")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: badge)], timeout: 5), .completed,
+                       "The typed text never settled to SYNC (\(badge.label))")
         sleep(1)
         let before = fieldText(field)
+        XCTAssertTrue(before.contains("accept"), "The field doesn't show the typed “accept” (“\(before)”)")
         XCTAssertTrue(tapIfExists("ph.type.accept"), "Live has no Accept (Tab)")
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", before), object: field)
-        let result = XCTWaiter.wait(for: [changed], timeout: 3)
+        // The Mac waits for its keys to land and reads the field; the
+        // field shows its next state. 8 s separates "late" from "never".
+        let result = XCTWaiter.wait(for: [changed], timeout: 8)
         snap("tab-accept-after")
-        XCTAssertEqual(result, .completed, "The accepted text never showed in the field (still “\(before)”)")
+        XCTAssertEqual(result, .completed, "The accepted text never showed in the field (still “\(before)”; status \(badge.label), \(badge.value as? String ?? ""))")
+        if result == .completed {
+            XCTAssertTrue(fieldText(field).contains("accept\t"), "The Tab isn't after “accept” in the field (“\(fieldText(field))”)")
+        }
         tapIfExists("ph.type.close")
     }
 
@@ -2817,10 +2828,67 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
-    /// Switches the Type panel to Live when its mode switch is there and
-    /// Compose is on (build 33 fixes). With no header (iPhone landscape
-    /// with the keyboard up) there's no switch to tap.
+    /// b34: with no header (iPhone landscape with the keyboard up) the
+    /// field's row has a compact Live │ Compose toggle, so Compose can get
+    /// back to Live and its Accept ⇥. Needs the on-screen keyboard (turn
+    /// off I/O › Keyboard › Connect Hardware Keyboard): with the Mac's
+    /// keyboard the panel keeps its header, and the walk only checks the
+    /// header's switch is there and the toggle isn't.
+    func test53_HeaderlessModeToggle() {
+        useFullScreenAppsIfAsked()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launch()
+        guard connect() else { return }
+        sleep(1)
+        guard openTypePanel() else { return }
+        XCTAssertTrue(element("ph.type.panel").waitForExistence(timeout: 3), "The Type panel didn't open")
+        sleep(1)
+        snap("headerless-toggle-open")
+        let toggle = element("ph.type.mode.toggle")
+        if element("ph.type.mode.live").exists {
+            XCTAssertFalse(toggle.exists, "The compact toggle shows beside the header's Live │ Compose")
+            XCTContext.runActivity(named: "SKIPPED: the panel has its header (hardware keyboard, or room above the keyboard)") { _ in }
+            tapIfExists("ph.type.close")
+            return
+        }
+        XCTAssertTrue(toggle.waitForExistence(timeout: 2), "No header and no mode toggle in the field's row")
+        guard toggle.exists else { return }
+        XCTAssertGreaterThanOrEqual(toggle.frame.width, 44, "The toggle's target is under 44 pt: \(toggle.frame)")
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44, "The toggle's target is under 44 pt: \(toggle.frame)")
+        let field = element("ph.type.field")
+        if field.exists {
+            XCTAssertFalse(toggle.frame.intersects(field.frame), "The toggle overlaps the field: \(toggle.frame) vs \(field.frame)")
+        }
+        // To Compose: no Accept; back to Live: Accept.
+        if (toggle.value as? String) == "Live" {
+            toggle.tap()
+            sleep(1)
+        }
+        snap("headerless-toggle-compose")
+        XCTAssertEqual(toggle.value as? String, "Compose", "The toggle didn't switch to Compose")
+        XCTAssertFalse(element("ph.type.accept").exists, "Compose shows Accept")
+        toggle.tap()
+        sleep(1)
+        snap("headerless-toggle-live")
+        XCTAssertEqual(toggle.value as? String, "Live", "The toggle didn't switch back to Live")
+        XCTAssertTrue(element("ph.type.accept").waitForExistence(timeout: 2), "Live (from the compact toggle) has no Accept")
+        checkPanelAboveKeyboard(element("ph.type.panel"), tag: "headerless-toggle")
+        tapIfExists("ph.type.close")
+    }
+
+    /// Switches the Type panel to Live when Compose is on (build 33
+    /// fixes). With no header (iPhone landscape with the keyboard up) it
+    /// uses the field row's compact toggle (b34).
     private func ensureLiveMode() {
+        let toggle = element("ph.type.mode.toggle")
+        if !element("ph.type.mode.live").exists, toggle.exists {
+            if (toggle.value as? String) == "Compose", toggle.isHittable {
+                toggle.tap()
+                sleep(1)
+            }
+            return
+        }
         let live = element("ph.type.mode.live")
         guard live.waitForExistence(timeout: 1), !live.isSelected else { return }
         if live.isHittable {
@@ -2836,6 +2904,8 @@ final class PixelHandUITests: XCTestCase {
         let live = element("ph.type.mode.live"), compose = element("ph.type.mode.compose")
         if live.exists, live.isSelected { return "Live" }
         if compose.exists, compose.isSelected { return "Compose" }
+        let toggle = element("ph.type.mode.toggle")
+        if toggle.exists, let value = toggle.value as? String, !value.isEmpty { return value }
         return "unknown"
     }
 

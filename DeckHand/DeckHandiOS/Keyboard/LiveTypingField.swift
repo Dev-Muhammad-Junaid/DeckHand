@@ -264,6 +264,13 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     /// A space-bar drag in blind Live: arrows for the Mac.
     private var floatingStepper = FloatingCaretStepper()
     private var floatingBlind = false
+    /// A space-bar drag in synced Live: UIKit scrolls the field itself.
+    private var floatingSynced = false
+    /// The Mac's text came while the field had marked text the reconciler
+    /// didn't know of (b34 bug E): shown once it's gone.
+    private var deferredShow = false
+    /// The size and text height the synced field last scrolled for.
+    private var scrollPlannedFor: (bounds: CGSize, content: CGFloat)?
     /// Synced Live without the keyboard: the Mac's caret or selection,
     /// drawn here (UIKit draws neither for a field without focus).
     private let caretMarkLayer = CAShapeLayer()
@@ -279,6 +286,9 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         adjustsFontForContentSizeCategory = true
         backgroundColor = .clear
         isScrollEnabled = false
+        // b34 bug B: no automatic insets (safe area) above the first line;
+        // the field's own plan decides where it scrolls.
+        contentInsetAdjustmentBehavior = .never
         textContainerInset = UIEdgeInsets(top: 10, left: 0, bottom: 10, right: 0)
         // What the Mac receives should be what the person typed: no
         // curly quotes or em dashes behind their back. Autocorrect and
@@ -350,12 +360,58 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // Build 31 bug 2: text that fits starts at the top, never scrolled
-        // part-way up (the first line was clipped at the top).
-        if contentSize.height <= bounds.height + 0.5, abs(contentOffset.y + adjustedContentInset.top) > 0.5 {
+        if isSynced {
+            // b34 bug B: when the field's size or text height changes,
+            // it shows from the top again (as far as the caret allows).
+            let sizes = (bounds: bounds.size, content: contentSize.height)
+            if scrollPlannedFor?.bounds != sizes.bounds || scrollPlannedFor?.content != sizes.content {
+                settleSyncedScroll()
+            }
+        } else if contentSize.height <= bounds.height + 0.5, abs(contentOffset.y + adjustedContentInset.top) > 0.5 {
+            // Build 31 bug 2: text that fits starts at the top, never
+            // scrolled part-way up (the first line was clipped at the top).
             contentOffset = CGPoint(x: contentOffset.x, y: -adjustedContentInset.top)
         }
         refreshCaretMark()
+    }
+
+    /// Synced Live (b34 bug B): the field shows the Mac's text from the
+    /// top, and scrolls only as many whole lines as the caret needs
+    /// (Core's `TextSyncFieldScroll`). UIKit's `scrollRangeToVisible`
+    /// kept a short, wrapping document a line up: its first line was out
+    /// of view, so a tap at the field's visible start put the caret on
+    /// the second line. Never while the person scrolls it or drags the
+    /// space bar.
+    func settleSyncedScroll() {
+        guard isSynced, !isTracking, !isDragging, !isDecelerating, !floatingSynced,
+              bounds.width > 0, bounds.height > 0 else { return }
+        scrollPlannedFor = (bounds: bounds.size, content: contentSize.height)
+        let contentHeight = sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
+        var caretMinY: Double?
+        var caretMaxY: Double?
+        if let end = selectedTextRange?.end {
+            let rect = caretRect(for: end)
+            if !rect.isNull, !rect.isInfinite, rect.minY.isFinite, rect.maxY.isFinite {
+                caretMinY = Double(rect.minY)
+                caretMaxY = Double(rect.maxY)
+            }
+        }
+        let metrics = TextSyncFieldScroll.Metrics(
+            contentHeight: Double(contentHeight),
+            viewportHeight: Double(bounds.height),
+            insetTop: Double(textContainerInset.top),
+            insetBottom: Double(textContainerInset.bottom),
+            lineHeight: Double(font?.lineHeight ?? 20)
+        )
+        let planned = TextSyncFieldScroll.offset(metrics, caretMinY: caretMinY, caretMaxY: caretMaxY)
+        if TextSyncFieldScroll.needsMove(from: Double(contentOffset.y), to: planned) {
+            setContentOffset(CGPoint(x: contentOffset.x, y: CGFloat(planned)), animated: false)
+        }
+    }
+
+    /// After UIKit's own caret scroll for this change has run.
+    private func settleSyncedScrollSoon() {
+        DispatchQueue.main.async { [weak self] in self?.settleSyncedScroll() }
     }
 
     // MARK: - Live text sync
@@ -375,6 +431,12 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         if !secureEntry {
             spellCheckingType = synced ? .no : .default
             autocorrectionType = synced ? .yes : .default
+            // b34 bug E: no inline (grey) predictions in synced Live. They
+            // sit in the field as marked text the Mac doesn't have, which
+            // holds the Mac's states (Accept ⇥'s result didn't show), and
+            // the grey text Accept takes is the Mac app's own suggestion.
+            // The suggestion bar stays (owner decision 2).
+            inlinePredictionType = synced ? .no : .default
         }
         if isFirstResponder { reloadInputViews() }
     }
@@ -510,21 +572,41 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     func showSynced(text newText: String, selection: TextRange) {
         // Secure entry shows dots only, never the Mac's text (a stale
         // state racing the lock).
-        guard mode == .live, !secureEntry, markedTextRange == nil else { return }
+        guard mode == .live, !secureEntry else { return }
+        guard markedTextRange == nil else {
+            // The reconciler holds the Mac's states while an input method
+            // composes, so this is marked text it doesn't know of (b34 bug
+            // E): show the Mac's text once it's gone, not never.
+            deferredShow = true
+            return
+        }
+        deferredShow = false
         applyingRemote = true
         if text != newText { text = newText }
         selectedRange = Self.nsRange(selection, in: newText)
         applyingRemote = false
         syncStateChanged()
         refreshPlaceholder()
-        scrollRangeToVisible(selectedRange)
+        // b34 bug B: from the top, as far as the caret allows (was
+        // `scrollRangeToVisible`); again after UIKit's own caret scroll.
+        settleSyncedScroll()
+        settleSyncedScrollSoon()
         undoManager?.removeAllActions()
         refreshCaretMark()
+    }
+
+    /// The marked text that put off a `showSynced` is gone: show the
+    /// Mac's text now (b34 bug E).
+    private func showDeferredSynced() -> Bool {
+        guard deferredShow, markedTextRange == nil, isSynced, let sync else { return false }
+        showSynced(text: sync.text, selection: sync.selection)
+        return true
     }
 
     func becameBlind() {
         // Secure entry's dots stay: they count what the Mac's field holds.
         guard mode == .live, !secureEntry else { return }
+        deferredShow = false
         applyingRemote = true
         blind.reset()
         if markedTextRange == nil { text = "" }
@@ -630,6 +712,7 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     override func beginFloatingCursor(at point: CGPoint) {
         guard mode == .live, !isSynced else {
             floatingBlind = false
+            floatingSynced = isSynced
             super.beginFloatingCursor(at: point)
             return
         }
@@ -652,6 +735,10 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     override func endFloatingCursor() {
         guard floatingBlind else {
             super.endFloatingCursor()
+            if floatingSynced {
+                floatingSynced = false
+                settleSyncedScrollSoon()
+            }
             return
         }
         floatingStepper.end()
@@ -715,6 +802,10 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         }
         if isSynced, let sync {
             guard !applyingRemote else { return }
+            // The Mac's text came while marked text the reconciler didn't
+            // know of was up (bug E): the Mac is the source of truth, so it
+            // shows now rather than this change going back as an edit.
+            if showDeferredSynced() { return }
             let current = text ?? ""
             // A latched modifier turns the next letter into a chord (⌘C).
             let change = TextEdit.between(sync.text, current)
@@ -731,6 +822,7 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             // Composing (marked text): the reconciler holds it until commit.
             sync.localChange(text: current, selection: currentSelection, composing: markedTextRange != nil)
             macUndo.removeAllActions()
+            if markedTextRange == nil { settleSyncedScrollSoon() }
             return
         }
         // An input method is composing: wait for the commit.
@@ -761,11 +853,17 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         // the selection handles move the Mac's caret too.
         if isSynced, let sync {
             guard !applyingRemote, markedTextRange == nil else { return }
+            // Marked text the reconciler didn't know of went away without a
+            // text change: the Mac's text it put off shows now (bug E).
+            if showDeferredSynced() { return }
             // UIKit reports a typed character's caret before the text
             // (`textViewDidChangeSelection` before `textViewDidChange`):
             // with the field's text, the reconciler tells a caret move
             // from the start of an edit (build 29 bug 9).
             sync.localSelection(currentSelection, fieldText: text ?? "")
+            // b34 bug B: back to the top when the caret's line allows, so
+            // the field's visible start is the text's start.
+            settleSyncedScrollSoon()
             return
         }
         // Secure entry keeps the caret at the end in both modes: its
