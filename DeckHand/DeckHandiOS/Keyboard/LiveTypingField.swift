@@ -389,7 +389,7 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         guard on != secureEntry else { return }
         secureEntry = on
         applyingRemote = true
-        committed = ""
+        blind.reset()
         if on {
             secureDraft = mode == .compose ? draft : ""
             secureBuffer = SecureEntryBuffer(count: secureDraft.count)
@@ -491,7 +491,7 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         let edit = secureBuffer.apply(rangeStart: range.location, rangeLength: range.length, replacement: replacement)
         switch mode {
         case .live:
-            if !edit.isEmpty { onEdit(edit) }
+            if !edit.isEmpty { onBlindSteps([.edit(edit)]) }
         case .compose:
             var characters = Array(secureDraft)
             characters.removeLast(min(edit.deletes, characters.count))

@@ -468,24 +468,24 @@ struct FloatingCaretStepperTests {
 struct SyncedCaretMarkTests {
     @Test("Without the keyboard the panel marks the Mac's selection or caret")
     func marks() {
-        #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: false, selection: TextRange(start: 2, length: 3), textLength: 10) == .selection(TextRange(start: 2, length: 3)))
+        #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: false, selection: PixelHandCore.TextRange(start: 2, length: 3), textLength: 10) == .selection(PixelHandCore.TextRange(start: 2, length: 3)))
         #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: false, selection: .caret(4), textLength: 10) == .caret(4))
         // Clamped to the text.
-        #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: false, selection: TextRange(start: 8, length: 9), textLength: 10) == .selection(TextRange(start: 8, length: 2)))
+        #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: false, selection: PixelHandCore.TextRange(start: 8, length: 9), textLength: 10) == .selection(PixelHandCore.TextRange(start: 8, length: 2)))
         #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: false, selection: .caret(40), textLength: 10) == .caret(10))
     }
 
     @Test("With the keyboard UIKit draws it; blind draws nothing")
     func none() {
-        #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: true, selection: TextRange(start: 2, length: 3), textLength: 10) == .none)
-        #expect(SyncedCaretMark.mark(isSynced: false, fieldHasFocus: false, selection: TextRange(start: 2, length: 3), textLength: 10) == .none)
+        #expect(SyncedCaretMark.mark(isSynced: true, fieldHasFocus: true, selection: PixelHandCore.TextRange(start: 2, length: 3), textLength: 10) == .none)
+        #expect(SyncedCaretMark.mark(isSynced: false, fieldHasFocus: false, selection: PixelHandCore.TextRange(start: 2, length: 3), textLength: 10) == .none)
     }
 
     @Test("A ⇧-joystick selection the Mac reports reaches the field (reconciler)")
     func joystickSelection() {
         var reconciler = TextSyncReconciler()
         let field = FieldToken(7)
-        func state(_ revision: UInt32, _ selection: TextRange) -> FocusedTextState {
+        func state(_ revision: UInt32, _ selection: PixelHandCore.TextRange) -> FocusedTextState {
             FocusedTextState(field: field, revision: revision, readable: .yes, window: TextWindow(start: 0, value: "hello world"), length: 11, selection: selection, canSetSelection: true, canEdit: true)
         }
         _ = reconciler.receive(state(1, .caret(11)), now: 0)
@@ -495,10 +495,10 @@ struct SyncedCaretMarkTests {
             effects += reconciler.localRaw(.keys(["shift", "left"]), now: 0.01 * Double(index))
         }
         #expect(effects.filter { if case .sendRaw = $0 { true } else { false } }.count == 5)
-        let shown = reconciler.receive(state(2, TextRange(start: 6, length: 5)), now: 0.3)
-        #expect(shown.contains(.show(text: "hello world", selection: TextRange(start: 6, length: 5))))
-        #expect(reconciler.selection == TextRange(start: 6, length: 5))
-        #expect(SyncedCaretMark.mark(isSynced: reconciler.isSynced, fieldHasFocus: false, selection: reconciler.selection, textLength: 11) == .selection(TextRange(start: 6, length: 5)))
+        let shown = reconciler.receive(state(2, PixelHandCore.TextRange(start: 6, length: 5)), now: 0.3)
+        #expect(shown.contains(.show(text: "hello world", selection: PixelHandCore.TextRange(start: 6, length: 5))))
+        #expect(reconciler.selection == PixelHandCore.TextRange(start: 6, length: 5))
+        #expect(SyncedCaretMark.mark(isSynced: reconciler.isSynced, fieldHasFocus: false, selection: reconciler.selection, textLength: 11) == .selection(PixelHandCore.TextRange(start: 6, length: 5)))
     }
 }
 

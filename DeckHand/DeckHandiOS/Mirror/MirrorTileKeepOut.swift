@@ -153,7 +153,7 @@ private struct MirrorTileKeepOutReporter: ViewModifier {
 
 /// Stands in for a session that isn't there yet, so a reporter keeps one
 /// identity (it reports nothing while it stands in).
-private final class NoKeepOutOwner {
+private final class NoKeepOutOwner: Sendable {
     static let shared = NoKeepOutOwner()
 }
 
