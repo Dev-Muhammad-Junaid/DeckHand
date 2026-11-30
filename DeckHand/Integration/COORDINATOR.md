@@ -36,7 +36,7 @@ weekly usage limit is close).
 
 
 
-| Deck rethink waves 1 + 2 merged and green, held for build 33 | (coordinator) | local `claude/pixelhand-staging-33` at `1ecd2ea` (not pushed: no permission for a new branch) | after "Mac build results (build 32)": merge the five lane branches into integration (smart-shortcuts, shell-edges, polish33, actions-palette, deck-now) and queue build 33 |
+| Deck rethink waves 1 + 2 merged and green, held for build 33 | (coordinator) | local `claude/pixelhand-staging-33` at `411aeae` (not pushed: no permission for a new branch) | after "Mac build results (build 32)": merge the five lane branches into integration (smart-shortcuts, shell-edges, polish33, actions-palette, deck-now) and queue build 33 |
 
 ## Queue (start in order, max 3 running)
 
@@ -321,3 +321,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Core 1666/1666 passes; the type check passes. Protocol is still 17.
   - Follow-up for a later lane: the Scroll up/down Deck key isn't wired to polish33's `DeckScrollRepeater` (that needs a new Action kind).
   - Build 32 still has no Mac results.
+- 2026-11-30 06:40 UTC: the Mac pushed build 32 compile fixes (`a8c3ac6`…`0078f7d`), but no results yet. Merged them into local staging (`411aeae`) cleanly; Core 1666/1666 passes and the type check passes.
