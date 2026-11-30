@@ -66,7 +66,13 @@ struct SurfaceTabBar: View {
         .padding(4)
         .frame(height: axis == .horizontal ? 62 : nil)
         .frame(width: axis == .vertical ? 62 : nil)
-        .phGlass(in: Capsule(), interactive: true)
+        // Build 33 (`test05`, `test16`, `test38`…): plain glass here, not
+        // interactive. Interactive glass on the capsule around the tabs
+        // took the hit point for itself, so UI tests read every tab as
+        // "not hittable" while a finger still worked; the Ask circle,
+        // whose glass is its own button's, was always hittable. Each tab
+        // still lights its own selected capsule on a press.
+        .phGlass(in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Surfaces")
     }

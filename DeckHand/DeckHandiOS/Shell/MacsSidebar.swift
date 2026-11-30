@@ -61,6 +61,9 @@ struct MacsSidebar: View {
                         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
                         .accessibilityIdentifier("ph.sidebar.mac")
                         .accessibilityHint(listing.isActive ? "Shows My Macs." : "Switches to \(listing.name).")
+                        // VoiceOver's "Hide the Macs sidebar" lives on each
+                        // card, not on the sidebar (see `edgeSwipeOut` below).
+                        .accessibilityAction(named: Text(EdgeHandlePlan.closeActionName(.leading)), onCollapse)
                     }
 
                     if let notice = switcher.notice {
@@ -82,7 +85,12 @@ struct MacsSidebar: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
         // Swipe back toward the leading edge to close (layout A).
-        .edgeSwipeOut(.leading, onClose: onCollapse)
+        // Build 33 (`test40`, `test41`): no accessibility action here. On
+        // the sidebar itself it made the whole sidebar one element, which
+        // swallowed the cards (`ph.sidebar.mac`), so the walks never found
+        // a Mac in a sidebar that had opened. The cards carry it instead,
+        // as the column's segments do.
+        .edgeSwipeOut(.leading, announces: false, onClose: onCollapse)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Macs")
     }

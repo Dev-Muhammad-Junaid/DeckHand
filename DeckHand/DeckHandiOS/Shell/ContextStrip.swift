@@ -44,15 +44,26 @@ struct ContextStrip: View {
             if typeSize.typeBand == .huge {
                 hugeRow
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    content
-                        .padding(.leading, margin)
-                        .padding(.trailing, TrailingFade.overflowWidth)
-                        .padding(.vertical, PixelHandTheme.Space.xs)
+                HStack(spacing: PixelHandTheme.Space.xs) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        content
+                            .padding(.leading, margin)
+                            .padding(.trailing, TrailingFade.overflowWidth)
+                            .padding(.vertical, PixelHandTheme.Space.xs)
+                    }
+                    // VQ-088: a chip wide, so a label cut at the edge reads as
+                    // "more this way" (24 pt went unseen).
+                    .mask { TrailingFade() }
+                    // Build 33 (`test37`): More is pinned after the row, so
+                    // it is always in view and tappable. At the end of the
+                    // scrolling row it sat past the edge, under the fade,
+                    // whenever the chips filled the width.
+                    if pinsMore {
+                        StripChip(item: .moreShortcuts, sender: sender, frontApp: frontApp, onOpenAppSheet: onOpenAppSheet)
+                            .padding(.trailing, margin)
+                            .padding(.vertical, PixelHandTheme.Space.xs)
+                    }
                 }
-                // VQ-088: a chip wide, so a label cut at the edge reads as
-                // "more this way" (24 pt went unseen).
-                .mask { TrailingFade() }
             }
         }
         .accessibilityElement(children: .contain)
@@ -62,9 +73,15 @@ struct ContextStrip: View {
 
     // MARK: Standard and large bands
 
+    /// More sits outside the scrolling row (standard and large bands).
+    private var pinsMore: Bool {
+        items.contains { if case .moreShortcuts = $0 { return true } else { return false } }
+    }
+
     @ViewBuilder
     private var content: some View {
-        let items = self.items
+        // More is pinned beside the row (`pinsMore`), not scrolled with it.
+        let items = self.items.filter { if case .moreShortcuts = $0 { return false } else { return true } }
         if typeSize.typeBand == .large, items.count > 2 {
             // Two rows: the first half, then the rest, so reading order
             // still runs left to right, top to bottom.

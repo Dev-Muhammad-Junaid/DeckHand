@@ -19,6 +19,8 @@ struct DeckHandApp: App {
     init() {
         // First, so a crash anywhere in launch is reported (if allowed).
         DeckHandDiagnostics.startIfEnabled()
+        // UI walks only: start from a known state (`-qa.…` launch arguments).
+        QALaunchResets.apply()
         do {
             loomContainer = try LoomContainer(
                 for: LoomContainerConfiguration(
