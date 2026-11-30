@@ -3,6 +3,26 @@
 Recorded by the coordinating session ("Deckhand project status review").
 Newest first. If a doc elsewhere disagrees, this file wins.
 
+## 2026-11-30 — Finish the plan, then a visual guide pass and a performance pass
+The owner: "complete the stuff", then:
+1. **Finish the app work:** build 34 (the walk fixes), then live sync phase 2
+   (web and Electron opt-in) and phase 3 (loupe tap and drag) as build 35.
+2. **Then a major visual guide pass** (`Integration/BRIEF-visual-guide.md`):
+   - screenshots of every surface and flow as a new user, on the iPad first
+     (all sizes, orientations and multitasking sizes), then the iPhone and
+     the Mac app;
+   - judge consistency with our design specs, usability, icons, actions,
+     ease of learning and feature reachability;
+   - a cloud `design-audit` lane does the code side.
+3. **A performance pass with equal weight** (`Integration/BRIEF-performance.md`):
+   - signposts, then fixes on the input, live sync, mirror, SwiftUI, Mac
+     idle, energy, memory and launch hot paths;
+   - Mac Instruments measurements against fixed budgets (for example key →
+     Mac ≤ 30 ms p95, Mac idle CPU < 1%).
+4. Fix lanes for both, then a green build.
+5. **Only then:** the owner's final testing on the real iPad, release prep,
+   and the website update.
+
 ## 2026-11-30 — Deck rethink: shortcuts, Actions, Now page, layout A + C
 The owner reviewed the proposal (`Product/Design/08-Deck-Rethink.md`, page
 https://claude.ai/artifact/PN8hPaS1TcmnhgUt6aP23g) and approved the recommendations:
