@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 34 queued (2026-11-30):** build 33 plus build33-fixes, b34-typepanel and b34-deck. All the build 33 walk bugs (B, C, D, E and the shell/Deck items) are addressed. Waiting on the Mac build loop, then the owner's real-iPad re-check, which includes secure entry at the lock screen and in System Settings.
+> **Build 34 queued (2026-11-30):** build 33 plus build33-fixes, b34-typepanel and b34-deck. All the build 33 walk bugs (B, C, D, E and the shell/Deck items) are addressed. Waiting on the Mac build loop, then the owner's real-iPad re-check, which includes secure entry at the lock screen and in System Settings. **Next:** build 35 = live-sync-web + live-sync-loupe, after build 34's results; any P1/P2 fixes from build 34 go first. Renumber the protocol if both bump it. After build 35 is green: the review page, then release prep.
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.
 
@@ -36,6 +36,9 @@ weekly usage limit is close).
 
 
 
+
+| Live sync phase 2: web/Electron text, per-app opt-in (may bump the protocol to 18); started by the primary | session_01H5HwAS1iDVYuFHmFVFxyt5 | claude/pixelhand-lane-live-sync-web | `LANE-live-sync-web.md` ends `Lane: READY TO MERGE` |
+| Live sync phase 3: loupe tap and drag; started by the primary | session_01H5HwAVp9J81gS5annftmpn | claude/pixelhand-lane-live-sync-loupe | `LANE-live-sync-loupe.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -339,3 +342,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - The UI test conflict: I applied b34-deck's diff, then inserted its `test56`–`test59` block after `test53`. It parses and balances, the names are unique, and the helpers are defined once.
   - Core 1704/1704 passes; the type check passes.
   - **Build 34 queued.**
+- 2026-11-30 23:10 UTC: the primary started live-sync-web (phase 2) and live-sync-loupe (phase 3), both from build 34. They're in the table; they batch into build 35 after build 34's Mac results.
