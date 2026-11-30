@@ -37,6 +37,14 @@
 //  place in the column wherever there is one, and in its sheet elsewhere.
 //  Panels fade; nothing slides in.
 //
+//  Layout A + C (`08-Deck-Rethink.md` §8): on iPad landscape the header has
+//  no sidebar or column buttons. A thin edge handle on each side opens the
+//  hidden panel (tap or swipe in), and swiping the open panel back out
+//  closes it (`EdgeHandle`, `EdgeHandlePlan`). Tapping the Mac pill opens
+//  the Macs sidebar (`MacPillTap`). Portrait, iPhone and narrow Stage
+//  Manager windows have no handles: portrait's bottom-right button brings
+//  back a collapsed column (`PortraitColumnButton`).
+//
 //  The keyboard (owner testing, build 24, OT-2): the shell plans its form
 //  from the window and lays out under the on-screen keyboard (it ignores
 //  the keyboard's safe area), so the keyboard never changes the
@@ -78,6 +86,8 @@ struct PixelHandShell: View {
     @AppStorage("pixelhand.layout.rightColumn") private var rightColumnJSON = "[]"
     /// What the right column shows: the deck or Ask.
     @SceneStorage("pixelhand.layout.rightColumnMode") private var columnModeRawValue = RightColumnMode.deck.rawValue
+    /// The Deck's tab: Now (the default) or Pages (`08-Deck-Rethink.md` §7).
+    @SceneStorage("pixelhand.deck.tab") private var deckTabRawValue = DeckTab.default.rawValue
     /// Bumped to focus Ask's field when Ask opens in the column.
     @State private var askFocusRequest = 0
     /// Ask's field in the column has focus (the header's ⌘K button lights).
@@ -181,6 +191,11 @@ struct PixelHandShell: View {
         .environment(\.typePanel, typePanel)
         // Build 31 bug 11: shortcut hints only with a hardware keyboard.
         .environment(\.showsShortcutHints, ShortcutHints.shows(hardwareKeyboard: typePanel.hardwareKeyboardAttached))
+        // Deck keys and chips say "…, on <Mac>" once 2+ Macs are paired.
+        .environment(\.deckTargetMacName, DeckKeySpeech.targetMacName(
+            current: peerName,
+            pairedMacCount: MacSwitcher.shared.listings.filter(\.isPaired).count
+        ))
         .duoHingeStatus($hingeStatus)
         .sheet(isPresented: $isAskPresented) {
             AskSheet(session: session, macName: peerName)
@@ -222,6 +237,8 @@ struct PixelHandShell: View {
         .onChange(of: session.runningBundleIDs, initial: true) { _, running in
             dockOrder = AppDockPlan.order(previous: dockOrder, running: running)
         }
+        // The Now page learns which app usually comes next (on the device).
+        .recordsNowHabits(frontBundleID: session.activeBundleID)
     }
 
     private var headerSubtitle: String {
@@ -299,7 +316,7 @@ struct PixelHandShell: View {
                 VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                     header(showsMirrorToggle: false, horizontalPadding: 0)
                     statusPills(offersKeyboard: false)
-                    RightColumnSwitch(mode: columnMode, canCollapse: false, onCollapse: {})
+                    RightColumnSwitch(mode: columnMode, deckTab: deckTab, canCollapse: false, onCollapse: {})
                     Group {
                         if columnMode.wrappedValue == .ask {
                             askColumn(framed: false)
@@ -307,7 +324,7 @@ struct PixelHandShell: View {
                             VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                                 stripOnly(metrics: metrics, foldedDock: true, margin: 0)
                                 if let sender = session.sender {
-                                    deck(sender: sender, columns: plan.deckColumnKeys, inset: 0)
+                                    deck(sender: sender, columns: plan.deckColumnKeys, inset: 0, inColumn: true)
                                 }
                             }
                         }
@@ -369,7 +386,7 @@ struct PixelHandShell: View {
                 stripOnly(metrics: metrics, foldedDock: false, margin: margin)
                 HStack(spacing: PixelHandTheme.Space.md) {
                     dock
-                    AskCircleButton(action: { openAsk(plan) })
+                    portraitColumnButton(plan: plan)
                 }
                 .padding(.horizontal, margin)
             }
@@ -387,7 +404,7 @@ struct PixelHandShell: View {
                     currentMacName: peerName,
                     currentSubtitle: headerSubtitle,
                     isLive: isLive,
-                    onCollapse: { sidebarCollapsed = true },
+                    onCollapse: { setSidebarCollapsed(true) },
                     onOpenMacs: { isMyMacsPresented = true }
                 )
                 .transition(.opacity) // Glyph rule: panels fade, never slide.
@@ -399,7 +416,7 @@ struct PixelHandShell: View {
                     presets: preset,
                     onAsk: { openAsk(plan) },
                     askState: askButtonState(plan),
-                    onShowSidebar: showSidebarAction(plan),
+                    pillTap: MacPillTap.action(plan: plan),
                     showsMirrorToggle: false,
                     horizontalPadding: 0
                 )
@@ -428,13 +445,23 @@ struct PixelHandShell: View {
         .padding(.leading, plan.showsSidebar ? 0 : CGFloat(metrics.margin))
         .padding(.trailing, CGFloat(metrics.margin))
         .padding(.bottom, PixelHandTheme.Space.sm)
+        // Layout A: the leading edge handle, in the margin the hidden
+        // sidebar leaves, centred on the window's height.
+        .overlay(alignment: .leading) {
+            if EdgeHandlePlan.handles(plan: plan, column: rightColumn(plan)).contains(.leading) {
+                EdgeHandle(side: .leading) { setSidebarCollapsed(false) }
+                    .frame(width: CGFloat(RightColumnPlan.handleWidth))
+                    .frame(maxHeight: .infinity)
+                    .transition(.opacity)
+            }
+        }
     }
 
-    /// The header's sidebar button, only while the sidebar could show but
-    /// is collapsed.
-    private func showSidebarAction(_ plan: CanvasPlan) -> (() -> Void)? {
-        guard plan.canShowSidebar, !plan.showsSidebar else { return nil }
-        return { sidebarCollapsed = false }
+    /// Shows or hides the Macs sidebar (the edge handle, the pill, the
+    /// swipe out).
+    private func setSidebarCollapsed(_ collapsed: Bool) {
+        guard sidebarCollapsed != collapsed else { return }
+        sidebarCollapsed = collapsed
     }
 
     // MARK: - iPhone Duo (UX-040)
@@ -576,6 +603,13 @@ struct PixelHandShell: View {
         )
     }
 
+    private var deckTab: Binding<DeckTab> {
+        Binding(
+            get: { DeckTab(stored: deckTabRawValue) },
+            set: { deckTabRawValue = $0.rawValue }
+        )
+    }
+
     /// The right column for this plan, with its remembered collapsed state.
     private func rightColumn(_ plan: CanvasPlan) -> RightColumnPlan {
         let preset: LayoutPreset? = plan.usesPresets ? presetBinding(plan).wrappedValue : nil
@@ -634,11 +668,16 @@ struct PixelHandShell: View {
         let column = rightColumn(plan)
         Group {
             if column.isCollapsed {
-                RightColumnHandle(mode: columnMode.wrappedValue) { setCollapsed(false, column) }
-                    .transition(.opacity)
+                // Portrait has no edge handle: the bottom-right button
+                // brings the column back (`portraitColumnButton`).
+                EmptyView()
             } else {
                 VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
-                    RightColumnSwitch(mode: columnMode, canCollapse: column.canCollapse) { setCollapsed(true, column) }
+                    RightColumnSwitch(
+                        mode: columnMode,
+                        deckTab: deckTab,
+                        canCollapse: EdgeHandlePlan.columnShowsCollapseButton(form: plan.form, column: column)
+                    ) { setCollapsed(true, column) }
                     Group {
                         if columnMode.wrappedValue == .ask {
                             askColumn(framed: true)
@@ -656,16 +695,48 @@ struct PixelHandShell: View {
         .animation(Animation.phPanelFade(reduceMotion: reduceMotion), value: columnMode.wrappedValue)
     }
 
-    /// iPad landscape's trailing column.
+    /// Portrait's bottom-right button beside the dock: Ask, or, while the
+    /// column beside the pad is collapsed, the button that brings it back.
+    @ViewBuilder
+    private func portraitColumnButton(plan: CanvasPlan) -> some View {
+        let column = rightColumn(plan)
+        switch PortraitColumnButton.role(form: plan.form, column: column) {
+        case .showColumn:
+            ShowColumnCircleButton(mode: columnMode.wrappedValue) { setCollapsed(false, column) }
+                // ⌘K keeps opening Ask while the Ask circle stands aside.
+                .background {
+                    Button("Ask") { openAsk(plan) }
+                        .keyboardShortcut(KeyEquivalent(HeaderAskButton.key), modifiers: .command)
+                        .opacity(0)
+                        .frame(width: 0, height: 0)
+                        .accessibilityHidden(true)
+                }
+                .transition(.opacity)
+        case .ask:
+            AskCircleButton(action: { openAsk(plan) })
+                .transition(.opacity)
+        }
+    }
+
+    /// iPad landscape's trailing column. Collapsed: the trailing edge
+    /// handle in the column's slim slot (layout A). Open: no collapse
+    /// button; swiping the Deck | Ask row toward the edge collapses it.
     @ViewBuilder
     private func wideColumn(plan: CanvasPlan) -> some View {
         let column = rightColumn(plan)
         if column.isCollapsed {
-            RightColumnHandle(mode: columnMode.wrappedValue) { setCollapsed(false, column) }
+            EdgeHandle(side: .trailing) { setCollapsed(false, column) }
+                .frame(width: CGFloat(RightColumnPlan.handleWidth))
+                .frame(maxHeight: .infinity)
                 .transition(.opacity)
         } else {
             VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
-                RightColumnSwitch(mode: columnMode, canCollapse: column.canCollapse) { setCollapsed(true, column) }
+                RightColumnSwitch(
+                    mode: columnMode,
+                    deckTab: deckTab,
+                    canCollapse: EdgeHandlePlan.columnShowsCollapseButton(form: plan.form, column: column),
+                    swipeCloses: EdgeHandlePlan.closes(.trailing, plan: plan, column: column)
+                ) { setCollapsed(true, column) }
                     .frame(height: PixelHandTheme.ControlHeight.standard)
                 Group {
                     if columnMode.wrappedValue == .ask {
@@ -674,7 +745,7 @@ struct PixelHandShell: View {
                         VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
                             stripCard(metrics: plan.metrics)
                             if let sender = session.sender {
-                                deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md)
+                                deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md, inColumn: true)
                                     .background(PixelHandTheme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
                                     .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
                             }
@@ -893,7 +964,8 @@ struct PixelHandShell: View {
                 sender: sender,
                 mode: stripMode(metrics: metrics),
                 frontApp: frontApp,
-                bindings: session.activeBundleID.map { shortcuts.bindings(for: $0) } ?? [],
+                bindings: session.activeBundleID.map { shortcuts.stripBindings(for: $0, appName: frontApp?.displayName) } ?? [],
+                actions: session.activeBundleID.map { shortcuts.stripActions(for: $0, appName: frontApp?.displayName) } ?? [],
                 foldedApps: foldedDock ? dockEntries.compactMap { apps[$0.bundleID] } : nil,
                 margin: margin,
                 onOpenAppSheet: { shortcutsApp = $0 },
@@ -967,7 +1039,7 @@ struct PixelHandShell: View {
         presets: Binding<LayoutPreset>? = nil,
         onAsk: (() -> Void)? = nil,
         askState: HeaderAskButton.State = .idle,
-        onShowSidebar: (() -> Void)? = nil,
+        pillTap: MacPillTap = .myMacs,
         showsMirrorToggle: Bool = true,
         horizontalPadding: CGFloat = PixelHandTheme.Space.lg
     ) -> some View {
@@ -985,14 +1057,19 @@ struct PixelHandShell: View {
             onWindow: { session.capture.openWindowPicker() },
             onOCR: { session.capture.beginCapture(intent: .ocr, mode: .fullScreen, quality: settings.screenshotQuality) },
             onPrimaryCapture: { session.capture.beginDefaultCapture(settings: settings) },
-            onMacs: { isMyMacsPresented = true },
+            onMacs: {
+                switch pillTap {
+                case .showSidebar: setSidebarCollapsed(false)
+                case .myMacs: isMyMacsPresented = true
+                }
+            },
             onSettings: onSettings,
             onClassicLayout: onClassicLayout,
             onDisconnect: onDisconnect,
             presets: presets,
             onAsk: onAsk,
             askState: askState,
-            onShowSidebar: onShowSidebar,
+            pillOpensSidebar: pillTap == .showSidebar,
             showsMirrorToggle: showsMirrorToggle,
             horizontalPadding: horizontalPadding
         )
@@ -1043,11 +1120,12 @@ struct PixelHandShell: View {
         let margin = margin ?? CGFloat(plan.metrics.margin)
         ZStack {
             if let sender = session.sender {
-                // UX-017: surfaces swap with the pixel dissolve (a fade
-                // under Reduce Motion).
+                // Surfaces swap with a 0.16 s cross-fade on every device
+                // (`08-Deck-Rethink.md` §9); the pixel effects are kept
+                // for the big moments.
                 surfaceView(centre, sender: sender, plan: plan, margin: margin)
                     .id(centre)
-                    .transition(.pixelDissolve(reduceMotion: reduceMotion, isCompact: horizontalSizeClass == .compact))
+                    .transition(.opacity)
             } else {
                 connectingSurface
                     .padding(.horizontal, margin)
@@ -1056,7 +1134,7 @@ struct PixelHandShell: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Connecting → connected powers the surface on.
         .powerOn(when: session.sender != nil)
-        .animation(PixelHandMotion.dissolve(reduceMotion: reduceMotion), value: centre)
+        .animation(PixelHandMotion.surfaceSwitch, value: centre)
         // The floating screen tile on Pointer and Deck (the Screen surface
         // docks it in its own pane).
         .floatingScreenTile(session: session, isShown: centre != .screen)
@@ -1109,7 +1187,7 @@ struct PixelHandShell: View {
     @ViewBuilder
     private func deckColumn(plan: CanvasPlan) -> some View {
         if let sender = session.sender {
-            deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md)
+            deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md, inColumn: true)
                 .background(PixelHandTheme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
         } else {
@@ -1117,13 +1195,22 @@ struct PixelHandShell: View {
         }
     }
 
-    private func deck(sender: TrackpadSender, columns: Int, inset: CGFloat) -> some View {
+    /// The Deck: Now or Pages (`08-Deck-Rethink.md` §7). In the right
+    /// column (`inColumn`) the column's Now · Pages · Ask switch picks the
+    /// tab; elsewhere the Deck carries its own Now | Pages switch.
+    @ViewBuilder
+    private func deck(sender: TrackpadSender, columns: Int, inset: CGFloat, inColumn: Bool = false) -> some View {
         // Deck 2 UI (UX-020): DeckSurface sizes its own grid from the space it
         // gets (DeckGrid.pane), so the arrangement's column hint is advisory;
         // the inset still applies.
-        _ = columns
-        return DeckSurface(session: session, sender: sender)
-            .padding(.horizontal, inset)
+        let _ = columns
+        if inColumn {
+            DeckTabContent(session: session, sender: sender, tab: deckTab.wrappedValue)
+                .padding(.horizontal, inset)
+        } else {
+            DeckTabbedSurface(session: session, sender: sender, tab: deckTab)
+                .padding(.horizontal, inset)
+        }
     }
 }
 

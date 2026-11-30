@@ -105,6 +105,10 @@ public struct AskFlow: Sendable, Hashable {
 
     public static let maximumRecent = 5
 
+    /// The plan showing is a draft Action ("make a key that …", §6):
+    /// Save as key comes first. Set when the plan is ready.
+    public var isDraft = false
+
     public init(recent: [String] = []) {
         self.recent = Array(recent.prefix(Self.maximumRecent))
     }
@@ -117,7 +121,7 @@ public struct AskFlow: Sendable, Hashable {
         switch stage {
         case .request: []
         case .planning: [.cancel]
-        case .plan: [.run, .saveAsKey, .edit, .newRequest]
+        case .plan: isDraft ? [.saveAsKey, .edit, .run, .newRequest] : [.run, .saveAsKey, .edit, .newRequest]
         case .editing: [.doneEditing]
         case .running: [.stop]
         case .result: [.newRequest, .runAgain, .saveAsKey, .edit]

@@ -133,6 +133,36 @@ public enum DeckSuggestionRanker {
         return score
     }
 
+    // MARK: Essentials (08-Deck-Rethink §3)
+
+    /// How much one decayed press is worth in `essentialScore`: usage is
+    /// the biggest signal, so three recent presses outweigh any table.
+    public static let usageWeight = 4.0
+
+    /// The essentials score: this file's `score` (well-known commands,
+    /// generic editing, menu prior, chord weight) plus local usage
+    /// (`usage` is the decayed press count, `ShortcutUsage`), minus a
+    /// title and chord every app has (`isGeneric`) and what never belongs
+    /// on a key (`isExcluded`). Keys the user made, and curated presets,
+    /// start a little higher.
+    public static func essentialScore(
+        _ binding: AppShortcutBinding,
+        usage: Double,
+        isGeneric: Bool = false,
+        isHandMade: Bool = false,
+        isCurated: Bool = false
+    ) -> Double {
+        var total = score(binding)
+        // §3: the app's own menus count, File / Edit / Window / Help don't.
+        if normalizedTitle(binding.category ?? "") == "file" { total -= 0.5 }
+        if usage > 0 { total += usageWeight * log2(1 + usage) }
+        if isGeneric { total -= 3 }
+        if isExcluded(binding) { total -= 5 }
+        if isHandMade { total += 1.5 }
+        if isCurated { total += 1 }
+        return total
+    }
+
     /// How many of `keys` came from each menu (normalised menu name).
     public static func menuFrequency(of keys: [DeckKey]) -> [String: Int] {
         var counts: [String: Int] = [:]

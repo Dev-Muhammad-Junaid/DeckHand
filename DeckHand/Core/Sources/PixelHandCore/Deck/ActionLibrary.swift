@@ -51,7 +51,7 @@ public enum ActionKind: String, CaseIterable, Sendable, Identifiable {
         case .media: "Media key"
         case .macShortcut: "Mac Shortcut"
         case .typeText: "Type text"
-        case .sequence: "Sequence"
+        case .sequence: "Action with steps"
         }
     }
 
@@ -65,7 +65,7 @@ public enum ActionKind: String, CaseIterable, Sendable, Identifiable {
         case .media: "Play, pause and skip on the Mac."
         case .macShortcut: "Runs a shortcut from the Shortcuts app on the Mac."
         case .typeText: "Types text into the app in front. Asks first."
-        case .sequence: "Runs several actions in order, with pauses."
+        case .sequence: "Runs several steps in order: keys, typing, pauses and questions."
         }
     }
 
@@ -139,6 +139,17 @@ public enum ActionLibrary {
     /// (`ActionKind.allCases`).
     public static func sections(frontBundleID: String?, frontAppName: String?) -> [Section] {
         var sections: [Section] = []
+        // Ready-made Actions (§6): the front app's, then the Mac's.
+        func recipePreset(_ recipe: ActionRecipe) -> ActionPreset {
+            ActionPreset(id: "recipe." + recipe.id, title: recipe.title, glyphName: recipe.glyphName, action: recipe.action)
+        }
+        if let frontBundleID {
+            let recipes = ActionRecipes.recipes(for: frontBundleID).map(recipePreset)
+            if !recipes.isEmpty {
+                sections.append(Section(id: "actions", title: "Actions for \(frontAppName ?? "this app")", presets: recipes))
+            }
+        }
+        sections.append(Section(id: "macActions", title: "Mac Actions", presets: ActionRecipes.mac.map(recipePreset)))
         if let frontBundleID {
             let curated = CuratedShortcuts.bindings(for: frontBundleID).map { binding in
                 ActionPreset(
@@ -269,6 +280,9 @@ extension ActionValidation.Issue {
         case .nestedSequence: "A sequence can’t contain another sequence."
         case .badDelay: "Pauses are 0 to \(ActionLimits.maxDelayMilliseconds / 1000) seconds."
         case .totalDelayTooLong: "Pauses add up to more than \(ActionLimits.maxTotalDelayMilliseconds / 1000) seconds."
+        case .badPrompt: "Type the question to ask, in up to \(AskMeStep.maxPromptLength) characters."
+        case .askOnDeviceOnly: "Questions are answered on this device before the Action runs."
+        case .tooManyQuestions: "An Action can ask at most \(AskMeStep.maxQuestions) questions."
         }
     }
 }

@@ -327,7 +327,7 @@ struct ActionFields: View {
         case let .typeText(text):
             TypedTextFields(text: text) { action = .typeText(text: $0) }
         case let .sequence(steps):
-            SequenceEditor(steps: Binding(get: { steps }, set: { action = .sequence(steps: $0) }), apps: apps, frontBundleID: frontBundleID)
+            ActionStepsEditor(steps: Binding(get: { steps }, set: { action = .sequence(steps: $0) }), apps: apps, frontBundleID: frontBundleID)
         case .contextAction:
             Text("Dialog buttons can’t be saved on a key.")
                 .foregroundStyle(PixelHandTheme.ink2)
@@ -437,70 +437,8 @@ private struct MenuPathField: View {
 
 // MARK: - Sequence
 
-/// A sequence's steps: reorder, delete, edit each action, pauses with a
-/// stepper. At most `ActionLimits.maxSequenceSteps`.
-private struct SequenceEditor: View {
-    @Binding var steps: [SequenceStep]
-    let apps: [InstalledAppInfo]
-    let frontBundleID: String?
-
-    private var appsByID: [String: InstalledAppInfo] { InstalledAppInfo.byBundleID(apps) }
-
-    var body: some View {
-        ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-            switch step {
-            case let .run(action):
-                NavigationLink {
-                    Form {
-                        ActionFields(
-                            action: Binding(get: { action }, set: { replace(index, with: .run(action: $0)) }),
-                            apps: apps,
-                            frontBundleID: frontBundleID,
-                            allowsSequence: false
-                        )
-                    }
-                    .navigationTitle("Step \(index + 1)")
-                } label: {
-                    stepLabel(index: index, glyph: DeckGlyphs.glyph(for: action), title: action.summary { appsByID[$0]?.displayName })
-                }
-            case let .delay(milliseconds):
-                Stepper(value: Binding(get: { milliseconds }, set: { replace(index, with: .delay(milliseconds: $0)) }), in: 0...ActionLimits.maxDelayMilliseconds, step: 100) {
-                    stepLabel(index: index, glyph: PixelGlyphs.pause, title: "Wait \(String(format: "%.1f", Double(milliseconds) / 1000)) s")
-                }
-            }
-        }
-        .onMove { steps.move(fromOffsets: $0, toOffset: $1) }
-        .onDelete { steps.remove(atOffsets: $0) }
-        if steps.count < ActionLimits.maxSequenceSteps {
-            Menu {
-                ForEach(ActionKind.allCases.filter { $0 != .sequence }) { kind in
-                    Button(kind.title) { steps.append(.run(action: kind.template(frontBundleID: frontBundleID))) }
-                }
-                Button("Pause") { steps.append(.delay(milliseconds: 500)) }
-            } label: {
-                Label("Add step", systemImage: "plus.circle")
-            }
-        }
-    }
-
-    private func replace(_ index: Int, with step: SequenceStep) {
-        guard steps.indices.contains(index) else { return }
-        steps[index] = step
-    }
-
-    private func stepLabel(index: Int, glyph: GlyphBitmap, title: String) -> some View {
-        HStack(spacing: PixelHandTheme.Space.md) {
-            DotMatrixText(String(format: "%02d", index + 1), pitch: 1.6, label: "Step \(index + 1)")
-                .foregroundStyle(PixelHandTheme.ink3)
-            PHGlyph(glyph: glyph, pitch: PixelPitch.chip)
-                .foregroundStyle(PixelHandTheme.accent)
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(PixelHandTheme.ink)
-                .lineLimit(2)
-        }
-    }
-}
+// An Action's steps are edited by `ActionStepsEditor` (Actions/, §6):
+// add, reorder, delete, Ask me, and Test a step.
 
 /// Typed text (OT-8): what the key types, multi-line, and "Press Return
 /// after" for its trailing line break (`TypedTextEditing`). The text is

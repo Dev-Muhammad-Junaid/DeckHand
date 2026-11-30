@@ -28,12 +28,16 @@ struct ContextChip: View {
     /// The spoken name when `title` is empty (a glyph-only chip such as a
     /// media key).
     var accessibilityTitle: String?
+    /// The UI-test ID (`ph.strip.chip`; the More chip is `ph.chip.more`).
+    var identifier: String = "ph.strip.chip"
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
     /// Build 31 bug 11: the chord shows only with a hardware keyboard.
     @Environment(\.showsShortcutHints) private var showsShortcutHints
+    /// "…, on <Mac>" once 2+ Macs are paired (`DeckKeySpeech`).
+    @Environment(\.deckTargetMacName) private var targetMacName
 
     var body: some View {
         Button(action: action) {
@@ -50,8 +54,8 @@ struct ContextChip: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
         .padding(kind == .defaultAction ? 4 : 0)
         .accessibilityLabel(accessibilityTitle ?? title)
-        .accessibilityValue(chord ?? "")
-        .accessibilityIdentifier("ph.strip.chip")
+        .accessibilityValue(DeckKeySpeech.value(chord: chord, macName: targetMacName))
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder
@@ -141,6 +145,20 @@ extension EnvironmentValues {
     var showsShortcutHints: Bool {
         get { self[ShowsShortcutHintsKey.self] }
         set { self[ShowsShortcutHintsKey.self] = newValue }
+    }
+}
+
+/// The Mac that deck keys and context chips name in their spoken value,
+/// "…, on Studio": set by the shell from `DeckKeySpeech.targetMacName`,
+/// `nil` with a single Mac.
+private struct DeckTargetMacNameKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+extension EnvironmentValues {
+    var deckTargetMacName: String? {
+        get { self[DeckTargetMacNameKey.self] }
+        set { self[DeckTargetMacNameKey.self] = newValue }
     }
 }
 

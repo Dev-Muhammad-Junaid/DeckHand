@@ -154,6 +154,7 @@ final class PixelHandUITests: XCTestCase {
         // Build 30: a Deck tab that isn't there or can't be tapped fails the
         // walk (it used to stop early and pass).
         guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
         sleep(1)
         snap("deck")
         if tapIfExists("ph.deck.pageMenu") {
@@ -337,7 +338,11 @@ final class PixelHandUITests: XCTestCase {
     }
 
     /// OR-06: the right column on iPad (landscape, then portrait):
-    /// collapse to the edge handle, bring it back, and switch Deck | Ask.
+    /// collapse it, bring it back, and switch Deck | Ask. Layout A: in
+    /// landscape the column has no collapse button (swipe its Deck | Ask
+    /// row toward the edge, bring it back with `ph.edge.right`); portrait
+    /// keeps the collapse button and brings it back with the bottom-right
+    /// button (`ph.column.expand`).
     func test13_RightColumn() {
         launch()
         guard connect() else { return }
@@ -351,8 +356,15 @@ final class PixelHandUITests: XCTestCase {
             }
             snap("\(tag)-column-deck")
             if tapIfExists("ph.column.ask") { sleep(1); snap("\(tag)-column-ask") }
-            if tapIfExists("ph.column.collapse") { sleep(1); snap("\(tag)-column-collapsed") }
-            if tapIfExists("ph.column.expand") { sleep(1); snap("\(tag)-column-expanded") }
+            if orientation == .portrait {
+                if tapIfExists("ph.column.collapse") { sleep(1); snap("\(tag)-column-collapsed") }
+                if tapIfExists("ph.column.expand") { sleep(1); snap("\(tag)-column-expanded") }
+            } else {
+                element("ph.column.deck").swipeRight()
+                sleep(1)
+                snap("\(tag)-column-collapsed")
+                if tapIfExists("ph.edge.right") { sleep(1); snap("\(tag)-column-expanded") }
+            }
             tapIfExists("ph.column.deck")
         }
         XCUIDevice.shared.orientation = .portrait
@@ -374,6 +386,7 @@ final class PixelHandUITests: XCTestCase {
         sleep(3)
         snap("mirror-running")
         guard tapIfExists("ph.tab.deck") else { return }
+        showDeckPages()
         sleep(2)
         snap("deck-with-tile")
         for id in ["ph.deck.pin", "ph.deck.edit"] {
@@ -945,6 +958,7 @@ final class PixelHandUITests: XCTestCase {
 
         // The key is on the deck, and running it asks first.
         tapIfExists("ph.tab.deck")
+        showDeckPages()
         sleep(1)
         let key = app.descendants(matching: .any)
             .matching(identifier: "ph.deck.key")
@@ -1159,8 +1173,8 @@ final class PixelHandUITests: XCTestCase {
         sleep(1)
     }
 
-    /// OT-18: the header's compact ⌘K button. In iPad landscape: about 80
-    /// pt wide, 44 tall, centred on the header's line; a tap opens Ask in
+    /// OT-18: the header's compact ⌘K button, "✦ Ask" since layout A. In
+    /// iPad landscape: at most 120 pt wide, 44 tall, centred on the header's line; a tap opens Ask in
     /// the column with its field focused, and the button then reads open;
     /// with Ask back to the deck, ⌘K opens it again.
     func test26_HeaderAskButton() {
@@ -1175,7 +1189,7 @@ final class PixelHandUITests: XCTestCase {
             return
         }
         snap("header-ask-button")
-        XCTAssertLessThanOrEqual(ask.frame.width, 96, "Compact ⌘K button, not a field: \(ask.frame)")
+        XCTAssertLessThanOrEqual(ask.frame.width, 120, "Compact ⌘K button, not a field: \(ask.frame)")
         XCTAssertLessThanOrEqual(abs(ask.frame.height - 44), 1, "44 pt tall: \(ask.frame)")
         let more = element("ph.header.more")
         if more.exists {
@@ -1359,6 +1373,139 @@ final class PixelHandUITests: XCTestCase {
     }
 
     /// Closes the Ask sheet, or returns the right column to the deck.
+    // MARK: - Layout A + C (shell-edges)
+
+    /// Layout A (`08-Deck-Rethink.md` §8), iPad landscape: no sidebar or
+    /// column buttons in the header. Swiping the Macs sidebar toward the
+    /// leading edge hides it and leaves `ph.edge.left`; a tap on it brings
+    /// the sidebar back. Swiping the column's Deck | Ask row toward the
+    /// trailing edge collapses it to `ph.edge.right`; swiping in from that
+    /// handle opens it. Portrait has neither handle.
+    func test40_EdgeHandles() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        snap("edges-landscape")
+        XCTAssertFalse(element("ph.header.sidebar").exists, "No sidebar button in the header")
+        XCTAssertFalse(element("ph.column.collapse").exists, "No column collapse button in landscape")
+
+        let card = element("ph.sidebar.mac")
+        if card.waitForExistence(timeout: 3) {
+            card.swipeLeft()
+            sleep(1)
+            snap("edges-sidebar-hidden")
+        }
+        let left = element("ph.edge.left")
+        if left.waitForExistence(timeout: 3) {
+            XCTAssertGreaterThanOrEqual(left.frame.width, 44, "44 pt touch target: \(left.frame)")
+            XCTAssertLessThan(left.frame.minX, 40, "On the leading edge: \(left.frame)")
+            left.tap()
+            sleep(1)
+            snap("edges-sidebar-shown")
+            XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The left handle opens the Macs sidebar")
+        } else {
+            snap("edges-no-left-handle")
+        }
+
+        let deckSwitch = element("ph.column.deck")
+        if deckSwitch.waitForExistence(timeout: 3) {
+            deckSwitch.swipeRight()
+            sleep(1)
+            snap("edges-column-collapsed")
+            let right = element("ph.edge.right")
+            if right.waitForExistence(timeout: 3) {
+                XCTAssertGreaterThanOrEqual(right.frame.width, 44, "44 pt touch target: \(right.frame)")
+                right.swipeLeft()
+                sleep(1)
+                snap("edges-column-swiped-in")
+                XCTAssertTrue(element("ph.column.deck").waitForExistence(timeout: 3), "Swiping in from the right handle opens the column")
+            } else {
+                XCTFail("Swiping the Deck | Ask row toward the edge should collapse the column")
+            }
+        }
+
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        snap("edges-portrait")
+        XCTAssertFalse(element("ph.edge.left").exists, "No handles in portrait")
+        XCTAssertFalse(element("ph.edge.right").exists, "No handles in portrait")
+    }
+
+    /// Layout C: in iPad landscape with the sidebar hidden, tapping the Mac
+    /// pill opens the Macs sidebar; with it showing, the pill opens My
+    /// Macs. With one Mac the pill has no "Next Mac" action; with two or
+    /// more, a swipe on it switches (recorded as screenshots).
+    func test41_MacPillOpensSidebar() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        let card = element("ph.sidebar.mac")
+        if card.waitForExistence(timeout: 3) {
+            card.swipeLeft()
+            sleep(1)
+        }
+        let pill = element("ph.header.macPill")
+        guard pill.waitForExistence(timeout: 3) else {
+            snap("pill-missing")
+            XCUIDevice.shared.orientation = .portrait
+            return
+        }
+        if element("ph.edge.left").exists {
+            pill.tap()
+            sleep(1)
+            snap("pill-opens-sidebar")
+            XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The pill opens the Macs sidebar")
+        }
+        let macs = app.descendants(matching: .any).matching(identifier: "ph.sidebar.mac").count
+        if macs >= 2 {
+            pill.swipeLeft()
+            sleep(3)
+            snap("pill-swiped-next")
+        } else {
+            pill.swipeLeft()
+            sleep(1)
+            snap("pill-one-mac-no-swipe")
+        }
+        pill.tap()
+        sleep(1)
+        snap("pill-opens-my-macs")
+        dismissSheet()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// The header's "✦ Ask" opens the right column on its Ask tab with the
+    /// field focused, opening the column first when it is collapsed.
+    func test42_AskOpensCollapsedColumn() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        let deckSwitch = element("ph.column.deck")
+        if deckSwitch.waitForExistence(timeout: 3) {
+            deckSwitch.swipeRight()
+            sleep(1)
+        }
+        snap("ask-column-collapsed")
+        let ask = element("ph.ask")
+        guard ask.waitForExistence(timeout: 3) else {
+            snap("ask-missing")
+            XCUIDevice.shared.orientation = .portrait
+            return
+        }
+        XCTAssertEqual(ask.label, "Ask")
+        ask.tap()
+        sleep(1)
+        snap("ask-column-opened")
+        XCTAssertTrue(element("ph.column.ask").waitForExistence(timeout: 3), "Ask opens the column")
+        XCTAssertTrue(element("ph.ask.field").waitForExistence(timeout: 3), "on its Ask tab")
+        closeAsk()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
     private func closeAsk() {
         let deckSwitch = element("ph.column.deck")
         if deckSwitch.exists, deckSwitch.isHittable {
@@ -1959,6 +2106,49 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
+    /// polish33: the `session` id left the toolbar and the Mac panel for
+    /// Settings › Diagnostics (`ph.settings.diagnostics.session`).
+    func test35_SessionIDInDiagnostics() {
+        launch()
+        guard openSettings() else { return }
+        let diagnostics = element("ph.settings.diagnostics")
+        let list = app.collectionViews.firstMatch
+        let session = element("ph.settings.diagnostics.session")
+        for _ in 0..<14 where !(session.exists && session.isHittable) { list.swipeUp() }
+        snap("polish33-diagnostics-session")
+        XCTAssertTrue(diagnostics.exists, "No Diagnostics section")
+        XCTAssertTrue(session.exists, "Settings › Diagnostics doesn't show the session id")
+        dismissSheet()
+    }
+
+    /// polish33: surfaces cross-fade in 0.16 s (no dissolve), and deck keys
+    /// read "…, on <Mac>" only once 2+ Macs are paired. Mid-fade snapshots
+    /// are for the eye; the walk asserts each surface lands.
+    func test36_SurfaceFadeAndKeyMacName() {
+        launch()
+        guard connect() else { return }
+        for (id, name) in [("ph.tab.deck", "deck"), ("ph.tab.screen", "screen"), ("ph.tab.pointer", "pointer")] {
+            guard tapIfExists(id) else { continue }
+            snap("polish33-fade-\(name)-mid")
+            sleep(1)
+            snap("polish33-fade-\(name)-done")
+        }
+        guard tapIfExists("ph.tab.deck") else { return }
+        showDeckPages()
+        sleep(1)
+        let key = element("ph.deck.key")
+        guard key.waitForExistence(timeout: 3) else { return }
+        let value = key.value as? String ?? ""
+        // The sidebar lists nearby unpaired Macs too, so only one listed
+        // Mac proves a single pairing; with more, record the value.
+        let listedMacs = app.descendants(matching: .any).matching(identifier: "ph.sidebar.mac").count
+        if listedMacs == 1 {
+            XCTAssertFalse(value.contains(", on ") || value.hasPrefix("on "), "One Mac, but the key names it (\(value))")
+        } else {
+            XCTContext.runActivity(named: "Deck key value with \(listedMacs) Macs listed: \(value)") { _ in }
+        }
+    }
+
     /// Opens Send / Inbox from the header, or from More when it's folded.
     private func openSendSheet() -> Bool {
         if element("ph.transfer.send").waitForExistence(timeout: 2), element("ph.transfer.send").isHittable {
@@ -2063,6 +2253,411 @@ final class PixelHandUITests: XCTestCase {
 
     /// Taps the field's first character (top-leading, inside the text
     /// inset), which puts the caret at 0.
+    // MARK: - Smart shortcuts (08-Deck-Rethink §1–§5)
+
+    /// The strip: at most 6 app chips, never a Mac key, then "More",
+    /// which opens the Shortcuts sheet with search. Landscape (top) and
+    /// portrait (bottom).
+    func test37_StripEssentialsAndMore() {
+        launch()
+        guard connect() else { return }
+        let macTitles = ["Lock Screen", "Log Out", "Force Quit", "Quit", "Hide"]
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            let strip = element("ph.strip")
+            guard strip.waitForExistence(timeout: 5) else {
+                XCTFail("No strip (\(tag))")
+                continue
+            }
+            snap("strip-\(tag)")
+            let chips = strip.descendants(matching: .any).matching(identifier: "ph.strip.chip").allElementsBoundByIndex
+            // Text-editing chips can follow the app's; the app's are at most 6.
+            let appChips = chips.filter { !["Cut", "Copy", "Paste", "Undo", "Select All"].contains($0.label) }
+            XCTAssertLessThanOrEqual(appChips.count, 6, "More than 6 app chips (\(tag))")
+            for chip in appChips {
+                XCTAssertFalse(macTitles.contains(chip.label), "A Mac or More key is on the strip: \(chip.label) (\(tag))")
+            }
+            let more = element("ph.chip.more")
+            guard more.waitForExistence(timeout: 3) else {
+                XCTFail("No More chip (\(tag))")
+                continue
+            }
+            if !more.isHittable { strip.swipeLeft() }
+            more.tap()
+            let sheet = element("ph.apps.shortcuts")
+            XCTAssertTrue(sheet.waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 3), "The Shortcuts sheet has no search (\(tag))")
+            snap("more-sheet-\(tag)")
+            if search.exists {
+                search.tap()
+                app.typeText("zzzq")
+                sleep(1)
+                XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "No shortcuts match")).firstMatch.exists,
+                              "Search didn't filter (\(tag))")
+                snap("more-sheet-search-\(tag)")
+            }
+            dismissSheet()
+            sleep(1)
+        }
+    }
+
+    /// The Mac group: the header's ⋯ lists the Mac keys and opens the Mac
+    /// page, the last page, which has Lock Screen.
+    func test38_DeckMacGroup() {
+        launch()
+        guard connect() else { return }
+        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
+        sleep(1)
+        var opened = false
+        if tapIfExists("ph.deck.macMenu") {
+            sleep(1)
+            snap("mac-menu")
+            XCTAssertTrue(app.buttons["Lock Screen"].firstMatch.exists, "The Mac menu has no Lock Screen")
+            opened = tapIfExists("ph.deck.macPage")
+            if !opened { dismissMenu() }
+        }
+        if !opened, tapIfExists("ph.deck.edit") {
+            // Narrow headers keep the Mac group in the edit menu.
+            if tapIfExists("ph.deck.pageMenu") {
+                sleep(1)
+                opened = tapIfExists("ph.deck.macPage")
+                if !opened { dismissMenu() }
+            }
+            tapIfExists("ph.deck.done")
+        }
+        XCTAssertTrue(opened, "Couldn't open the Mac page from a header menu")
+        sleep(1)
+        snap("mac-page")
+        let lock = app.descendants(matching: .any)
+            .matching(identifier: "ph.deck.key")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Lock Screen"))
+            .firstMatch
+        XCTAssertTrue(lock.waitForExistence(timeout: 3), "The Mac page has no Lock Screen key")
+        let dots = app.descendants(matching: .any).matching(identifier: "ph.deck.pageDot").allElementsBoundByIndex
+        if let last = dots.last {
+            XCTAssertEqual(last.label, "Mac", "The Mac page isn't the last page")
+        }
+    }
+
+    /// An app page shows its essentials and a "More" key for the rest,
+    /// which opens the Shortcuts sheet. Portrait and landscape.
+    func test39_DeckAppPageMore() {
+        launch()
+        guard connect() else { return }
+        guard ensureScratchFrontmost() else { return }
+        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            snap("app-page-\(tag)")
+            let more = element("ph.deck.more")
+            guard more.waitForExistence(timeout: 3) else {
+                // An app with 12 or fewer shortcuts has no More key.
+                continue
+            }
+            if !more.isHittable { app.swipeUp() }
+            more.tap()
+            XCTAssertTrue(element("ph.apps.shortcuts").waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
+            snap("app-page-more-\(tag)")
+            dismissSheet()
+            sleep(1)
+        }
+    }
+
+    // MARK: - Actions and the ⌘K palette (actions-palette)
+
+    /// The ⌘K palette (`08-Deck-Rethink.md` §6): "✦ Ask" opens Ask with a
+    /// results list above the field. Typing filters deck keys, Actions,
+    /// menu commands and Mac keys (`ph.palette`, rows `ph.palette.row`);
+    /// a sentence with no strong match puts `ph.palette.ask` on top, and
+    /// Return plans it. A tapped row runs and then shows under Recently run
+    /// for an empty field. Portrait and landscape.
+    func test43_PaletteSearchAndRun() {
+        launch()
+        guard connect() else { return }
+        guard ensureScratchFrontmost() else { return }
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            guard openAsk() else { snap("palette-no-ask-\(tag)"); continue }
+            let field = element("ph.ask.field")
+            guard field.waitForExistence(timeout: 3) else { snap("palette-no-field-\(tag)"); continue }
+            if !hasKeyboardFocus(field) { field.tap() }
+            field.typeText("new tab")
+            sleep(1)
+            snap("palette-new-tab-\(tag)")
+            XCTAssertTrue(element("ph.palette").waitForExistence(timeout: 3), "Typing shows the palette above the field (\(tag))")
+            let row = element("ph.palette.row")
+            if row.waitForExistence(timeout: 2) {
+                XCTAssertLessThan(row.frame.maxY, field.frame.minY + 1, "Results sit above the field (\(tag))")
+                row.tap()
+                sleep(1)
+                snap("palette-ran-\(tag)")
+            }
+            // A sentence: Ask is the top row, and Return plans it.
+            if !hasKeyboardFocus(field) { field.tap() }
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+            field.typeText("open safari and go to apple.com")
+            sleep(1)
+            snap("palette-sentence-\(tag)")
+            let ask = element("ph.palette.ask")
+            if ask.waitForExistence(timeout: 2), let first = app.descendants(matching: .any).matching(identifier: "ph.palette.row").allElementsBoundByIndex.first {
+                XCTAssertLessThan(ask.frame.minY, first.frame.minY, "Ask leads when nothing matches strongly (\(tag))")
+            }
+            field.typeText("\n")
+            sleep(2)
+            snap("palette-planned-\(tag)")
+            XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 5), "Return planned the sentence (\(tag))")
+            _ = tapIfExists("ph.ask.newRequest")
+            sleep(1)
+            snap("palette-recent-\(tag)")
+            closeAsk()
+        }
+    }
+
+    /// Ready-made Actions on an app's Deck page (§6): `ph.actions.suggestions`
+    /// lists them with their steps; `ph.actions.add` puts one on the page
+    /// (it leaves the list). Recorded when the front app has no Actions in
+    /// the library.
+    func test44_ActionSuggestions() {
+        launch()
+        guard connect() else { return }
+        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            let panel = element("ph.actions.suggestions")
+            if !panel.waitForExistence(timeout: 3) { app.swipeUp(); sleep(1) }
+            guard panel.exists else {
+                snap("actions-none-\(tag)")
+                continue
+            }
+            if !panel.isHittable { app.swipeUp(); sleep(1) }
+            snap("actions-suggestions-\(tag)")
+            let rows = app.descendants(matching: .any).matching(identifier: "ph.actions.suggestion").count
+            XCTAssertGreaterThan(rows, 0, "The panel lists Actions (\(tag))")
+            let add = element("ph.actions.add")
+            if add.exists, add.isHittable {
+                let label = add.label
+                add.tap()
+                sleep(1)
+                snap("actions-added-\(tag)")
+                XCTAssertFalse(app.buttons[label].exists && app.buttons[label].isHittable, "An added Action leaves the list (\(tag))")
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// "Ask me" (§6): a plan with a question shows `ph.askme.sheet` before
+    /// anything runs. Cancel stops it; answering and Run types the answer.
+    func test45_AskMeSheet() {
+        launch()
+        guard connect() else { return }
+        guard ensureScratchFrontmost() else { return }
+        guard openAsk() else { return }
+        let field = element("ph.ask.field")
+        guard field.waitForExistence(timeout: 3) else { return }
+        if !hasKeyboardFocus(field) { field.tap() }
+        field.typeText("ask me which word, type it")
+        _ = tapIfExists("ph.ask.submit")
+        sleep(2)
+        snap("askme-plan")
+        guard requireTap("ph.ask.run", "Run") else { return }
+        let sheet = element("ph.askme.sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 3), "The question shows before the plan runs")
+        snap("askme-sheet")
+        _ = tapIfExists("ph.askme.cancel")
+        sleep(1)
+        XCTAssertFalse(element("ph.askme.field").exists, "Cancel closes the question")
+        guard requireTap("ph.ask.run", "Run again") else { return }
+        let answer = element("ph.askme.field")
+        if answer.waitForExistence(timeout: 3) {
+            answer.typeText("hello")
+            _ = tapIfExists("ph.askme.run")
+            sleep(2)
+            snap("askme-ran")
+        }
+        closeAsk()
+    }
+
+    /// Ask creates Actions (§6): "make a key that …" plans a draft with Save
+    /// as key first. Saved, the key's inspector shows the Action editor's
+    /// steps (`ph.action.step`) and Add step (`ph.action.addStep`).
+    func test46_AskDraftsActionAndEditor() {
+        launch()
+        guard connect() else { return }
+        guard openAsk() else { return }
+        let field = element("ph.ask.field")
+        guard field.waitForExistence(timeout: 3) else { return }
+        if !hasKeyboardFocus(field) { field.tap() }
+        field.typeText("make a key that opens Safari and makes a new tab")
+        _ = tapIfExists("ph.ask.submit")
+        sleep(2)
+        snap("draft-plan")
+        let save = element("ph.ask.saveAsKey")
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "A draft offers Save as key")
+        if save.exists, let run = app.descendants(matching: .any).matching(identifier: "ph.ask.run").allElementsBoundByIndex.first {
+            XCTAssertLessThanOrEqual(save.frame.minX, run.frame.minX, "Save as key comes first in a draft")
+        }
+        guard save.exists else { closeAsk(); return }
+        save.tap()
+        sleep(1)
+        _ = tapIfExists("ph.ask.save")
+        sleep(1)
+        snap("draft-saved")
+        closeAsk()
+        guard tapIfExists("ph.tab.deck") || element("ph.deck.edit").exists else { return }
+        sleep(1)
+        guard tapIfExists("ph.deck.edit") else { return }
+        sleep(1)
+        let key = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Opens Safari")).firstMatch
+        if key.waitForExistence(timeout: 3) {
+            key.tap()
+            sleep(1)
+            snap("action-editor")
+            XCTAssertTrue(element("ph.action.step").waitForExistence(timeout: 3), "The inspector lists the Action's steps")
+            XCTAssertTrue(element("ph.action.addStep").exists, "Add step is there")
+            dismissSheet()
+        } else {
+            snap("action-editor-key-not-found")
+        }
+        _ = tapIfExists("ph.deck.done")
+    }
+
+    // MARK: - Now page (deck-now, 08-Deck-Rethink §7)
+
+    /// The Deck opens on Now since deck-now: show Pages (the Deck as it
+    /// was) for the walks that check its header, pages and keys.
+    private func showDeckPages() {
+        let pages = element("ph.deck.tab.pages")
+        if pages.waitForExistence(timeout: 2), pages.isHittable {
+            pages.tap()
+            sleep(1)
+        }
+    }
+
+    /// Now is the default tab of the Deck surface (portrait) and the
+    /// column (landscape), whose tabs read Now · Pages · Ask. Pages shows
+    /// the Deck as it was.
+    func test47_NowPageDefault() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        if element("ph.tab.deck").exists {
+            guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+            sleep(1)
+        }
+        let now = element("ph.deck.tab.now")
+        XCTAssertTrue(now.waitForExistence(timeout: 3), "No Now tab")
+        XCTAssertTrue(now.isSelected, "The Deck doesn't open on Now")
+        XCTAssertTrue(element("ph.deck.now").waitForExistence(timeout: 3), "The Now page isn't showing")
+        XCTAssertTrue(element("ph.now.habitRow").exists, "Now has no habits row")
+        snap("now-portrait")
+        guard requireTap("ph.deck.tab.pages", "the Pages tab") else { return }
+        sleep(1)
+        XCTAssertFalse(element("ph.deck.now").exists, "Pages still shows Now")
+        snap("pages-portrait")
+        tapIfExists("ph.deck.tab.now")
+        sleep(1)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        if element("ph.column.ask").waitForExistence(timeout: 3) {
+            // The column: Now · Pages · Ask, Ask keeping its ID.
+            XCTAssertTrue(element("ph.deck.tab.now").exists, "The column has no Now tab")
+            XCTAssertTrue(element("ph.deck.tab.pages").exists, "The column has no Pages tab")
+            snap("now-landscape")
+            tapIfExists("ph.column.ask")
+            sleep(1)
+            snap("column-ask")
+            tapIfExists("ph.deck.tab.now")
+            sleep(1)
+            XCTAssertTrue(element("ph.deck.now").waitForExistence(timeout: 3), "Now doesn't come back from Ask")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Long-press › Pin keeps a key in its slot on Now; Unpin lets it go.
+    func test48_NowPinKeepsSlot() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        if element("ph.tab.deck").exists { tapIfExists("ph.tab.deck") }
+        tapIfExists("ph.deck.tab.now")
+        sleep(1)
+        let row = element("ph.now.habitRow")
+        guard row.waitForExistence(timeout: 3) else {
+            XCTFail("Now has no habits row")
+            return
+        }
+        let key = row.descendants(matching: .any).matching(identifier: "ph.deck.key").firstMatch
+        guard key.waitForExistence(timeout: 3) else {
+            snap("now-no-keys")
+            return
+        }
+        let label = key.label
+        key.press(forDuration: 1.0)
+        let pin = app.buttons["Pin"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 3), "Long-press has no Pin")
+        pin.tap()
+        sleep(1)
+        snap("now-pinned")
+        // Away and back: the pinned key is still first.
+        tapIfExists("ph.deck.tab.pages")
+        sleep(1)
+        tapIfExists("ph.deck.tab.now")
+        sleep(1)
+        let again = element("ph.now.habitRow").descendants(matching: .any).matching(identifier: "ph.deck.key").firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 3))
+        XCTAssertEqual(again.label, label, "The pinned key moved")
+        again.press(forDuration: 1.0)
+        let unpin = app.buttons["Unpin"].firstMatch
+        XCTAssertTrue(unpin.waitForExistence(timeout: 3), "A pinned key has no Unpin")
+        unpin.tap()
+        sleep(1)
+        snap("now-unpinned")
+    }
+
+    /// Settings › Deck: "Learn from what I use" and "Clear what Pixel Hand
+    /// learned" (with its confirmation).
+    func test49_SettingsDeckLearning() {
+        launch()
+        guard openSettings() else { return }
+        let list = app.collectionViews.firstMatch
+        let learn = element("ph.settings.deck.learn")
+        for _ in 0..<14 where !(learn.exists && learn.isHittable) { list.swipeUp() }
+        XCTAssertTrue(learn.exists, "Settings has no Learn from what I use")
+        snap("settings-deck")
+        let toggle = app.switches["Learn from what I use"].firstMatch
+        if toggle.exists {
+            toggle.tap()
+            sleep(1)
+            snap("settings-deck-learning-off")
+            toggle.tap()
+            sleep(1)
+        }
+        guard requireTap("ph.settings.deck.clear", "Clear what Pixel Hand learned") else { return }
+        let clear = app.buttons["Clear"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 3), "Clear asks no confirmation")
+        snap("settings-deck-clear-confirm")
+        clear.tap()
+        sleep(1)
+        dismissSheet()
+    }
+
     private func tapFieldStart(_ field: XCUIElement) {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.0)).withOffset(CGVector(dx: 2, dy: 14)).tap()
     }

@@ -362,10 +362,12 @@ struct ActionLibraryTests {
     @Test("The library lists the front app's presets, Mac actions and media keys")
     func sections() {
         let sections = ActionLibrary.sections(frontBundleID: safari, frontAppName: "Safari")
-        #expect(sections.map(\.id) == ["app", "mac", "media"])
-        #expect(sections[0].title == "Safari")
-        #expect(sections[1].presets.count == SystemMacro.allCases.count)
-        #expect(ActionLibrary.sections(frontBundleID: nil, frontAppName: nil).map(\.id) == ["mac", "media"])
+        // Ready-made Actions (08-Deck-Rethink §6) lead: the app's, then the Mac's.
+        #expect(sections.map(\.id) == ["actions", "macActions", "app", "mac", "media"])
+        #expect(sections[0].title == "Actions for Safari")
+        #expect(sections[2].title == "Safari")
+        #expect(sections[3].presets.count == SystemMacro.allCases.count)
+        #expect(ActionLibrary.sections(frontBundleID: nil, frontAppName: nil).map(\.id) == ["macActions", "mac", "media"])
         let filtered = ActionLibrary.filter(sections, query: "mission")
         #expect(filtered.map(\.id) == ["mac"])
         #expect(filtered[0].presets.map(\.title) == ["Mission Control"])

@@ -140,31 +140,15 @@ extension DeckDocument {
         pages[p].hiddenCuratedIDs = []
     }
 
-    /// Merges menu-imported bindings into `bundleID`'s page. Skips one
-    /// whose ID is already there, or whose name and keys match a chip
-    /// already shown (custom or curated), so re-importing is idempotent.
-    /// Returns how many were added; stops when the page is full.
+    /// Merges menu-imported bindings into `bundleID`'s page through the
+    /// shelves (`importShortcuts`): Mac keys go to the Mac page, the rest
+    /// land ranked with short labels. Skips one whose ID is already there,
+    /// or whose title and keys match a chip already shown (custom or
+    /// curated), so re-importing is idempotent. Returns how many keys were
+    /// added in all (app page, More and Mac page).
     @discardableResult
     public mutating func importChips(_ incoming: [AppShortcutBinding], for bundleID: String) -> Int {
-        guard !incoming.isEmpty else { return 0 }
-        func fingerprint(_ b: AppShortcutBinding) -> String {
-            "\(b.displayName.lowercased())|\(b.keys.map { $0.lowercased() }.joined(separator: "+"))"
-        }
-        var seen = Set(chipBindings(for: bundleID).map(fingerprint))
-        seen.formUnion(CuratedShortcuts.bindings(for: bundleID).map(fingerprint))
-        var added = 0
-        var pageIndex: Int?
-        for binding in incoming where binding.bundleID == bundleID {
-            let fp = fingerprint(binding)
-            let key = DeckKey(binding: binding)
-            guard !seen.contains(fp), !containsKey(id: key.id), DeckValidation.keyIssues(key).isEmpty else { continue }
-            if pageIndex == nil { pageIndex = ensureAppPage(for: bundleID) }
-            guard let p = pageIndex, pages[p].keys.count < DeckValidation.maxKeysPerPage else { break }
-            seen.insert(fp)
-            pages[p].keys.append(key)
-            added += 1
-        }
-        return added
+        importShortcuts(incoming, for: bundleID).total
     }
 
     // MARK: Helpers

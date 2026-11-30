@@ -25,6 +25,10 @@ final class ConnectionDiagnostics {
 
     /// The Mac of the running session, `nil` without one.
     var macName: String?
+    /// The live connection id's first 8 characters, for matching against
+    /// the Mac's log and spotting a silent session swap. Moved here from
+    /// the control toolbar (04 §9); `nil` without a session.
+    var sessionID: String?
     /// The smoothed round trip to the Mac, in milliseconds.
     var roundTripMs: Int?
     /// Newest first, at most `maxProblems`.
@@ -39,6 +43,7 @@ final class ConnectionDiagnostics {
 
     func sessionEnded() {
         macName = nil
+        sessionID = nil
         roundTripMs = nil
     }
 }

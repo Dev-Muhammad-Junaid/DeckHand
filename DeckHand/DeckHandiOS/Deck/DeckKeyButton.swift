@@ -79,12 +79,22 @@ struct DeckKeyFace {
     let kind: DeckKey.Kind
     let tint: Color?
 
-    init(key: PixelHandCore.DeckKey, apps: [String: InstalledAppInfo], editing: Bool = false) {
-        title = key.label
-        chord = key.action.chordText
+    /// `caption` is the key's menu when another key on the page reads the
+    /// same (`ShortcutLabel`, 08-Deck-Rethink §4): it goes under the name,
+    /// before the chord.
+    init(key: PixelHandCore.DeckKey, apps: [String: InstalledAppInfo], editing: Bool = false, caption: String? = nil) {
+        // Imported keys read without their menu path (§4); a key the user
+        // named keeps its name.
+        title = ShortcutRanking.isHandMade(key) ? key.label : ShortcutLabel.title(key.label, appName: nil)
+        let chordText = key.action.chordText
+        if let caption, !caption.isEmpty {
+            chord = chordText.map { "\(caption) · \($0)" } ?? caption
+        } else {
+            chord = chordText
+        }
         let tintToken = DeckKeyTint(token: key.appearance.tint)
         tint = tintToken.glyphColor
-        switch DeckGlyphs.resolve(key) {
+        switch DeckGlyphs.resolveForDisplay(key) {
         case let .pixel(bitmap):
             glyph = bitmap
             icon = nil
@@ -116,12 +126,14 @@ struct DeckKeyButton: View {
     var onEdit: () -> Void = {}
     /// Edit mode: the remove badge; `nil` hides it.
     var onRemove: (() -> Void)?
+    /// The menu, when another key on the page has the same name.
+    var caption: String?
 
     @State private var tracker = DeliveryTracker()
     @State private var isConfirming = false
 
     var body: some View {
-        let face = DeckKeyFace(key: key, apps: apps, editing: isEditing)
+        let face = DeckKeyFace(key: key, apps: apps, editing: isEditing, caption: caption)
         Group {
             if asRow {
                 DeckKeyRow(title: face.title, glyph: face.glyph, chord: face.chord, delivery: tracker.state, icon: face.icon, tint: face.tint, action: tap)
@@ -161,6 +173,10 @@ struct DeckKeyButton: View {
     private func tap() {
         if isEditing {
             onEdit()
+        } else if key.action.asksQuestions {
+            // "Ask me" (§6): the sheet asks, names where the answer goes,
+            // and is the confirmation; Cancel sends nothing.
+            runAskingFirst()
         } else if key.asksFirst {
             isConfirming = true
         } else {
@@ -170,10 +186,51 @@ struct DeckKeyButton: View {
 
     private func run() {
         GestureHaptic.light.trigger()
+        recordPress()
         let action = key.action
         let sender = sender
         Task { @MainActor in
             await DeliveryTracker.run($tracker) { await sender.sendConfirmed(action) }
+        }
+    }
+
+    private func runAskingFirst() {
+        GestureHaptic.light.trigger()
+        let key = key
+        let sender = sender
+        let apps = apps
+        Task { @MainActor in
+            let outcome = await ActionRunner.run(
+                key.action,
+                title: key.label,
+                confirm: key.confirm,
+                asker: AskMePresenter.shared,
+                sender: sender,
+                appName: { apps[$0]?.displayName },
+                frontApp: TypingTarget.shared.frontApp
+            )
+            if case let .sent(delivery) = outcome {
+                recordPress()
+                await DeliveryTracker.run($tracker) { delivery }
+            }
+        }
+    }
+
+    /// Counts the press for the essentials ranking (08-Deck-Rethink §3),
+    /// on this device only, under the app the key works in. An Action
+    /// counts under the one app its steps work in (§6: used Actions come
+    /// first).
+    private func recordPress() {
+        switch key.action {
+        case let .appShortcut(bundleID, _), let .menuCommand(bundleID, _):
+            ShortcutStore.shared.recordPress(bundleID: bundleID, keyID: key.id)
+        case .sequence:
+            if let bundleID = ActionRunner.usageBundleID(for: key.action) {
+                ShortcutStore.shared.recordPress(bundleID: bundleID, keyID: key.id)
+            }
+        default:
+            // Keys that work anywhere still teach the Now page (§7).
+            NowHabitStore.shared.recordPress(keyID: key.id, bundleID: nil)
         }
     }
 }

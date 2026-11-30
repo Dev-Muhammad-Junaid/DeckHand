@@ -35,6 +35,29 @@ struct PixelTransitionPlanTests {
         }
     }
 
+    @Test("Surface switches cross-fade in 160 ms on every device, Reduce Motion or not")
+    func surfaceSwitchFades() {
+        #expect(PixelTransitionPlan.transition(for: .surfaceSwitch) == nil)
+        for reduceMotion in [false, true] {
+            #expect(PixelTransitionPlan.timing(.surfaceSwitch, reduceMotion: reduceMotion)
+                == PixelTransitionTiming(effect: .fade, duration: 0.16, curve: .easeInOut))
+        }
+    }
+
+    @Test("The pixel effects stay for onboarding, connected, pairing success and Pro unlocked")
+    func bigMomentsKeepPixels() {
+        #expect(PixelTransitionPlan.transition(for: .onboarding) == .dissolve)
+        for moment in [PixelMoment.connected, .pairingSuccess, .proUnlocked] {
+            #expect(PixelTransitionPlan.transition(for: moment) == .powerOn)
+        }
+        for moment in PixelMoment.allCases where moment != .surfaceSwitch {
+            #expect(PixelTransitionPlan.timing(moment, reduceMotion: false).effect == .pixel)
+            #expect(PixelTransitionPlan.timing(moment, reduceMotion: true).effect != .pixel)
+        }
+        // Only the surface switch lost its pixel effect.
+        #expect(PixelMoment.allCases.filter { PixelTransitionPlan.transition(for: $0) == nil } == [.surfaceSwitch])
+    }
+
     @Test("Cells are 8 pt, 6 pt on compact widths")
     func cellSize() {
         #expect(PixelTransitionPlan.dissolveCell(isCompact: false) == 8)

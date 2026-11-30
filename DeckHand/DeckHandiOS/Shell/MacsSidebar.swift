@@ -3,13 +3,17 @@
 //  DeckHandiOS – Shell
 //
 //  The Macs sidebar on wide windows (UX-007 built the list; UX-030 makes it
-//  the switcher): "Macs" in Geist, a glyph button that collapses the
-//  sidebar, then every Mac as a compact card (`CompactMacCard`: a small
+//  the switcher): "Macs" in Geist, then every Mac as a compact card (`CompactMacCard`: a small
 //  tile with the live pixel, the name and one status line), in the same
 //  order as My Macs and ⌘1–⌘4. Tap a Mac to switch to it. The sidebar only
 //  switches Macs, so it is narrow: 176 pt including its 16 pt leading
 //  margin (`LayoutMetrics.sidebarWidth`, OR-04), and the canvas gets the
 //  room. My Macs keeps the full `MacCard`. Board: `v2PadLand` `.side`.
+//
+//  Layout A (`08-Deck-Rethink.md` §8): no hide button any more. The sidebar
+//  opens from the leading edge handle or a tap on the Mac pill, and closes
+//  by swiping it back toward the edge (or VoiceOver's "Hide the Macs
+//  sidebar" action).
 //
 
 import PixelHandCore
@@ -29,10 +33,9 @@ struct MacsSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
-            // OR-05: the hide button leads the row, in the spot the header's
-            // show button takes while the sidebar is hidden.
+            // The title row keeps the header's height, so the first card
+            // lines up with the canvas (layout A: no hide button).
             HStack(spacing: PixelHandTheme.Space.sm) {
-                SidebarToggleButton(sidebarShown: true, action: onCollapse)
                 Text("Macs")
                     .font(.phDisplay())
                     .foregroundStyle(PixelHandTheme.ink)
@@ -77,6 +80,9 @@ struct MacsSidebar: View {
         .padding(.bottom, PixelHandTheme.Space.lg)
         .frame(width: CGFloat(LayoutMetrics.sidebarWidth), alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
+        .contentShape(Rectangle())
+        // Swipe back toward the leading edge to close (layout A).
+        .edgeSwipeOut(.leading, onClose: onCollapse)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Macs")
     }
@@ -217,7 +223,8 @@ struct CompactMacCard: View {
 
 /// The header's compact ⌘K button on wide windows (owner testing, build
 /// 27, OT-18; it replaces the wide "Tell <Mac>…" field): a 44 pt glass
-/// capsule with the Ask glyph and the chord, tooltip "Ask (⌘K)". It opens
+/// capsule reading "✦ Ask" (the Ask glyph and the word; layout A,
+/// `08-Deck-Rethink.md` §8) and the chord, tooltip "Ask (⌘K)". It opens
 /// Ask exactly as the field did (the shell's `openAsk`: the right column,
 /// expanded, else the sheet), and ⌘K still works from a hardware keyboard.
 /// While Ask shows in the column it reads as open; while Ask's field has
@@ -234,14 +241,17 @@ struct AskShortcutButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: PixelHandTheme.Space.sm) {
-                // An icon-only label with a title, so the iPad's ⌘ menu
-                // still lists "Ask ⌘K" with the chord hidden.
+                // "✦ Ask": the glyph and the word. A titled label, so the
+                // iPad's ⌘ menu lists "Ask ⌘K" with the chord hidden.
                 Label {
-                    Text("Ask")
+                    Text(HeaderAskButton.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                 } icon: {
                     PHGlyph(glyph: PixelGlyphs.ask, pitch: PixelPitch.header)
                 }
-                .labelStyle(.iconOnly)
+                .labelStyle(.titleAndIcon)
                 if ShortcutHints.shows(hardwareKeyboard: showsShortcutHints) {
                     Text(HeaderAskButton.chord)
                         .font(.phChord)
@@ -252,7 +262,7 @@ struct AskShortcutButton: View {
             }
             .foregroundStyle(state.isLit ? PixelHandTheme.accent : PixelHandTheme.ink)
             .padding(.horizontal, PixelHandTheme.Space.md)
-            .frame(minWidth: CGFloat(HeaderAskButton.width), minHeight: PixelHandTheme.ControlHeight.standard)
+            .frame(minWidth: CGFloat(HeaderAskButton.compactWidth), minHeight: PixelHandTheme.ControlHeight.standard)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

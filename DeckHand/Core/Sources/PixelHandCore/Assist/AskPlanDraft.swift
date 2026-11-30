@@ -151,9 +151,10 @@ extension AskPlanValidation.Issue {
     /// The step the issue is about, if it's about one.
     public var stepIndex: Int? {
         switch self {
-        case let .badAction(index, _), let .nestedSequence(index), let .dialogPress(index), let .badText(index), let .badDelay(index):
+        case let .badAction(index, _), let .nestedSequence(index), let .dialogPress(index), let .badText(index), let .badDelay(index),
+             let .badQuestion(index):
             index
-        case .empty, .tooManySteps, .totalDelayTooLong:
+        case .empty, .tooManySteps, .totalDelayTooLong, .tooManyQuestions:
             nil
         }
     }

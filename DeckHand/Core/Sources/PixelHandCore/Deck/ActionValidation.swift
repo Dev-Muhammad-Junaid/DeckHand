@@ -63,6 +63,13 @@ public enum ActionValidation {
         /// Typed text with control characters other than Return and Tab
         /// (the Mac would drop them, so the key wouldn't type what it shows).
         case badText
+        /// An "Ask me" step with an empty or over-long question.
+        case badPrompt
+        /// An "Ask me" step outside a stored Action: the device answers
+        /// every question before it sends, so the Mac never gets one.
+        case askOnDeviceOnly
+        /// More than `AskMeStep.maxQuestions` "Ask me" steps.
+        case tooManyQuestions
     }
 
     /// Every problem with `action`; empty when it is valid. With
@@ -116,9 +123,13 @@ public enum ActionValidation {
                     }
                 case let .run(inner):
                     check(inner, storable: storable, inSequence: true, into: &issues)
+                case let .ask(prompt):
+                    if !storable { issues.append(.askOnDeviceOnly) }
+                    if !AskMeStep.isPrompt(prompt) { issues.append(.badPrompt) }
                 }
             }
             if total > ActionLimits.maxTotalDelayMilliseconds { issues.append(.totalDelayTooLong) }
+            if steps.lazy.filter({ $0.askPrompt != nil }).count > AskMeStep.maxQuestions { issues.append(.tooManyQuestions) }
         }
     }
 

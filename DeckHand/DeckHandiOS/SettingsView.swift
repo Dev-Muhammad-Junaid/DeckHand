@@ -30,6 +30,7 @@ struct SettingsView: View {
                     SettingsPointerSection()
                     SettingsCaptureSection()
                     SettingsAppsSection()
+                    SettingsDeckSection() // Now page (deck-now)
                     SettingsAppearanceSection()
                     SettingsConnectionSection()
                     SettingsPairingSection()

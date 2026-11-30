@@ -21,7 +21,7 @@ extension AskPlan {
             case let .action(.appShortcut(bundleID, _)), let .action(.menuCommand(bundleID, _)):
                 if let app, app != bundleID { return nil }
                 app = bundleID
-            case .delay:
+            case .delay, .ask:
                 continue
             default:
                 return nil

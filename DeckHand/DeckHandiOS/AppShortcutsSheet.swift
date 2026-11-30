@@ -4,7 +4,11 @@
 //
 //  Bottom sheet that lists every shortcut bound to a specific macOS app,
 //  lets the user trigger one with a tap, and manage (add / edit / delete)
-//  custom bindings. Shown when the user taps any tile in StreamDeckGridView.
+//  custom bindings. Shown when the user taps any tile in StreamDeckGridView,
+//  and from the strip's "More…" chip (`08-Deck-Rethink.md` §2): every
+//  shortcut grouped by menu, searchable, with short titles and category
+//  glyphs (§4). An import goes through the shelves and says how many keys
+//  went to the app and how many to More.
 //
 
 import SwiftUI
@@ -23,8 +27,21 @@ struct AppShortcutsSheet: View {
     @State private var isAdding = false
     @State private var isImporting = false
     @State private var importBanner: String?
+    @State private var query = ""
 
-    private var bindings: [AppShortcutBinding] { store.bindings(for: app.bundleID) }
+    private var allBindings: [AppShortcutBinding] { store.bindings(for: app.bundleID) }
+
+    /// What the list shows: everything, or what matches the search (title,
+    /// menu or chord).
+    private var bindings: [AppShortcutBinding] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return allBindings }
+        return allBindings.filter { binding in
+            binding.displayName.localizedCaseInsensitiveContains(needle)
+                || (binding.effectiveCategory?.localizedCaseInsensitiveContains(needle) ?? false)
+                || binding.keyGlyphs.localizedCaseInsensitiveContains(needle)
+        }
+    }
 
     /// Per-session expand/collapse state for category sections. Defaults are
     /// set lazily in `isExpanded(_:)` — system-ish categories (Window, Help,
@@ -121,8 +138,14 @@ struct AppShortcutsSheet: View {
                             .padding(.top, 4)
                             .padding(.bottom, 18)
 
-                        if bindings.isEmpty {
+                        if allBindings.isEmpty {
                             emptyState
+                        } else if bindings.isEmpty {
+                            Text("No shortcuts match “\(query)”")
+                                .font(.subheadline)
+                                .foregroundStyle(PixelHandTheme.ink2)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 32)
                         } else {
                             ForEach(sections) { section in
                                 sectionView(section)
@@ -190,15 +213,21 @@ struct AppShortcutsSheet: View {
             }
             .navigationTitle("Shortcuts")
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(app.displayName)’s shortcuts")
         }
+        .accessibilityIdentifier("ph.apps.shortcuts")
         .onReceive(NotificationCenter.default.publisher(for: .appMenuShortcutsImported)) { note in
             guard let bundleID = note.userInfo?["bundleID"] as? String,
                   bundleID == app.bundleID else { return }
-            let added = (note.userInfo?["added"] as? Int) ?? 0
+            let result = ShortcutImportResult(
+                toApp: (note.userInfo?["toApp"] as? Int) ?? 0,
+                toMore: (note.userInfo?["toMore"] as? Int) ?? 0,
+                toMac: (note.userInfo?["toMac"] as? Int) ?? 0
+            )
             let total = (note.userInfo?["total"] as? Int) ?? 0
             isImporting = false
             withAnimation(.easeInOut(duration: 0.25)) {
-                importBanner = messageForImport(added: added, total: total)
+                importBanner = ShortcutImportCopy.banner(result, found: total, appName: app.displayName)
             }
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
@@ -233,6 +262,7 @@ struct AppShortcutsSheet: View {
                     ForEach(section.bindings) { binding in
                         ShortcutCard(
                             binding: binding,
+                            appName: app.displayName,
                             colorScheme: colorScheme,
                             useShortName: useShortNames,
                             onTap: { trigger(binding) },
@@ -300,7 +330,7 @@ struct AppShortcutsSheet: View {
                 Text(app.displayName)
                     .font(.system(.headline, design: .rounded))
                     .foregroundStyle(Color.primary)
-                Text(bindings.isEmpty ? "No shortcuts yet" : "\(bindings.count) shortcut\(bindings.count == 1 ? "" : "s")")
+                Text(allBindings.isEmpty ? "No shortcuts yet" : "\(allBindings.count) shortcut\(allBindings.count == 1 ? "" : "s")")
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(Color.secondary)
             }
@@ -391,22 +421,14 @@ struct AppShortcutsSheet: View {
         }
         Task { await sender.requestMenuShortcuts(bundleID: app.bundleID) }
     }
-
-    private func messageForImport(added: Int, total: Int) -> String {
-        if total == 0 {
-            return "No shortcuts found. Make sure \(app.displayName) is installed and try again."
-        }
-        if added == 0 {
-            return "Already up to date — \(total) shortcut\(total == 1 ? "" : "s") matched."
-        }
-        return "Imported \(added) new shortcut\(added == 1 ? "" : "s") from \(app.displayName)."
-    }
 }
 
 // MARK: - Shortcut card
 
 private struct ShortcutCard: View {
     let binding: AppShortcutBinding
+    /// Stripped from titles ("Quit WhatsApp" → "Quit", §4).
+    let appName: String
     let colorScheme: ColorScheme
     /// When `true`, renders `binding.shortDisplayName` — strips the leading
     /// `Category › ` prefix because the category is already shown as the
@@ -419,16 +441,20 @@ private struct ShortcutCard: View {
     @State private var isPressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// In a menu's section: the short title (no path, no app name). In
+    /// "My shortcuts": the name the user gave it.
     private var label: String {
-        useShortName ? binding.shortDisplayName : binding.displayName
+        useShortName ? ShortcutLabel.title(binding.displayName, appName: appName) : binding.displayName
+    }
+
+    private var glyph: GlyphBitmap {
+        ShortcutLabel.make(displayName: binding.displayName, menu: binding.effectiveCategory, appName: appName).glyph
     }
 
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 10) {
-                Image(systemName: binding.sfSymbol)
-                    .font(.system(size: 15, weight: .regular))
-                    .symbolRenderingMode(.hierarchical)
+                PHGlyph(glyph: glyph, pitch: PixelPitch.chip)
                     .foregroundStyle(PixelHandTheme.accent)
                     .frame(width: 22, height: 22)
                     .accessibilityHidden(true)

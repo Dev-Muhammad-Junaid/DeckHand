@@ -93,7 +93,7 @@ public enum Action: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-/// One step of a `sequence`: an action, or a pause.
+/// One step of a `sequence`: an action, a pause, or a question.
 public enum SequenceStep: Codable, Sendable, Equatable, Hashable {
     /// Run `action`. Never a `sequence` (refused when decoding, and by
     /// `ActionValidation`).
@@ -101,17 +101,33 @@ public enum SequenceStep: Codable, Sendable, Equatable, Hashable {
     /// Wait `milliseconds` before the next step, at most
     /// `ActionLimits.maxDelayMilliseconds`.
     case delay(milliseconds: Int)
+    /// "Ask me" (08-Deck-Rethink §6): the device shows a small text field
+    /// with `prompt` before the Action runs, and the answer is typed by
+    /// the next `typeText` step that holds `AskMeStep.answerToken`, or
+    /// typed right after this step when none does (`AskMeStep.resolve`).
+    /// Device only: the device resolves every question before anything is
+    /// sent, so a sequence on the wire never holds one
+    /// (`ActionValidation.Issue.askOnDeviceOnly`) and the protocol is
+    /// unchanged.
+    case ask(prompt: String)
 
     public var action: Action? {
         if case let .run(action) = self { return action }
         return nil
     }
 
+    /// The question, for an "Ask me" step.
+    public var askPrompt: String? {
+        if case let .ask(prompt) = self { return prompt }
+        return nil
+    }
+
     // Synthesised coding, except that a nested sequence is refused before
     // it is decoded, so the decoder's depth stays bounded.
-    private enum CodingKeys: String, CodingKey { case run, delay }
+    private enum CodingKeys: String, CodingKey { case run, delay, ask }
     private enum RunKeys: String, CodingKey { case action }
     private enum DelayKeys: String, CodingKey { case milliseconds }
+    private enum AskKeys: String, CodingKey { case prompt }
     private struct AnyKey: CodingKey {
         var stringValue: String
         var intValue: Int? { nil }
@@ -135,6 +151,9 @@ public enum SequenceStep: Codable, Sendable, Equatable, Hashable {
         case .delay:
             let delay = try container.nestedContainer(keyedBy: DelayKeys.self, forKey: .delay)
             self = .delay(milliseconds: try delay.decode(Int.self, forKey: .milliseconds))
+        case .ask:
+            let ask = try container.nestedContainer(keyedBy: AskKeys.self, forKey: .ask)
+            self = .ask(prompt: try ask.decodeIfPresent(String.self, forKey: .prompt) ?? "")
         }
     }
 
@@ -147,6 +166,9 @@ public enum SequenceStep: Codable, Sendable, Equatable, Hashable {
         case let .delay(milliseconds):
             var delay = container.nestedContainer(keyedBy: DelayKeys.self, forKey: .delay)
             try delay.encode(milliseconds, forKey: .milliseconds)
+        case let .ask(prompt):
+            var ask = container.nestedContainer(keyedBy: AskKeys.self, forKey: .ask)
+            try ask.encode(prompt, forKey: .prompt)
         }
     }
 }
@@ -159,7 +181,7 @@ extension Action {
     public var typesText: Bool {
         switch self {
         case .typeText: true
-        case let .sequence(steps): steps.contains { $0.action?.typesText ?? false }
+        case let .sequence(steps): steps.contains { $0.askPrompt != nil || ($0.action?.typesText ?? false) }
         default: false
         }
     }
@@ -174,6 +196,15 @@ extension Action {
         default: false
         }
     }
+
+    /// The "Ask me" questions this asks before it runs, in order.
+    public var askPrompts: [String] {
+        guard case let .sequence(steps) = self else { return [] }
+        return steps.compactMap(\.askPrompt)
+    }
+
+    /// Whether running this shows "Ask me" questions on the device first.
+    public var asksQuestions: Bool { !askPrompts.isEmpty }
 }
 
 extension DeckKey {
