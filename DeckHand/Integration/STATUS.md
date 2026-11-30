@@ -3061,4 +3061,48 @@ Air 11" (M3) was installed and launched.
 Still open from build 32: the iPhone Live panel has no Accept (Tab)
 (`test22`, P2).
 
-Status: BUILT (build 33) — 1 bug so far; walks and owner re-check pending
+### Simulator walks (build 33) — 2026-12-01
+
+Only the walks that send nothing to the Mac; the owner was using it.
+**iPad Pro 11" (full screen): 21 / 30 pass. iPhone 17 Pro: 20 / 30
+pass.** Most failures look like walks that didn't follow the deck
+redesign. Triage below; the screenshots are on the Mac.
+
+**Walk mismatches (no app bug seen)**
+- **iPad: no Deck tab.** `test38`, `test39` and `test44` look for
+  `ph.tab.deck`, but the iPad's column is now Now · Pages · Ask. The walk
+  helpers need deck-now's IDs.
+- **iPhone: Deck tab "not hittable".** `test38`, `test39`, `test44`,
+  `test47` and `test48` report the Deck tab at (213, 782, 95 × 54) as not
+  hittable. By hand in the same simulator, a tap on Deck works and opens
+  Now · Pages. That's XCTest hit-testing (perhaps an invisible overlay over
+  the tab bar), so it's worth a look at the tab bar's hit area.
+- **`test35`, Diagnostics session id.** The capture shows "Session
+  5d1e720a" in Settings › Diagnostics, but the assertion still fails. Check
+  the label or value it expects.
+- **`test32`:** the zero-window-frame centring check, as in build 32. The
+  sheet survives rotation.
+
+**To check (could be app bugs)**
+- **Mac pill and left handle (iPad, `test40` and `test41`).** Tapping the
+  pill opens a "My Macs" sheet (the Mac card, Add another Mac,
+  Disconnect), not the Macs sidebar that shell-edges describes. The left
+  handle's assertion fails too.
+- **Settings › Deck (`test49`, both devices).** The walk finds the DECK
+  section header at the bottom, but no "Clear what Pixel Hand learned"
+  (iPad and iPhone) or "Learn from what I use" (iPhone). Either the rows
+  aren't there or the walk doesn't scroll to them.
+- **The strip's "More…" (`test37`).** The chip (`ph.chip.more`, "More
+  shortcuts for Claude") isn't hittable on either device. On iPhone, search
+  didn't filter in landscape.
+- **iPhone, swiping the Deck | Ask row toward the edge (`test40`)** doesn't
+  collapse the column.
+- **Still open from build 32:** the iPhone Live panel has no Accept (Tab)
+  (`test22`, P2).
+
+**Not run (they act on the Mac; need it free):** `test31` (secure
+entry), `test33` (app search), `test43` (palette run), `test45` (Ask me),
+`test46` (opens Safari), and the live-sync walks.
+
+Status: BUILT (build 33) — 1 bug confirmed, 4 to check, walk fixes needed; Mac walks and owner re-check pending
+\n
