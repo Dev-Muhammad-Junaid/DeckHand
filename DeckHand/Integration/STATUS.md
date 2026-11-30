@@ -3104,4 +3104,78 @@ redesign. Triage below; the screenshots are on the Mac.
 entry), `test33` (app search), `test43` (palette run), `test45` (Ask me),
 `test46` (opens Safari), and the live-sync walks.
 
-Status: BUILT (build 33) — 1 bug confirmed, 4 to check, walk fixes needed; Mac walks and owner re-check pending
+### Mac walks (build 33) — 2026-12-01, owner gave the Mac
+
+Scratch TextEdit in front before each batch, and reset before each
+live-sync walk; `PH_QA_LIVE_SYNC=1`. Order:
+1. the Mac walks;
+2. Ask me;
+3. type on the Mac;
+4. edit from the iPad;
+5. the walks that open apps;
+6. secure entry, last.
+
+`test19` opened Mission Control, `test33` opened Finder, and `test43` and
+`test46` ran a new tab and saved a Safari key. Typing went only to the
+TextEdit scratch document, or to the QA password dialog in `test31`.
+
+| Walk | iPad Pro 11" (full screen) | iPhone 17 Pro |
+|---|---|---|
+| `test04`, `18`, `19`, `21`, `27` (joystick) | pass | pass |
+| `test05` | Deck tab missing (walk, Now · Pages · Ask) | Deck tab "not hittable" (walk) |
+| `test16` | pass | Screen tab "not hittable" in landscape (walk, as `test05`) |
+| `test20` | pass | panel already at the 360 pt minimum (walk state) |
+| `test29` Accept ⇥ | the Tab reached the Mac, but the field never showed it (see below) | blind: Claude was in front, not checked |
+| `test45` Ask me | **pass** | **pass** |
+| `test28` type on the Mac | blind: Claude was in front, not checked | **pass** |
+| `test30` edit from the iPad | **fail** (bug B) | **fail** (bug B) |
+| `test33` dock app search | **pass** | **pass** |
+| `test43` ⌘K palette | **fail:** "Return planned the sentence" (portrait and landscape) | **pass** |
+| `test46` Ask drafts an Action | **fail:** the inspector has no steps and no Add step | **pass** |
+| `test31` secure entry | **pass** | **pass** |
+
+**Secure entry (build 31 bug 1, P1): verified on both simulators.**
+- **Setup:** a real macOS hidden-text field, a QA dialog in TextEdit.
+- **Typing:** "PhQa-s3cret" showed as "Secure entry, 11 characters", and
+  nothing in the app's tree contained it.
+- **Clean up:** Backspace cleared it, and the dialog came back empty.
+- **Still needs the owner's real iPad:** the lock screen, the System
+  Settings password box, and the suggestion bar (which is outside the
+  app's tree).
+
+**Bugs**
+- **B (P2, likely): a tap at the top of the Live field lands on the
+  second line.** In `test30` on both devices, a tap at the field's start
+  and "pixel hand", then a tap at the start and "X", produced:
+
+  ```
+  Pixel Hand QA scratch: pixel Xhandtyping from the UI walk lands here.
+  ```
+
+  The walk expected "Xpixel handPixel Hand QA scratch: …".
+  - The iPad field and TextEdit agree exactly, so the sync is right. The
+    caret is wrong: both edits went to the start of the field's second
+    line ("typing…").
+  - The first line seems to be scrolled out of view, like the owner's
+    build 31 "first line clipped" (bug 2). The owner's hand test on build
+    31 (AB at the very start) passed, so this may only happen with a short
+    document that wraps.
+- **C (P2?): the iPad Action editor.** `test46` on iPad: the saved
+  Action key's inspector doesn't list its steps, and has no Add step. It
+  passes on iPhone.
+- **D (P3?): the iPad ⌘K palette.** `test43` on iPad: Return in the
+  palette's Ask field didn't plan the sentence. It passes on iPhone.
+- **E: Accept ⇥ display (iPad, `test29`).** The Tab is typed on the Mac,
+  but the field didn't show the Mac's text after it within the wait.
+- **Still open:** the iPhone Live panel has no Accept (Tab) (`test22`,
+  P2), and the four items to check from the simulator walks above.
+
+**Walk notes:**
+- The Claude desktop app came to the front during two live-sync walks.
+  The walks correctly went blind and typed nothing.
+- `test05` and `test16` need deck-now's tab IDs, or a fix to the iPhone
+  tab bar's hit area.
+- `test20` should reset the remembered panel width first.
+
+Status: BUILT (build 33) — 3 bugs (B, C, D) + 1 from build 32 + 4 to check; owner re-check pending
+
