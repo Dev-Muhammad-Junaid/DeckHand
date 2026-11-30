@@ -476,17 +476,44 @@ struct TypePanel: View {
     /// and close sit beside it. Hidden in Live with the numpad on, but
     /// kept in the tree.
     private var fieldColumn: some View {
-        HStack(spacing: PixelHandTheme.Space.xs) {
-            if !layout.showsHeader { gripHandle }
-            // No header (iPhone landscape, keyboard up): the target chip
-            // comes with the grip, so the app (and the loupe's button) is
-            // still shown once (build 27 bug 5, VQ-105).
-            if layout.targetPlace == .fieldRow { targetChip(showsName: false) }
+        // No header (iPhone landscape, keyboard up): the field's row
+        // carries the grip, the compact Live │ Compose toggle (b34: else
+        // Compose couldn't get back to Accept), the target chip (so the
+        // app, and the loupe's button, still shows once; build 27 bug 5,
+        // VQ-105) and close. Columns from `TypePanelLayout.fieldRowColumns`;
+        // the last one (close) trails the field.
+        let columns = layout.fieldRowColumns
+        let leading = Array(columns.dropLast().enumerated())
+        return HStack(spacing: CGFloat(TypePanelLayout.fieldRowSpacing)) {
+            ForEach(leading, id: \.offset) { item in
+                fieldRowColumn(item.element)
+            }
             field
-            if !layout.showsHeader { closeButton }
+            if let trailing = columns.last {
+                fieldRowColumn(trailing)
+            }
         }
         .opacity(layout.shows(.field) ? 1 : 0)
         .allowsHitTesting(layout.shows(.field))
+    }
+
+    /// One column of the field row's controls, stacked.
+    private func fieldRowColumn(_ column: [TypePanelLayout.FieldRowControl]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(column, id: \.self) { control in
+                fieldRowControl(control)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func fieldRowControl(_ control: TypePanelLayout.FieldRowControl) -> some View {
+        switch control {
+        case .grip: gripHandle
+        case .mode: CompactModeSwitch(mode: $model.mode)
+        case .target: targetChip(showsName: false)
+        case .close: closeButton
+        }
     }
 
     private var field: some View {
@@ -1070,6 +1097,38 @@ private struct ModeSwitch: View {
         .background(PixelHandTheme.fill, in: Capsule())
         .fixedSize()
         .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
+    }
+}
+
+/// The Live │ Compose switch when there's no header (b34-typepanel): one
+/// capsule naming the mode, filled like the header switch's selected
+/// segment; a tap switches to the other mode.
+private struct CompactModeSwitch: View {
+    @Binding var mode: TypeMode
+
+    var body: some View {
+        Button {
+            GestureHaptic.selection.trigger()
+            mode = mode.other
+        } label: {
+            Text(mode.title)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                // Never "Com…" (build 31 bug 10).
+                .fixedSize()
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, PixelHandTheme.Space.sm)
+                .frame(minWidth: 40, minHeight: 32)
+                .background(Capsule().fill(PixelHandTheme.accent))
+                .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .phosphorFocusable(cornerRadius: 16)
+        .accessibilityLabel("Mode")
+        .accessibilityValue(mode.title)
+        .accessibilityHint(mode.compactToggleHint)
+        .accessibilityIdentifier("ph.type.mode.toggle")
     }
 }
 
