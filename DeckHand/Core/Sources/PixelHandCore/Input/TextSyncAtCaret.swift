@@ -69,15 +69,38 @@ public enum TextEngineLimits {
     /// with nothing to say.
     public static func note(for state: FocusedTextState?, app: String) -> String? {
         guard let state, state.readable.isReadable, state.window != nil else { return nil }
-        let engine: String? = switch state.engine {
+        return note(Facts(state), app: app)
+    }
+
+    /// What the note depends on, without the text (the iPad's model
+    /// publishes this, not every keystroke's state).
+    public struct Facts: Sendable, Hashable {
+        public var engine: TextEngine
+        public var canSetSelection: Bool
+        public var canEdit: Bool
+
+        public init(engine: TextEngine, canSetSelection: Bool, canEdit: Bool) {
+            self.engine = engine
+            self.canSetSelection = canSetSelection
+            self.canEdit = canEdit
+        }
+
+        public init(_ state: FocusedTextState) {
+            self.init(engine: state.engine, canSetSelection: state.canSetSelection, canEdit: state.canEdit)
+        }
+    }
+
+    /// The note for a synced field with these `facts`.
+    public static func note(_ facts: Facts, app: String) -> String? {
+        let engine: String? = switch facts.engine {
         case .native: nil
         case .webKit: "Web text from \(app), allowed on your Mac."
         case .electron: "\(app)'s text, allowed on your Mac."
         }
         let limit: String?
-        if state.typesAtCaret {
+        if !facts.canEdit {
             limit = "Here typing goes in at the Mac's caret: move it with the arrows or the joystick. Tapping elsewhere in the field doesn't move it."
-        } else if !state.canSetSelection {
+        } else if !facts.canSetSelection {
             limit = "The Mac moves its caret with arrow keys here, so a tap far away takes a moment."
         } else {
             limit = nil

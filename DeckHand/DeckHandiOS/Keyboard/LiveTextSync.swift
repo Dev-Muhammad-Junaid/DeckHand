@@ -22,6 +22,19 @@
 //  `ControlSessionModel.setLiveTextWanted(_:)`, which sends
 //  `watchFocus(on:wantsText:)`.
 //
+//  Protocol 18 (Phase 2, web and Electron text):
+//  - `webAllow`: when the Mac says `webOff` for an app it can ask about,
+//    the status's explanation offers **Allow** (`allowWebText()` sends
+//    `system.allowTextReading`); the Mac's `textReadingAnswer` moves the
+//    flow (Core's `WebTextAllowFlow`). Once allowed, the Mac's next
+//    `textState` is readable and the field syncs like a native one.
+//  - `engineFacts`: what the engine can't do (typing at the Mac's caret,
+//    caret by arrows), for the status's explanation (`TextEngineLimits`).
+//  - UI walks: `-qa.fakeWebText allow|deny` (the walk's `PH_QA_WEB_TEXT`)
+//    fakes the Mac's side: an Electron app ("Claude") whose web text is
+//    off, the Mac's confirmation answering after a moment, then a synced
+//    field typed at the caret. Nothing reaches the real Mac meanwhile.
+//
 
 import Foundation
 import Observation
@@ -56,6 +69,14 @@ final class LiveTextSync {
     /// A short note under the field when an edit didn't land as typed
     /// ("The Mac couldn't move its caret there, so nothing was typed").
     private(set) var note: String?
+    /// Protocol 18: "Web text is off for Claude" with Allow, waiting on the
+    /// Mac, or its answer. `nil` unless the Mac says `webOff`.
+    private(set) var webAllow: WebTextAllowFlow.Offer?
+    /// Protocol 18: the synced field's engine and what it can do (`nil`
+    /// while blind), for the status's explanation.
+    private(set) var engineFacts: TextEngineLimits.Facts?
+    @ObservationIgnored private var allowFlow = WebTextAllowFlow()
+    @ObservationIgnored private var qaWeb: QAFakeWebMac? = QAFakeWebMac.fromLaunchArguments()
 
     @ObservationIgnored private var reconciler = TextSyncReconciler()
     @ObservationIgnored weak var display: LiveTextDisplay?
@@ -84,8 +105,30 @@ final class LiveTextSync {
     // MARK: From the Mac
 
     func receive(_ state: FocusedTextState) {
+        // UI walks: the fake Mac's state stands in for the real one.
+        let state = qaWeb?.replace(state) ?? state
         if readability != state.readable { readability = state.readable }
         run(reconciler.receive(state, now: Self.now()))
+    }
+
+    /// Protocol 18: the Mac's answer about an app's web text.
+    func receive(_ answer: TextReadingAnswer) {
+        allowFlow.receive(answer, now: Self.now())
+        refreshBadge()
+    }
+
+    /// The person tapped Allow: ask the Mac to show this app's web text.
+    func allowWebText() {
+        guard let bundleID = webAllow?.bundleID, allowFlow.request(bundleID, now: Self.now()) else { return }
+        refreshBadge()
+        if let qaWeb {
+            qaWeb.ask(bundleID) { [weak self] answer, state in
+                self?.receive(answer)
+                if let state { self?.receive(state) }
+            }
+            return
+        }
+        Task { [sender] in await sender?.sendAllowTextReading(bundleID) }
     }
 
     func receive(_ result: TextEditResult) {
@@ -126,6 +169,8 @@ final class LiveTextSync {
     /// Watching stopped (Live closed, the panel hidden, disconnected).
     func reset() {
         reconciler.reset()
+        allowFlow.reset()
+        qaWeb?.reset()
         if let pauseReason { reconciler.pause(reason: pauseReason) }
         readability = nil
         outbox.removeAll()
@@ -146,6 +191,10 @@ final class LiveTextSync {
                 }
             case let .sendSelect(selection):
                 enqueue(.select(selection))
+            case let .sendRaw(.text(text)) where text.contains("\n") && confirmReturn != nil:
+                // Typing at the Mac's caret (protocol 18): a Return typed
+                // in the field gets the panel's Return guard, like an edit.
+                confirmReturn? { [weak self] in self?.enqueue(.raw(.text(text))) }
             case let .sendRaw(input):
                 // The Type panel already guarded a Return key press.
                 enqueue(.raw(input))
@@ -171,6 +220,13 @@ final class LiveTextSync {
     private func drain() async {
         while !outbox.isEmpty {
             let item = outbox.removeFirst()
+            if let qaWeb, qaWeb.isActive {
+                // UI walks: the fake Mac takes it; the real Mac never does.
+                if case let .raw(input) = item, let state = qaWeb.type(input) {
+                    receive(state)
+                }
+                continue
+            }
             guard let sender else { continue }
             switch item {
             case let .edit(edit): await sender.sendTextEdit(edit)
@@ -197,8 +253,13 @@ final class LiveTextSync {
         if isPaused != reconciler.isPaused { isPaused = reconciler.isPaused }
         let line = reconciler.note(now: now)?.line
         if note != line { note = line }
+        allowFlow.tick(now: now)
+        let offer = allowFlow.offer(for: reconciler.readability, now: now)
+        if webAllow != offer { webAllow = offer }
+        let facts = reconciler.isSynced ? reconciler.mac.map(TextEngineLimits.Facts.init) : nil
+        if engineFacts != facts { engineFacts = facts }
         badgeRefresh?.cancel()
-        if let deadline = reconciler.nextDeadline(now: now) {
+        if let deadline = [reconciler.nextDeadline(now: now), allowFlow.nextDeadline()].compactMap({ $0 }).min() {
             badgeRefresh = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(max(0.01, deadline - now + 0.005)))
                 guard !Task.isCancelled, let self else { return }

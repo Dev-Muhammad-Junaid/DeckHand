@@ -51,6 +51,7 @@ files=(
   "$app/DeckHandiOS/Network/RemoteHostTester.swift"
   "$app/DeckHandiOS/TrackpadSender.swift"
   "$app/DeckHandiOS/Keyboard/LiveTextSync.swift"
+  "$app/DeckHandiOS/Keyboard/QAFakeWebMac.swift"
   "$app/DeckHandiOS/Keyboard/TypingTarget.swift"
   "$app/DeckHandiOS/Deck/DeckStore.swift"
   "$app/DeckHandiOS/Deck/DeckSurfaceModel.swift"

@@ -7,7 +7,8 @@
 //  `system.displayState`, protocol 3), and the focused text field while
 //  the Type panel's loupe watches it (`system.focusState`, protocol 16),
 //  and its text while the Live field is open (`system.textState`,
-//  `system.textEditResult`, protocol 17).
+//  `system.textEditResult`, protocol 17; `system.textReadingAnswer`,
+//  protocol 18).
 //
 
 import SwiftUI
@@ -30,7 +31,10 @@ extension ControlSessionModel {
             liveText.receive(state)
         case let .textEditResult(result):
             liveText.receive(result)
-        case .run, .switchSpace, .watchFocus:
+        case let .textReadingAnswer(answer):
+            // Protocol 18: the Mac's answer about an app's web text.
+            liveText.receive(answer)
+        case .run, .switchSpace, .watchFocus, .allowTextReading:
             break // remote → Mac only
         }
     }

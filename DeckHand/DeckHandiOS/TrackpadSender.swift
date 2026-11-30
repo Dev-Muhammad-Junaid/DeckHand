@@ -330,6 +330,13 @@ actor TrackpadSender {
         await send(.input(.textSelect(selection: selection)))
     }
 
+    /// Protocol 18: ask the Mac to show an app's web text (its bundle ID,
+    /// from `TextReadability.webOff`). The Mac confirms and answers with
+    /// `system.textReadingAnswer`.
+    func sendAllowTextReading(_ bundleID: String) async {
+        await send(.system(.allowTextReading(app: bundleID)))
+    }
+
     /// Arrow presses the Mac coalesces (the arrow joystick, the blind
     /// trackpad).
     func sendCaretMove(_ move: CaretMove) async {
