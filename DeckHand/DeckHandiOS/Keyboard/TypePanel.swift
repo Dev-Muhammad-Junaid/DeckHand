@@ -1588,7 +1588,7 @@ struct TypePanelHost: View {
             mode: model.presence.mode,
             // Build 31 suggestion: in a synced app the numpad shows a line
             // of the Mac's text above it.
-            liveLine: session.liveText?.isSynced == true
+            liveLine: session.liveText.isSynced
         )
     }
 
