@@ -2929,3 +2929,68 @@ installed first, since build 33 includes everything in build 32. Nothing
 here blocks queuing build 33.
 
 Status: BUILT (build 32) — 0 bugs found so far; walks and owner re-check pending
+
+## Build 33 queued (2026-11-30)
+
+Build 33 is build 32 (with its Mac compile fixes) plus the owner-approved
+deck rethink (`DECISIONS.md` 2026-11-30, `Product/Design/08-Deck-Rethink.md`),
+five lanes merged in this order at `52d7760`:
+
+1. **`LANE-smart-shortcuts.md`:**
+   - Mac keys (Lock, Log Out, Force Quit, Settings…) appear once, in a Mac group, never on app pages or the strip.
+   - At most 6 chips per app, then "More…"; 12 essentials on the app's page, ranked by local usage.
+   - Short labels with a category glyph; import is filtered.
+   - **A one-time cleanup of keys already imported** (moved, never deleted).
+2. **`LANE-shell-edges.md`:**
+   - No sidebar buttons; an edge handle on each side.
+   - Tapping the Mac pill opens the Macs sidebar; with 2+ Macs, swiping the pill switches Macs.
+   - "✦ Ask" opens the column on Ask; portrait keeps the bottom-right button.
+3. **`LANE-polish33.md`:**
+   - The live dot breathes in place and never slides.
+   - Surface switches use a 0.16 s fade.
+   - The scroll step plan; the copy tweaks.
+4. **`LANE-actions-palette.md`:**
+   - A multi-step Action library for about 15 apps, the "Ask me" step and the Action editor.
+   - Ask drafts Actions.
+   - The ⌘K palette lists results above the Ask field.
+5. **`LANE-deck-now.md`:**
+   - The Deck column is Now · Pages · Ask.
+   - Now follows the front app and learned habits, with reason lines and Pin.
+   - Settings › Deck has learning on/off and Clear.
+
+Protocol 17 and deck schema 2, both unchanged. Known gap: the Deck's Scroll
+up/down keys aren't wired to the new scroll repeater yet (needs a new key
+kind; follow-up).
+
+Linux: Core **1666 / 1666 pass** (302 suites); `linux-typecheck/run.sh`
+passes; the UI tests parse, balance and have unique names (new: `test35`–`test49`).
+
+Most likely compile risks (each lane's handoff has the full list):
+- `AskMeSheet` (`withCheckedContinuation` in `@MainActor` methods: wrap the body in `MainActor.assumeIsolated` if needed).
+- The `ShellHeader` pill swipe (`simultaneousGesture(..., including:)`).
+- `LivePixel` (`TimelineView` + `.geometryGroup()`).
+- `DeckSurface` (the Mac menu/section and the `ph.deck.more` ID).
+- `NowPageView` (`ViewBuilder` branches).
+- Memberwise order: `ContextChip(identifier:)`, `MacPill(showsChevron:)`, `DeckKeyButton(caption:)`.
+
+**Mac should do:**
+1. The build and all tests.
+2. Install on the Mac and the iPad (build 33 includes everything in build 32).
+3. Walks on the iPad Pro 11" (portrait and landscape) and the iPhone 17 Pro: `test31` with `PH_QA_SECURE_FIELD=1`, `test32`–`test49`, and the set that sends nothing to the Mac. With the owner's OK to use the Mac: `test18`, `test20`, `test27`–`test30`, and the live-sync checklists.
+4. By hand:
+   - Open the Macs sidebar and the Send sheet: the green dot must not slide.
+   - Switch surfaces on the iPhone: a fade, no pixel noise.
+
+**Owner re-check on the real iPad (can be done on build 33):**
+- Build 31 bugs 1–11.
+- The deck rethink:
+  - WhatsApp, Claude and Chrome pages without Apple › keys.
+  - The 6-chip strip.
+  - Now, and an Action, e.g. Chrome "Copy page link".
+  - The edge handles and the Mac pill.
+
+If there are no P1 or P2 findings, the coordinator publishes the owner's
+review page.
+
+Status: READY FOR MAC BUILD (build 33)
+

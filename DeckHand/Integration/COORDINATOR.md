@@ -2,9 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Deck rethink approved (2026-11-30, DECISIONS.md, `Product/Design/08-Deck-Rethink.md`).** Wave 1 (`polish33`, `smart-shortcuts`, `shell-edges`) is READY and merges cleanly (one `ContextChip` conflict: keep both). **Integration stays at build 32 until the Mac records its results** (the primary's request: the P1 re-check tests build 32 as queued); then merge the three wave 1 lane branches and queue build 33. Wave 2 (`actions-palette`, `deck-now`) is READY too. All five lanes merge clean on local staging (`1ecd2ea`); build 33 = all five.
-
-> **Build 32 queued (2026-11-29):** build 31 plus the secure-entry (P1), owner31-mac and owner31-typepanel lanes, merged in that order. Waiting on the Mac build loop, then the owner's re-check of build 31 bugs 1–11.
+> **Build 33 queued (2026-11-30, `52d7760`):** build 32 (BUILT, 0 bugs) plus the five deck-rethink lanes (smart-shortcuts, shell-edges, polish33, actions-palette, deck-now). Waiting on the Mac build loop, then the walks and the owner's re-check (build 31 bugs 1–11 plus the deck rethink). Follow-up for the next lane: wire the Scroll up/down keys to `DeckScrollRepeater`.
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.
 
@@ -36,7 +34,6 @@ weekly usage limit is close).
 
 
 
-| Deck rethink waves 1 + 2 merged and green, held for build 33 | (coordinator) | local `claude/pixelhand-staging-33` at `411aeae` (not pushed: no permission for a new branch) | after "Mac build results (build 32)": merge the five lane branches into integration (smart-shortcuts, shell-edges, polish33, actions-palette, deck-now) and queue build 33 |
 
 ## Queue (start in order, max 3 running)
 
@@ -322,3 +319,7 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Follow-up for a later lane: the Scroll up/down Deck key isn't wired to polish33's `DeckScrollRepeater` (that needs a new Action kind).
   - Build 32 still has no Mac results.
 - 2026-11-30 06:40 UTC: the Mac pushed build 32 compile fixes (`a8c3ac6`…`0078f7d`), but no results yet. Merged them into local staging (`411aeae`) cleanly; Core 1666/1666 passes and the type check passes.
+- 2026-11-30 19:10 UTC: build 32 BUILT with 0 bugs (`be4800f`; walks and owner re-check pending).
+  - Merged the five deck-rethink lanes into integration from local staging (`52d7760`), in this order: smart-shortcuts, shell-edges, polish33, actions-palette, deck-now. The conflict resolutions and the Mac's build 32 compile fixes are included.
+  - Core 1666/1666 passes; the type check passes; the UI tests parse and balance.
+  - **Build 33 queued.**
