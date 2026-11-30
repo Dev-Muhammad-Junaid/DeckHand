@@ -48,6 +48,9 @@ struct ContentRootView: View {
     /// Right after a switch, a paired Mac allows this device within a beat:
     /// hold the approval card back so the slide isn't covered by it.
     @State private var isSwitchGrace = false
+    /// Build 33 fixes (P3): the Mac whose "Connecting to…" has run past
+    /// `MacInUseNotice.stallLimit`; the toast then says it may be in use.
+    @State private var stalledDeviceID: UUID?
 
     private let switcher = MacSwitcher.shared
 
@@ -208,6 +211,9 @@ struct ContentRootView: View {
             if let notice = switcher.notice {
                 PHToast(message: notice, isFailure: true)
                     .allowsHitTesting(false)
+            } else if let stalled = (dialing ?? reconnecting), stalled.deviceID == stalledDeviceID,
+                      MacInUseNotice.shows(wait: dialing != nil ? .dialing : .reconnecting, seconds: MacInUseNotice.stallLimit, isNearby: stalled.isNearby) {
+                inUseToast(stalled)
             } else if let reconnecting {
                 cancellableToast("Reconnecting to \(reconnecting.name)…")
             } else if let dialing {
@@ -228,6 +234,55 @@ struct ContentRootView: View {
         .animation(.easeOut(duration: 0.2), value: dialing?.deviceID)
         .animation(.easeOut(duration: 0.2), value: reconnecting?.deviceID)
         .animation(.easeOut(duration: 0.2), value: waiting?.deviceID)
+        .animation(.easeOut(duration: 0.2), value: stalledDeviceID)
+        // Build 33 fixes (P3): a dial or reconnect (never the wait for the
+        // network) that runs past the limit for the same Mac marks it
+        // stalled; a new Mac, or the end of the wait, starts over.
+        .task(id: (dialing ?? reconnecting)?.deviceID) {
+            stalledDeviceID = nil
+            guard let id = (dialing ?? reconnecting)?.deviceID else { return }
+            try? await Task.sleep(for: .seconds(MacInUseNotice.stallLimit))
+            guard !Task.isCancelled, switcher.connectingDeviceID == id else { return }
+            stalledDeviceID = id
+        }
+    }
+
+    /// "<Mac> may be in use by another device", with Try again and Cancel
+    /// (build 33 fixes, P3). Same arrangement rules as the connecting toast.
+    @ViewBuilder
+    private func inUseToast(_ listing: MacListing) -> some View {
+        let message = MacInUseNotice.line(macName: listing.name)
+        let retry = Button(MacInUseNotice.retryTitle) {
+            stalledDeviceID = nil
+            switcher.retryConnect(listing.deviceID)
+        }
+        .buttonStyle(.ph(.primary, size: .regular))
+        .accessibilityIdentifier("ph.connect.tryAgain")
+        let toast = PHToast(message: message, pixel: .off, lineLimit: nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(MacInUseNotice.hint)
+            .accessibilityIdentifier("ph.connect.inUse")
+        let stacked = VStack(spacing: PixelHandTheme.Space.sm) {
+            toast
+            HStack(spacing: PixelHandTheme.Space.sm) {
+                retry
+                connectCancel
+            }
+        }
+        .frame(maxWidth: 480)
+        switch ConnectToastPlan.arrangement(band: typeSize.typeBand) {
+        case .stacked:
+            stacked
+        case .inline:
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: PixelHandTheme.Space.sm) {
+                    toast.layoutPriority(1)
+                    retry.fixedSize()
+                    connectCancel.fixedSize()
+                }
+                stacked
+            }
+        }
     }
 
     /// Room for the shell's header row above the toast.

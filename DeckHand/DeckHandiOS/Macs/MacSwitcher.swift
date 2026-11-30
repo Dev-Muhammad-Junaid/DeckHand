@@ -293,6 +293,20 @@ final class MacSwitcher {
         triedLaunchReconnect = true
     }
 
+    /// The in-use toast's Try again (build 33 fixes, P3): drops the dial
+    /// or the reconnect's back-off and dials `deviceID` again now.
+    func retryConnect(_ deviceID: UUID) {
+        launchDialDeviceID = nil
+        redialTask?.cancel()
+        machine.cancelDial()
+        reconnectingDeviceID = nil
+        clearPendingLaunch()
+        if machine.focusedDeviceID == deviceID {
+            machine.ended(deviceID)
+        }
+        request(deviceID)
+    }
+
     /// ⌘1–⌘4.
     func switchToSlot(_ slot: Int) {
         guard let mac = MacRoster.mac(inSlot: slot, of: listings) else { return }
