@@ -694,3 +694,19 @@ private let chrome = "com.google.Chrome"
         #expect(keys == ["allowed", "bundleID", "decidedAt", "name"])
     }
 }
+
+// MARK: - The Mac's words
+
+@Suite struct WebTextPromptCopyTests {
+    @Test("The confirmation names the app, who asks, that passwords stay hidden, and where to change it")
+    func copy() {
+        #expect(WebTextPromptCopy.title(app: "Claude") == "Show Claude's text on your iPad?")
+        #expect(WebTextPromptCopy.title(app: "Claude", device: "Studio iPad") == "Show Claude's text on “Studio iPad”?")
+        let body = WebTextPromptCopy.body(app: "Claude", devices: ["iPad Air"])
+        #expect(body.hasPrefix("iPad Air asks to show the text of Claude's fields"))
+        #expect(body.contains("Password fields stay hidden"))
+        #expect(body.contains("Settings › Privacy"))
+        #expect(WebTextPromptCopy.body(app: "Slack", devices: []).hasPrefix("A device asks"))
+        #expect(WebTextPromptCopy.body(app: "Slack", devices: ["A", "B", "C"]).hasPrefix("A, B and C ask to show"))
+    }
+}

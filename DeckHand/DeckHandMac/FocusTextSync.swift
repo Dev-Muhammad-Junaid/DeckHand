@@ -41,6 +41,12 @@
 //    caret moves dropped, so nothing is typed while the pointer drives
 //    another device. Remotes pause on the same front-app report. When a
 //    real app is back (`frontAppChanged`), it reads again.
+//  - Web and Electron text (protocol 18, Phase 2): read only for apps on
+//    the allow list (`WebTextAccess`), handed to the observer with every
+//    read. A change to the list reads again at once, so Remove (or a
+//    Don't Allow) stops reading that app immediately. An allowed Electron
+//    app gets `AXManualAccessibility` while Live is open; it's released
+//    when the last remote stops wanting text (`ManualAccessibility`).
 //  - Logs name revisions and offsets only (`TextSyncLog`), never text.
 //
 
@@ -90,6 +96,17 @@ final class FocusTextSync {
 
     var isWatching: Bool { !watchers.isEmpty }
 
+    /// What the Mac last reported about its focused field (protocol 18:
+    /// `allowTextReading` may only name the app whose web text is off).
+    var currentReadability: TextReadability? { lastSent?.readable }
+
+    /// The allow list changed (`WebTextAccess`): read again now, so an
+    /// allowed app's text shows and a removed one's stops.
+    func webTextListChanged() {
+        guard isWatching else { return }
+        refresh()
+    }
+
     // MARK: Watching
 
     /// `watchFocus(on:wantsText:)` from `connection`.
@@ -112,6 +129,7 @@ final class FocusTextSync {
 
     func removeConnection(id: UUID) {
         remove(id)
+        WebTextAccess.shared.removeConnection(id: id)
     }
 
     /// The lock changed: send `.locked` at once, or read again.
@@ -144,6 +162,9 @@ final class FocusTextSync {
         guard watchers.removeValue(forKey: id) != nil else { return }
         if watchers.isEmpty {
             observer.stop()
+            // Live closed everywhere: Electron's tree goes back off where
+            // only text sync wanted it (protocol 18).
+            ManualAccessibility.shared.releaseAll(.liveText)
             tracker.reset()
             lastSent = nil
             windowStart = nil
@@ -188,7 +209,7 @@ final class FocusTextSync {
         }
         readSequence += 1
         let sequence = readSequence
-        let result = await observer.read(front: Self.front(), lock: lock, previousStart: windowStart)
+        let result = await observer.read(front: Self.front(), lock: lock, previousStart: windowStart, allowList: WebTextAccess.shared.list)
         // The Mac may have locked while the observer looked.
         if LockPolicy.withholdsText(MacLockMonitor.shared.state) {
             lastSelectionKnown = false
@@ -422,6 +443,9 @@ final class FocusTextSync {
     /// so the observer keeps the last real app.
     private static func front() -> FocusTextObserver.Front? {
         guard FocusReader.frontTransient() == nil, let front = FocusReader.frontmost() else { return nil }
-        return FocusTextObserver.Front(pid: front.pid, name: front.name, bundleID: front.bundleID)
+        return FocusTextObserver.Front(
+            pid: front.pid, name: front.name, bundleID: front.bundleID,
+            isElectron: WebTextPolicy.isElectron(bundleID: front.bundleID, bundlesElectronFramework: ManualAccessibility.bundlesElectron(bundlePath: front.bundlePath))
+        )
     }
 }

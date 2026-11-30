@@ -28,10 +28,12 @@
 //  before any value is read): nothing while the Mac is locked, nothing
 //  under secure event input (`IsSecureEventInputEnabled`, TN2150), never a
 //  password field, the lock screen, an auth prompt (`SecurityAgent`,
-//  Touch ID sheets) or a System Settings text input (build 31 bug 1), never
-//  web or Electron content (`AXWebArea` ancestors; Phase 2), never a
-//  terminal. Text is read as a window of ≤ 1 000 UTF-16 units with
-//  `AXStringForRange`, never `AXValue` of a long field.
+//  Touch ID sheets) or a System Settings text input (build 31 bug 1), web
+//  or Electron content (`AXWebArea` ancestors, Electron apps) only for
+//  apps on the allow list (protocol 18, Phase 2; the web path is in
+//  `FocusTextObserver+Web.swift`), never a terminal. Text is read as a
+//  window of ≤ 1 000 UTF-16 units with `AXStringForRange`, never `AXValue`
+//  of a long field.
 //
 //  Writing: only the selection (`kAXSelectedTextRangeAttribute`, where
 //  settable). The replacement is **typed** by `TypingQueue`; `AXValue` is
@@ -49,6 +51,8 @@ final class FocusTextObserver: @unchecked Sendable {
         let pid: pid_t
         let name: String?
         let bundleID: String?
+        /// The app bundles Electron (or is a known Electron app).
+        var isElectron = false
     }
 
     /// One reading of the focused field.
@@ -63,11 +67,11 @@ final class FocusTextObserver: @unchecked Sendable {
         var selectionKnown = true
     }
 
-    private static let messagingTimeout: Float = 0.1
+    static let messagingTimeout: Float = 0.1
     private static let maxAncestors = 40
     /// `AXValue` is read only for fields up to this long; longer ones by
     /// range (`RD` §5, huge fields).
-    private static let maxValueRead = 20_000
+    static let maxValueRead = 20_000
 
     /// Called on the observer's thread, paced to 30 a second.
     var onChange: (@Sendable () -> Void)?
@@ -84,6 +88,10 @@ final class FocusTextObserver: @unchecked Sendable {
     private var lastElement: AXUIElement?
     private var lastElementInWeb = false
     private var activationToken: NSObjectProtocol?
+    /// The last web reading's whole text (markers path), keyed by element:
+    /// `span` answers from it, since `AXStringForRange` doesn't work on a
+    /// `contenteditable`. Forgotten on stop. Never logged.
+    var lastWebText: (element: AXUIElement, start: Int, units: [UInt16])?
 
     init() {}
 
@@ -117,7 +125,10 @@ final class FocusTextObserver: @unchecked Sendable {
                 // Universal Control, Spotlight…: keep observing the last
                 // real app (build 31, bug 3).
                 guard app?.transientSystemUI == nil else { return }
-                let front = app.map { Front(pid: $0.processIdentifier, name: $0.localizedName, bundleID: $0.bundleIdentifier) }
+                let front = app.map {
+                    Front(pid: $0.processIdentifier, name: $0.localizedName, bundleID: $0.bundleIdentifier,
+                          isElectron: WebTextPolicy.isElectron(bundleID: $0.bundleIdentifier, bundlesElectronFramework: ManualAccessibility.bundlesElectron(bundlePath: $0.bundleURL?.path)))
+                }
                 self.perform { self.follow(front) }
             }
         }
@@ -134,6 +145,7 @@ final class FocusTextObserver: @unchecked Sendable {
             self?.tearDown()
             self?.pacer.reset()
             self?.lastElement = nil
+            self?.lastWebText = nil
         }
     }
 
@@ -158,14 +170,23 @@ final class FocusTextObserver: @unchecked Sendable {
 
     /// One reading of the focused field. `previousStart` keeps the window
     /// still while the caret stays clear of its edges.
-    func read(front: Front?, lock: MacLockState, previousStart: Int?) async -> Reading {
-        await onThread { [self] in self.look(front: front, lock: lock, previousStart: previousStart) }
+    /// `allowList` (protocol 18): web and Electron text is read only for
+    /// the apps it allows.
+    func read(front: Front?, lock: MacLockState, previousStart: Int?, allowList: WebTextAllowList) async -> Reading {
+        await onThread { [self] in self.look(front: front, lock: lock, previousStart: previousStart, allowList: allowList) }
     }
 
     /// `length` units of the field from `start`, as UTF-16.
     func span(_ range: PixelHandCore.TextRange) async -> [UInt16]? {
         await onThread { [self] in
             guard let element = self.focusedElement() else { return nil }
+            if let web = self.lastWebText, CFEqual(web.element, element) {
+                // A web field read by text markers: from that reading.
+                let lower = range.start - web.start
+                let upper = range.end - web.start
+                guard lower >= 0, upper <= web.units.count, lower <= upper else { return nil }
+                return Array(web.units[lower..<upper])
+            }
             return Self.string(element, range: range).map { Array($0.utf16) }
         }
     }
@@ -290,13 +311,22 @@ final class FocusTextObserver: @unchecked Sendable {
 
     // MARK: One look
 
-    private func look(front: Front?, lock: MacLockState, previousStart: Int?) -> Reading {
+    private func look(front: Front?, lock: MacLockState, previousStart: Int?, allowList: WebTextAllowList) -> Reading {
         func unreadable(_ reason: TextReadability, key: UInt64? = nil) -> Reading {
-            Reading(elementKey: key, reading: .init(readable: reason, window: nil, length: 0, selection: .caret(0), canSetSelection: false, canEdit: false), selectionKnown: false)
+            Self.unreadable(reason, key: key)
         }
         // Locked or secure input: no Accessibility at all.
         if lock.isLocked { return unreadable(.locked) }
         if Self.secureInputEnabled() { return unreadable(.secure) }
+
+        // Protocol 18: is this app's web text allowed? An allowed Electron
+        // app needs its tree built (while Live is open; released when
+        // text sync stops or the app is removed from the list).
+        let webText = allowList.permission(for: front?.bundleID)
+        let isElectron = front?.isElectron ?? false
+        if isElectron, webText == .allowed, let front {
+            ManualAccessibility.shared.claim(.liveText, pid: front.pid, bundleID: front.bundleID)
+        }
 
         let element = focusedElement()
         let role = element.flatMap { Self.stringValue($0, kAXRoleAttribute) }
@@ -311,14 +341,25 @@ final class FocusTextObserver: @unchecked Sendable {
         // Secure input may have come on since the check above.
         let secureNow = Self.secureInputEnabled()
         // Role, subrole, owner, labels and web ancestry first: a password
-        // or web field's value is never asked for.
+        // or web field's value is never asked for, nor a web field's of an
+        // app that isn't allowed.
+        let inWeb = element.map(isInWebContent) ?? false
+        let webEditable = (inWeb || isElectron) && webText == .allowed && (element.map(Self.isWebEditable) ?? false)
         let preliminary = TextSyncPolicy.readability(
             lock: lock, secureInput: secureNow, hasFocus: element != nil, axRole: role, axSubrole: subrole,
-            inWebContent: element.map(isInWebContent) ?? false, appName: front?.name, bundleID: front?.bundleID,
+            inWebContent: inWeb, appName: front?.name, bundleID: front?.bundleID,
             characterCount: nil, hasInsertionPointLine: true,
-            ownerBundleID: owner?.bundleID, ownerName: owner?.name, axRoleDescription: roleDescription, labels: labels
+            ownerBundleID: owner?.bundleID, ownerName: owner?.name, axRoleDescription: roleDescription, labels: labels,
+            webText: webText, isElectron: isElectron, isEditable: webEditable
         )
         guard preliminary == .yes, let element else { return unreadable(preliminary, key: key) }
+        if inWeb || isElectron || FocusReading.role(axRole: role, axSubrole: subrole) == .webArea {
+            // Allowed web or Electron text (`FocusTextObserver+Web.swift`).
+            let reading = lookWeb(element, key: key, role: role, engine: WebTextPolicy.engine(isElectron: isElectron), previousStart: previousStart)
+            // Secure input may have come on while it read: drop it all.
+            return Self.secureInputEnabled() ? unreadable(.secure, key: key) : reading
+        }
+        lastWebText = nil
 
         let count = Self.int(element, kAXNumberOfCharactersAttribute)
         let hasLine = Self.int(element, kAXInsertionPointLineNumberAttribute) != nil
@@ -368,6 +409,10 @@ final class FocusTextObserver: @unchecked Sendable {
         ), selectionKnown: selected != nil)
     }
 
+    static func unreadable(_ reason: TextReadability, key: UInt64? = nil) -> Reading {
+        Reading(elementKey: key, reading: .init(readable: reason, window: nil, length: 0, selection: .caret(0), canSetSelection: false, canEdit: false), selectionKnown: false)
+    }
+
     private func focusedElement() -> AXUIElement? {
         let systemWide = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(systemWide, Self.messagingTimeout)
@@ -400,13 +445,14 @@ final class FocusTextObserver: @unchecked Sendable {
         return inWeb
     }
 
-    private static func key(_ element: AXUIElement, pid: pid_t) -> UInt64 {
+    static func key(_ element: AXUIElement, pid: pid_t) -> UInt64 {
         (UInt64(UInt32(bitPattern: pid)) << 32) ^ UInt64(CFHash(element))
     }
 
+
     // MARK: AX helpers
 
-    private static func string(_ element: AXUIElement, range: PixelHandCore.TextRange) -> String? {
+    static func string(_ element: AXUIElement, range: PixelHandCore.TextRange) -> String? {
         var cfRange = CFRange(location: range.start, length: range.length)
         guard let value = AXValueCreate(.cfRange, &cfRange) else { return nil }
         var out: CFTypeRef?
@@ -414,38 +460,38 @@ final class FocusTextObserver: @unchecked Sendable {
         return out as? String
     }
 
-    private static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+    static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
         var ref: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success,
               let ref, CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
         return (ref as! AXUIElement)
     }
 
-    private static func stringValue(_ element: AXUIElement, _ attribute: String) -> String? {
+    static func stringValue(_ element: AXUIElement, _ attribute: String) -> String? {
         var ref: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success else { return nil }
         return ref as? String
     }
 
-    private static func int(_ element: AXUIElement, _ attribute: String) -> Int? {
+    static func int(_ element: AXUIElement, _ attribute: String) -> Int? {
         var ref: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success else { return nil }
         return (ref as? NSNumber)?.intValue
     }
 
-    private static func bool(_ element: AXUIElement, _ attribute: String) -> Bool? {
+    static func bool(_ element: AXUIElement, _ attribute: String) -> Bool? {
         var ref: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success else { return nil }
         return (ref as? NSNumber)?.boolValue
     }
 
-    private static func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool {
+    static func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool {
         var settable: DarwinBoolean = false
         guard AXUIElementIsAttributeSettable(element, attribute as CFString, &settable) == .success else { return false }
         return settable.boolValue
     }
 
-    private static func range(_ element: AXUIElement, _ attribute: String) -> CFRange? {
+    static func range(_ element: AXUIElement, _ attribute: String) -> CFRange? {
         var ref: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success,
               let ref, CFGetTypeID(ref) == AXValueGetTypeID() else { return nil }

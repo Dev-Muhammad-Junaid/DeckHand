@@ -29,6 +29,7 @@ files=(
   "$app/DeckHandMac/LockGate.swift"
   "$app/DeckHandMac/FocusTracker.swift"
   "$app/DeckHandMac/FocusTextSync.swift"
+  "$app/DeckHandMac/WebText/WebTextAccess.swift"
   "$app/DeckHandMac/UI/MenuBarActivity.swift"
   "$app/DeckHandMac/Transfer/MacTransferService.swift"
   "$app/DeckHandMac/Deck/MacShortcutRunner.swift"

@@ -360,3 +360,34 @@ public struct ManualAccessibilityClaims: Sendable, Hashable {
 
     public func holders(of pid: Int32) -> Set<Holder> { holders[pid] ?? [] }
 }
+
+// MARK: - The Mac's words
+
+/// What the Mac's confirmation and its Settings say (protocol 18).
+public enum WebTextPromptCopy {
+    /// "Show Claude's text on your iPad?"
+    public static func title(app: String, device: String? = nil) -> String {
+        "Show \(app)'s text on \(device.map { "“\($0)”" } ?? "your iPad")?"
+    }
+
+    /// The confirmation's body: who asks, what it means, and where to
+    /// change it.
+    public static func body(app: String, devices: [String]) -> String {
+        let who: String = switch devices.count {
+        case 0: "A device"
+        case 1: devices[0]
+        default: devices.dropLast().joined(separator: ", ") + " and " + devices[devices.count - 1]
+        }
+        let verb = devices.count > 1 ? "ask" : "asks"
+        return "\(who) \(verb) to show the text of \(app)'s fields while its Type panel's Live field is open. Password fields stay hidden. You can change this in Pixel Hand's Settings › Privacy."
+    }
+
+    public static let allow = "Allow"
+    public static let deny = "Don't Allow"
+
+    /// Settings › Privacy.
+    public static let settingsTitle = "Show text from web apps"
+    public static let settingsDetail = "Web pages and apps built on web technology (Safari, Claude, Slack, VS Code) share their text with Pixel Hand only when you allow them here or from the iPad. Chrome and other Chromium browsers can't share theirs. Password fields are never read."
+    public static let settingsEmpty = "No apps yet. Tap Allow on the iPad's Type panel when it says web text is off, then confirm here on the Mac."
+    public static let deniedTitle = "Not allowed"
+}

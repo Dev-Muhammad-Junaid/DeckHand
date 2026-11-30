@@ -32,7 +32,12 @@ final class SystemHandler: DomainHandler {
             // and `FocusTextSync` withhold everything while locked.
             FocusTracker.shared.watch(on, wantsText: wantsText, connection: connection)
 
-        case .displayState, .lockState, .focusState, .textState, .textEditResult:
+        case let .allowTextReading(app):
+            // Protocol 18: web text per app. The Mac decides, may show its
+            // confirmation, and answers with `textReadingAnswer`.
+            WebTextAccess.shared.request(app, from: connection)
+
+        case .displayState, .lockState, .focusState, .textState, .textEditResult, .textReadingAnswer:
             break // Mac → remote only
         }
     }

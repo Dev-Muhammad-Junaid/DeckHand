@@ -66,13 +66,11 @@ final class FocusReader: @unchecked Sendable {
     /// Most parents walked looking for an `AXWebArea`.
     private static let maxAncestors = 40
     private static let electronDefaultsKey = "PHFocusElectronAccessibility"
-    private static let manualAccessibility = "AXManualAccessibility"
 
     private let queue = DispatchQueue(label: "com.widgetsflow.pixelhand.focus", qos: .userInitiated)
 
     // Confined to `queue`.
     private var checkedPIDs: Set<pid_t> = []
-    private var manualAccessibilityPIDs: [pid_t: AXUIElement] = [:]
     private var lastElement: AXUIElement?
     private var lastElementInWeb = false
 
@@ -110,11 +108,9 @@ final class FocusReader: @unchecked Sendable {
     /// off where this reader turned it on, and forget cached elements.
     func endWatch() {
         queue.async {
-            for (pid, app) in self.manualAccessibilityPIDs {
-                let result = AXUIElementSetAttributeValue(app, Self.manualAccessibility as CFString, kCFBooleanFalse)
-                DeckHandLog.context.info("Focus: AXManualAccessibility off for pid \(pid, privacy: .public): \(result.rawValue, privacy: .public)")
-            }
-            self.manualAccessibilityPIDs.removeAll()
+            // Shared with live text sync (protocol 18): off only when
+            // neither still needs it (`ManualAccessibility`).
+            ManualAccessibility.shared.releaseAll(.focusGeometry)
             self.checkedPIDs.removeAll()
             self.lastElement = nil
             self.lastElementInWeb = false
@@ -205,18 +201,9 @@ final class FocusReader: @unchecked Sendable {
         guard UserDefaults.standard.object(forKey: Self.electronDefaultsKey) as? Bool ?? true,
               let path = front.bundlePath,
               FileManager.default.fileExists(atPath: path + "/Contents/Frameworks/Electron Framework.framework") else { return }
-        let app = AXUIElementCreateApplication(front.pid)
-        AXUIElementSetMessagingTimeout(app, Self.messagingTimeout)
-        var current: CFTypeRef?
-        if AXUIElementCopyAttributeValue(app, Self.manualAccessibility as CFString, &current) == .success,
-           (current as? NSNumber)?.boolValue == true {
-            return // already on (another assistive tool): leave it alone
-        }
-        let result = AXUIElementSetAttributeValue(app, Self.manualAccessibility as CFString, kCFBooleanTrue)
-        if result == .success {
-            manualAccessibilityPIDs[front.pid] = app
-        }
-        DeckHandLog.context.info("Focus: AXManualAccessibility on for \(front.name ?? "?", privacy: .public): \(result.rawValue, privacy: .public)")
+        // Already on (another assistive tool, or live text sync): left
+        // alone; the shared claims decide (`ManualAccessibility`).
+        ManualAccessibility.shared.claim(.focusGeometry, pid: front.pid, bundleID: front.bundleID)
     }
 
     // MARK: Secure fields
