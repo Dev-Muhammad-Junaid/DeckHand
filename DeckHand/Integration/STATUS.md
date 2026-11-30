@@ -3022,3 +3022,43 @@ If there are no P1 or P2 findings, the coordinator publishes the owner's
 review page.
 
 Status: READY FOR MAC BUILD (build 33)
+
+## Mac build results (build 33) — 2026-12-01
+
+Built from `fa3ee4a` (build 33 at `52d7760` plus the build 32 walk notes)
+on Xcode 27.2, Release, team `DD5AWPLT2V`.
+
+**Build:** the Mac app builds first time. The iOS app needed two fixes,
+one commit each, pushed:
+- `1032f12` `DeckSurface.swift:327`: `pageGlyph` used a `switch` as its
+  value after an `if` statement ("missing return"). It's now
+  `return switch`.
+- `968003d` `AskMeSheet.swift:115`: `Once<T>.resume` sends `T` into
+  `CheckedContinuation.resume(returning:)` ("sending 'value' risks
+  causing data races"). It's now `Once<T: Sendable>`, only ever used with
+  `Bool` and `[String]?`.
+
+The handoff's other compile risks didn't hit: the `ShellHeader` swipe,
+`LivePixel`, `NowPageView`, and the memberwise order.
+
+**Tests**
+- `swift test --package-path DeckHand/Core`: **1666 / 1666 pass** (302 suites).
+- `swift test --scratch-path .build-local`: **480 / 480 pass**.
+- `DeckHandTests` (macOS): **8 / 8 pass**.
+- The UI test target builds.
+
+**Install:** the Mac app was replaced and launched with `open`. The iPad
+Air 11" (M3) was installed and launched.
+
+**Pending:**
+- the simulator walks, starting now with the walks that send nothing to
+  the Mac;
+- the walks that run things on the Mac (`test43`, `test45`, `test46`,
+  `test31`, `test33`, the live-sync walks), once the owner frees the Mac;
+- the owner's real-iPad re-check of build 31 bugs 1–11 and the deck
+  rethink.
+
+Still open from build 32: the iPhone Live panel has no Accept (Tab)
+(`test22`, P2).
+
+Status: BUILT (build 33) — 1 bug so far; walks and owner re-check pending
