@@ -27,6 +27,9 @@ struct KeyInspectorSheet: View {
     @State private var setGlyphName: String
     @State private var pixels: PixelGlyphData
     @State private var isConfirmingDelete = false
+    /// Build 33 bug C: an Action key opens on its steps (fixed for the
+    /// sheet's life, so picking another "Does" doesn't move the section).
+    @State private var actionLeads: Bool
 
     enum GlyphSource: String, CaseIterable, Identifiable {
         case set = "Glyph"
@@ -49,6 +52,7 @@ struct KeyInspectorSheet: View {
         self.onSave = onSave
         self.onDelete = onDelete
         _key = State(initialValue: key)
+        _actionLeads = State(initialValue: KeyInspectorLayout.actionLeads(key.action))
         let resolved = DeckGlyphs.resolve(key)
         var source = GlyphSource.set
         var name = DeckGlyphs.glyph(for: key.action).name
@@ -119,14 +123,18 @@ struct KeyInspectorSheet: View {
                 } footer: {
                     Text(key.asksFirstFootnote)
                 }
-                glyphSection
-                colourSection
-                Section {
-                    ActionFields(action: $key.action, apps: apps, frontBundleID: frontBundleID, allowsSequence: true)
-                } header: {
-                    Text("Action")
-                } footer: {
-                    Text(key.action.summary { appsByID[$0]?.displayName })
+                // Build 33 bug C (iPad `test46`): an Action key's steps
+                // come first. In the iPad's form sheet they were below the
+                // glyph grid, so the inspector opened with no steps and no
+                // Add step in view (`KeyInspectorLayout`).
+                if actionLeads {
+                    actionSection
+                    glyphSection
+                    colourSection
+                } else {
+                    glyphSection
+                    colourSection
+                    actionSection
                 }
                 Section {
                     Toggle("Pin to first row", isOn: $key.pinnedToFirstRow)
@@ -171,6 +179,18 @@ struct KeyInspectorSheet: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    // MARK: Action
+
+    private var actionSection: some View {
+        Section {
+            ActionFields(action: $key.action, apps: apps, frontBundleID: frontBundleID, allowsSequence: true)
+        } header: {
+            Text("Action")
+        } footer: {
+            Text(key.action.summary { appsByID[$0]?.displayName })
+        }
     }
 
     // MARK: Preview

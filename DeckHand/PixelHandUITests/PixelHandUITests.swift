@@ -152,9 +152,9 @@ final class PixelHandUITests: XCTestCase {
         launch()
         guard connect() else { return }
         // Build 30: a Deck tab that isn't there or can't be tapped fails the
-        // walk (it used to stop early and pass).
-        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
-        showDeckPages()
+        // walk (it used to stop early and pass). Build 34: iPhone's Deck
+        // tab, or the iPad's Now · Pages · Ask (`openDeckPages`).
+        guard openDeckPages() else { return }
         sleep(1)
         snap("deck")
         if tapIfExists("ph.deck.pageMenu") {
@@ -654,7 +654,10 @@ final class PixelHandUITests: XCTestCase {
         useFullScreenAppsIfAsked()
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
-        launch()
+        // Build 34: forget the panel's remembered place and width first, so
+        // it opens at its default width with room to narrow (build 33: an
+        // earlier walk had left it at the 360 pt minimum).
+        launch(extraArguments: ["-qa.resetTypePanelPlace", "YES"])
         guard connect() else { return }
         sleep(1)
         guard openTypePanel() else { return }
@@ -1400,6 +1403,11 @@ final class PixelHandUITests: XCTestCase {
             card.swipeLeft()
             sleep(1)
             snap("edges-sidebar-hidden")
+            // Build 34: the swipe must leave the handle (the cards were
+            // hidden from the walks in build 33, so this never ran).
+            XCTAssertTrue(element("ph.edge.left").waitForExistence(timeout: 3), "Swiping the sidebar out didn't leave the left handle")
+        } else if isPad {
+            snap("edges-no-sidebar-card")
         }
         let left = element("ph.edge.left")
         if left.waitForExistence(timeout: 3) {
@@ -1414,7 +1422,13 @@ final class PixelHandUITests: XCTestCase {
         }
 
         let deckSwitch = element("ph.column.deck")
-        if deckSwitch.waitForExistence(timeout: 3) {
+        // Build 34: iPhone landscape (the rail) keeps its column: it holds
+        // the header, so it never collapses (`RightColumnPlan`, rail) and
+        // has no handles. Only windows with handles collapse by a swipe.
+        if !isPad {
+            snap("edges-rail-column-stays")
+            XCTAssertFalse(element("ph.edge.right").exists, "The iPhone rail has no right handle")
+        } else if deckSwitch.waitForExistence(timeout: 3) {
             deckSwitch.swipeRight()
             sleep(1)
             snap("edges-column-collapsed")
@@ -1462,6 +1476,13 @@ final class PixelHandUITests: XCTestCase {
             sleep(1)
             snap("pill-opens-sidebar")
             XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The pill opens the Macs sidebar")
+            XCTAssertFalse(element("ph.edge.left").exists, "The left handle stayed after the pill opened the sidebar")
+            XCTAssertFalse(app.buttons["Add another Mac"].exists, "The pill opened My Macs, not the sidebar")
+        } else if isPad {
+            // Build 34: on iPad landscape the card swipe must hide the
+            // sidebar, or the pill's sidebar path is never checked.
+            snap("pill-sidebar-not-hidden")
+            XCTFail("The Macs sidebar didn't hide, so the pill's sidebar tap wasn't checked")
         }
         let macs = app.descendants(matching: .any).matching(identifier: "ph.sidebar.mac").count
         if macs >= 2 {
@@ -1521,7 +1542,7 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
-    private func launch(onboarded: Bool = true, free: Bool? = nil) {
+    private func launch(onboarded: Bool = true, free: Bool? = nil, extraArguments: [String] = []) {
         app = XCUIApplication()
         let isFree = free ?? (ProcessInfo.processInfo.environment["PH_QA_FREE"] == "1")
         app.launchArguments += [
@@ -1532,7 +1553,7 @@ final class PixelHandUITests: XCTestCase {
             // The arrow joystick's last gesture (`ph.type.joystick.last`)
             // for test27.
             "-qa.exposeJoystick", "YES",
-        ]
+        ] + extraArguments
         app.launch()
         acceptSystemAlerts()
     }
@@ -2120,12 +2141,21 @@ final class PixelHandUITests: XCTestCase {
         launch()
         guard openSettings() else { return }
         let diagnostics = element("ph.settings.diagnostics")
-        let list = app.collectionViews.firstMatch
-        let session = element("ph.settings.diagnostics.session")
-        for _ in 0..<14 where !(session.exists && session.isHittable) { list.swipeUp() }
+        // Build 34: the Section's own `ph.settings.diagnostics` reaches its
+        // rows, so the row can carry that ID instead of
+        // `ph.settings.diagnostics.session`. Match what it shows: the ID,
+        // a label starting "Session", or the 8-character hex id itself.
+        let session = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR label BEGINSWITH %@ OR label MATCHES %@",
+            "ph.settings.diagnostics.session", "Session", "[0-9a-f]{8}"
+        )).firstMatch
+        scrollSettings(to: session)
         snap("polish33-diagnostics-session")
         XCTAssertTrue(diagnostics.exists, "No Diagnostics section")
         XCTAssertTrue(session.exists, "Settings › Diagnostics doesn't show the session id")
+        if session.exists {
+            XCTContext.runActivity(named: "Session row: id \(session.identifier), label \(session.label), value \(session.value as? String ?? "")") { _ in }
+        }
         dismissSheet()
     }
 
@@ -2295,16 +2325,23 @@ final class PixelHandUITests: XCTestCase {
                 XCTFail("No More chip (\(tag))")
                 continue
             }
-            if !more.isHittable { strip.swipeLeft() }
+            // Build 34: More is pinned after the scrolling row, so it is
+            // hittable without scrolling the strip.
+            XCTAssertTrue(more.isHittable, "More isn't hittable: \(more.frame) in the window \(windowFrame()) (\(tag))")
+            guard more.isHittable else {
+                snap("not-hittable-ph.chip.more-\(tag)")
+                continue
+            }
             more.tap()
             let sheet = element("ph.apps.shortcuts")
             XCTAssertTrue(sheet.waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
-            let search = app.searchFields.firstMatch
+            guard sheet.exists else { continue }
+            let search = sheet.searchFields.firstMatch.exists ? sheet.searchFields.firstMatch : app.searchFields.firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 3), "The Shortcuts sheet has no search (\(tag))")
             snap("more-sheet-\(tag)")
             if search.exists {
                 search.tap()
-                app.typeText("zzzq")
+                search.typeText("zzzq")
                 sleep(1)
                 XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "No shortcuts match")).firstMatch.exists,
                               "Search didn't filter (\(tag))")
@@ -2320,8 +2357,7 @@ final class PixelHandUITests: XCTestCase {
     func test38_DeckMacGroup() {
         launch()
         guard connect() else { return }
-        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
-        showDeckPages()
+        guard openDeckPages() else { return }
         sleep(1)
         var opened = false
         if tapIfExists("ph.deck.macMenu") {
@@ -2360,8 +2396,7 @@ final class PixelHandUITests: XCTestCase {
         launch()
         guard connect() else { return }
         guard ensureScratchFrontmost() else { return }
-        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
-        showDeckPages()
+        guard openDeckPages() else { return }
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             let tag = orientation == .portrait ? "portrait" : "landscape"
             XCUIDevice.shared.orientation = orientation
@@ -2440,8 +2475,7 @@ final class PixelHandUITests: XCTestCase {
     func test44_ActionSuggestions() {
         launch()
         guard connect() else { return }
-        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
-        showDeckPages()
+        guard openDeckPages() else { return }
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             let tag = orientation == .portrait ? "portrait" : "landscape"
             XCUIDevice.shared.orientation = orientation
@@ -2527,17 +2561,40 @@ final class PixelHandUITests: XCTestCase {
         sleep(1)
         snap("draft-saved")
         closeAsk()
-        guard tapIfExists("ph.tab.deck") || element("ph.deck.edit").exists else { return }
+        // Build 34: Pages on both devices (iPad: the column's Now · Pages ·
+        // Ask), then Home, where a saved Action that opens an app lands.
+        guard openDeckPages() else { return }
         sleep(1)
         guard tapIfExists("ph.deck.edit") else { return }
         sleep(1)
-        let key = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Opens Safari")).firstMatch
+        // Only deck keys: the label can match other buttons (a recent row,
+        // the Now page), which don't open the inspector.
+        let keys = app.descendants(matching: .any).matching(identifier: "ph.deck.key")
+        let match = NSPredicate(format: "label CONTAINS[c] %@", "Opens Safari")
+        var key = keys.matching(match).firstMatch
+        if !key.waitForExistence(timeout: 3) {
+            // Not on the page that opened: try Home from the page menu.
+            if tapIfExists("ph.deck.pageMenu") {
+                sleep(1)
+                let home = app.buttons["Home"].firstMatch
+                if home.exists, home.isHittable { home.tap() } else { dismissMenu() }
+                sleep(1)
+            }
+            key = keys.matching(match).firstMatch
+        }
         if key.waitForExistence(timeout: 3) {
+            if !key.isHittable { app.swipeUp(); sleep(1) }
             key.tap()
             sleep(1)
             snap("action-editor")
-            XCTAssertTrue(element("ph.action.step").waitForExistence(timeout: 3), "The inspector lists the Action's steps")
+            XCTAssertTrue(element("ph.deck.keyInspector").waitForExistence(timeout: 3), "The key's inspector didn't open")
+            // An Action key opens on its steps (build 33 bug C): no scroll.
+            let step = element("ph.action.step")
+            XCTAssertTrue(step.waitForExistence(timeout: 3), "The inspector lists the Action's steps")
             XCTAssertTrue(element("ph.action.addStep").exists, "Add step is there")
+            if step.exists {
+                XCTAssertTrue(step.isHittable, "The first step isn't in view when the inspector opens: \(step.frame) in \(windowFrame())")
+            }
             dismissSheet()
         } else {
             snap("action-editor-key-not-found")
@@ -2554,6 +2611,47 @@ final class PixelHandUITests: XCTestCase {
         if pages.waitForExistence(timeout: 2), pages.isHittable {
             pages.tap()
             sleep(1)
+        }
+    }
+
+    /// Build 34: the Deck's Pages on every device, through one helper.
+    /// iPhone: the Deck tab (`ph.tab.deck`), then Pages. iPad: no Deck tab;
+    /// Pages is a tab of the column (Now · Pages · Ask, landscape) or of
+    /// the deck beside the pad (portrait), `ph.deck.tab.pages`. A collapsed
+    /// column is opened first. Fails the walk when neither is there.
+    @discardableResult
+    private func openDeckPages() -> Bool {
+        let pages = element("ph.deck.tab.pages")
+        if !pages.waitForExistence(timeout: 2), element("ph.tab.deck").exists {
+            guard requireTap("ph.tab.deck", "the Deck tab") else { return false }
+            sleep(1)
+        }
+        if !pages.waitForExistence(timeout: 2) {
+            // A collapsed column (iPad) or Ask showing in it.
+            for id in ["ph.edge.right", "ph.column.expand", "ph.column.deck"] where element(id).exists {
+                _ = tapIfExists(id, timeout: 1)
+                sleep(1)
+                if pages.waitForExistence(timeout: 2) { break }
+            }
+        }
+        guard requireTap("ph.deck.tab.pages", "the Deck's Pages tab") else { return false }
+        sleep(1)
+        return true
+    }
+
+    /// Whether the walk runs on an iPad (the column, handles and sidebar).
+    private var isPad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad
+    }
+
+    /// Build 34: scrolls the Settings list (`ph.settings`) until `target`
+    /// is hittable. `app.collectionViews.firstMatch` can be a list behind
+    /// the sheet (the deck), which left Settings where it was.
+    private func scrollSettings(to target: XCUIElement, down: Bool = true, attempts: Int = 16) {
+        let byID = app.collectionViews["ph.settings"]
+        let list = byID.exists ? byID : app.collectionViews.element(boundBy: max(0, app.collectionViews.count - 1))
+        for _ in 0..<attempts where !(target.exists && target.isHittable) {
+            if down { list.swipeUp() } else { list.swipeDown() }
         }
     }
 
@@ -2647,19 +2745,28 @@ final class PixelHandUITests: XCTestCase {
     func test49_SettingsDeckLearning() {
         launch()
         guard openSettings() else { return }
-        let list = app.collectionViews.firstMatch
+        // Build 34: scroll the Settings list itself (`scrollSettings`), on
+        // to Clear, the row under Learn (build 33 stopped at the DECK
+        // header, swiping another list).
         let learn = element("ph.settings.deck.learn")
-        for _ in 0..<14 where !(learn.exists && learn.isHittable) { list.swipeUp() }
+        let clearRow = element("ph.settings.deck.clear")
+        scrollSettings(to: clearRow)
+        if !(learn.exists && learn.isHittable) { scrollSettings(to: learn, down: false) }
         XCTAssertTrue(learn.exists, "Settings has no Learn from what I use")
+        XCTAssertTrue(clearRow.exists, "Settings has no Clear what Pixel Hand learned")
         snap("settings-deck")
-        let toggle = app.switches["Learn from what I use"].firstMatch
-        if toggle.exists {
+        // The switch carries the row's ID; its label also reads the subtitle.
+        let toggle = app.switches["ph.settings.deck.learn"].exists
+            ? app.switches["ph.settings.deck.learn"]
+            : app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Learn from what I use")).firstMatch
+        if toggle.exists, toggle.isHittable {
             toggle.tap()
             sleep(1)
             snap("settings-deck-learning-off")
             toggle.tap()
             sleep(1)
         }
+        scrollSettings(to: clearRow)
         guard requireTap("ph.settings.deck.clear", "Clear what Pixel Hand learned") else { return }
         let clear = app.buttons["Clear"].firstMatch
         XCTAssertTrue(clear.waitForExistence(timeout: 3), "Clear asks no confirmation")
@@ -2815,6 +2922,169 @@ final class PixelHandUITests: XCTestCase {
             XCTAssertFalse(inUse.exists, "Try again didn't go back to Connecting")
             tapIfExists("ph.connect.cancel")
         }
+    }
+
+    // MARK: - Build 34, Deck, shell and Actions (test56–test59)
+
+    /// Build 33 bug D: Return in Ask's field plans a sentence on every
+    /// device (the iPad's hardware Return added a line instead). Plans
+    /// only; nothing runs on the Mac. Portrait and landscape.
+    func test56_AskReturnPlans() {
+        launch()
+        guard connect() else { return }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            guard openAsk() else { snap("return-no-ask-\(tag)"); continue }
+            let field = element("ph.ask.field")
+            guard field.waitForExistence(timeout: 3) else { snap("return-no-field-\(tag)"); continue }
+            if !hasKeyboardFocus(field) { field.tap() }
+            field.typeText("open safari and go to apple.com")
+            sleep(1)
+            field.typeText("\n")
+            sleep(2)
+            snap("return-planned-\(tag)")
+            XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 5), "Return didn't plan the sentence (\(tag))")
+            let text = field.value as? String ?? ""
+            XCTAssertFalse(text.contains("\n"), "Return left a new line in the field (\(tag)): \(text)")
+            _ = tapIfExists("ph.ask.newRequest", timeout: 1)
+            closeAsk()
+            sleep(1)
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Build 33: on iPhone every surface tab is hittable, in portrait
+    /// (the tab bar) and landscape (the rail). They read "not hittable"
+    /// to XCTest while a finger worked (interactive glass around them).
+    func test57_TabBarHittable() {
+        launch()
+        guard connect() else { return }
+        guard !isPad else {
+            snap("tabs-ipad-has-none")
+            return
+        }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            snap("tabs-\(tag)")
+            let tabs = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "ph.tab.")).allElementsBoundByIndex
+            XCTAssertFalse(tabs.isEmpty, "No surface tabs (\(tag))")
+            for tab in tabs where tab.frame.width > 1 {
+                XCTAssertTrue(tab.isHittable, "\(tab.identifier) isn't hittable: \(tab.frame) in \(windowFrame()) (\(tag))")
+            }
+            // Each surface tab selects (Ask opens its sheet, so not here).
+            for id in ["ph.tab.deck", "ph.tab.screen", "ph.tab.pointer"] where element(id).exists {
+                guard requireTap(id, "\(id) (\(tag))") else { continue }
+                sleep(1)
+                XCTAssertTrue(element(id).isSelected, "\(id) didn't select (\(tag))")
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Build 33 (`test37`): the strip's More chip is pinned after the
+    /// scrolling row, hittable without scrolling, and opens the Shortcuts
+    /// sheet, whose search filters. Portrait and landscape.
+    func test58_StripMorePinned() {
+        launch()
+        guard connect() else { return }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            let strip = element("ph.strip")
+            guard strip.waitForExistence(timeout: 5) else {
+                snap("more-no-strip-\(tag)")
+                continue
+            }
+            let more = element("ph.chip.more")
+            guard more.waitForExistence(timeout: 3) else {
+                // No front app on the Mac: the strip has no More.
+                snap("more-none-\(tag)")
+                continue
+            }
+            snap("more-pinned-\(tag)")
+            XCTAssertTrue(more.isHittable, "More isn't hittable without scrolling: \(more.frame) (\(tag))")
+            let chips = strip.descendants(matching: .any).matching(identifier: "ph.strip.chip").allElementsBoundByIndex
+            if let last = chips.last(where: { $0.frame.width > 1 }) {
+                XCTAssertLessThanOrEqual(last.frame.minX, more.frame.minX, "More isn't at the end of the strip (\(tag))")
+            }
+            // Scrolling the chips leaves More where it is.
+            let before = more.frame
+            strip.swipeLeft()
+            sleep(1)
+            XCTAssertEqual(more.frame.minX, before.minX, accuracy: 2, "More scrolled with the chips (\(tag))")
+            guard more.isHittable else { continue }
+            more.tap()
+            let sheet = element("ph.apps.shortcuts")
+            XCTAssertTrue(sheet.waitForExistence(timeout: 3), "More didn't open the Shortcuts sheet (\(tag))")
+            let search = app.searchFields.firstMatch
+            if search.waitForExistence(timeout: 3) {
+                search.tap()
+                search.typeText("zzzq")
+                sleep(1)
+                snap("more-search-\(tag)")
+                XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "No shortcuts match")).firstMatch.exists,
+                              "Search didn't filter (\(tag))")
+            }
+            dismissSheet()
+            sleep(1)
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Build 33 (`test40`, `test41`): iPad landscape. The sidebar lists its
+    /// Macs as separate elements (`ph.sidebar.mac`; the sidebar's swipe-out
+    /// action had merged them away), swiping one out hides the sidebar,
+    /// and the pill and the left handle each bring it back.
+    func test59_SidebarCardsPillAndHandle() {
+        launch()
+        guard connect() else { return }
+        guard isPad else {
+            snap("sidebar-iphone-has-none")
+            return
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(2)
+        // Bring it back if an earlier walk left it hidden.
+        if element("ph.edge.left").exists { tapIfExists("ph.edge.left") }
+        sleep(1)
+        let card = element("ph.sidebar.mac")
+        XCTAssertTrue(card.waitForExistence(timeout: 3), "The sidebar shows no Mac card (ph.sidebar.mac)")
+        snap("sidebar-cards")
+        guard card.exists else { return }
+        XCTAssertGreaterThan(card.frame.height, 30, "The card is a sliver: \(card.frame)")
+        XCTAssertLessThan(card.frame.width, 200, "The card spans more than the sidebar: \(card.frame)")
+
+        // Swipe out, then the pill opens it.
+        card.swipeLeft()
+        sleep(1)
+        XCTAssertTrue(element("ph.edge.left").waitForExistence(timeout: 3), "Swiping the card out didn't hide the sidebar")
+        snap("sidebar-hidden")
+        guard requireTap("ph.header.macPill", "the Mac pill") else { return }
+        sleep(1)
+        snap("sidebar-from-pill")
+        XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The pill didn't open the Macs sidebar")
+        XCTAssertFalse(app.buttons["Add another Mac"].exists, "The pill opened My Macs instead of the sidebar")
+        if app.buttons["Add another Mac"].exists { dismissSheet() }
+
+        // Swipe out, then the left handle opens it.
+        let again = element("ph.sidebar.mac")
+        guard again.waitForExistence(timeout: 2) else { return }
+        again.swipeLeft()
+        sleep(1)
+        guard requireTap("ph.edge.left", "the left handle") else { return }
+        sleep(1)
+        snap("sidebar-from-handle")
+        XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The left handle didn't open the Macs sidebar")
+        XCTAssertFalse(element("ph.edge.left").exists, "The left handle stayed with the sidebar open")
     }
 
     /// Switches the Type panel to Live when its mode switch is there and

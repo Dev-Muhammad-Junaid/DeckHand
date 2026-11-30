@@ -125,6 +125,9 @@ struct AskPanel: View {
     @FocusState private var isFieldFocused: Bool
 
     @State private var isConfirming = false
+    /// When Return last submitted, so a keyboard that also fires
+    /// `onSubmit` doesn't plan twice (build 33 bug D).
+    @State private var lastSubmit = Date.distantPast
     @FocusState private var isNameFocused: Bool
     /// VQ-104: the Type panel's model reads the keyboard's frame for the
     /// window; the shell lays out under the keyboard (OT-2), so the column
@@ -254,6 +257,16 @@ struct AskPanel: View {
                 .accessibilityIdentifier("ph.ask.field")
                 .submitLabel(.go)
                 .onSubmit(submit)
+                // Build 33 bug D (iPad `test43`): a vertical field takes
+                // Return as a new line and skips `onSubmit` (the iPad's
+                // hardware Return). The line comes out and Return submits
+                // (`AskFieldReturn`); pasted lines become one line.
+                .onChange(of: model.request) { old, new in
+                    let outcome = AskFieldReturn.resolve(old: old, new: new)
+                    guard outcome.submits || outcome.text != new else { return }
+                    model.request = outcome.text
+                    if outcome.submits, !outcome.text.trimmingCharacters(in: .whitespaces).isEmpty { submit() }
+                }
                 .font(.body)
                 .foregroundStyle(PixelHandTheme.ink)
             Button(action: plan) {
@@ -289,6 +302,9 @@ struct AskPanel: View {
     }
 
     private func submit() {
+        let now = Date()
+        guard now.timeIntervalSince(lastSubmit) > 0.5 else { return }
+        lastSubmit = now
         // Return runs the palette's top row (§6); the "Ask" row plans.
         if showsPalette, case let .item(item)? = PaletteSearch.top(paletteResults) {
             runPalette(item)
