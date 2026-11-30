@@ -317,7 +317,7 @@ struct DeckSurface: View {
 
     private func pageGlyph(_ page: DeckPage?) -> GlyphBitmap {
         if page?.isMacPage == true { return PixelGlyphs.mac }
-        switch page?.kind {
+        return switch page?.kind {
         case .home?: PixelGlyphs.deck
         case .context?: PixelGlyphs.click
         case .shortcuts?: PixelGlyphs.run
