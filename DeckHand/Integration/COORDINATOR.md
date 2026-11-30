@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 33 queued (2026-11-30, `52d7760`):** build 32 (BUILT, 0 bugs) plus the five deck-rethink lanes (smart-shortcuts, shell-edges, polish33, actions-palette, deck-now). Waiting on the Mac build loop, then the walks and the owner's re-check (build 31 bugs 1–11 plus the deck rethink). Follow-up for the next lane: wire the Scroll up/down keys to `DeckScrollRepeater`.
+> **Build 33 BUILT (2026-12-01):** all tests pass (Core 1666, Loom 480, DeckHandTests 8), after two Mac compile fixes. Open: P2 iPhone Live panel has no Accept (Tab), a build 32 regression. Lane `build33-fixes` also covers the P3 "Mac in use" message, the `test32` measuring bug and the Scroll up/down keys. Walks continue on the Mac, and the owner's real-iPad re-check (build 31 bugs 1–11 plus the deck rethink) is pending.
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.
 
@@ -34,6 +34,8 @@ weekly usage limit is close).
 
 
 
+
+| Build 33 fixes: P2 iPhone Accept (Tab), P3 Mac in use, test32 measuring, Scroll keys | session_01H5HwARfZWcrweK3nQXhmZg | claude/pixelhand-lane-build33-fixes | `LANE-build33-fixes.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -323,3 +325,7 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Merged the five deck-rethink lanes into integration from local staging (`52d7760`), in this order: smart-shortcuts, shell-edges, polish33, actions-palette, deck-now. The conflict resolutions and the Mac's build 32 compile fixes are included.
   - Core 1666/1666 passes; the type check passes; the UI tests parse and balance.
   - **Build 33 queued.**
+- 2026-11-30 20:45 UTC: build 33 BUILT (`12c69d3`; two Mac compile fixes, `1032f12` and `968003d`); all tests pass.
+  - The build 32 simulator walks found a P2 regression: the iPhone Live panel has no Accept (`test22`). They also found a P3: a second device gets no "Mac in use" message.
+  - Started build33-fixes (brief `a2b4aa5`), which also wires the Scroll up/down keys.
+  - Walks and the owner re-check are still pending.
