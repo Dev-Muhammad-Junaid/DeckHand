@@ -2,7 +2,11 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 34 queued (2026-11-30):** build 33 plus build33-fixes, b34-typepanel and b34-deck. All the build 33 walk bugs (B, C, D, E and the shell/Deck items) are addressed. Waiting on the Mac build loop, then the owner's real-iPad re-check, which includes secure entry at the lock screen and in System Settings. **Next:** build 35 = live-sync-web + live-sync-loupe, after build 34's results; any P1/P2 fixes from build 34 go first. Renumber the protocol if both bump it. After build 35 is green: the review page, then release prep.
+> **Build 34 queued (2026-11-30):** build 33 plus build33-fixes, b34-typepanel and b34-deck. All the build 33 walk bugs (B, C, D, E and the shell/Deck items) are addressed. Waiting on the Mac build loop, then the owner's real-iPad re-check, which includes secure entry at the lock screen and in System Settings. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
+1. Build 34 results → fix any P1/P2 → merge live-sync-web and live-sync-loupe (renumber the protocol if both bump it) → **build 35**. Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
+2. Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
+3. Merge perf and design-audit, then fix lanes for the VG, DA and perf findings → **build 36**. Its "Mac should do" adds `BRIEF-performance.md` Part B (Instruments against the budgets) and a re-check of the VG P1/P2 findings.
+4. When build 36 is green with no P1/P2: the owner's final real-iPad testing, then release prep and the website update (not before).
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.
 
@@ -343,3 +347,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Core 1704/1704 passes; the type check passes.
   - **Build 34 queued.**
 - 2026-11-30 23:10 UTC: the primary started live-sync-web (phase 2) and live-sync-loupe (phase 3), both from build 34. They're in the table; they batch into build 35 after build 34's Mac results.
+- 2026-11-30 23:40 UTC: the owner set the finishing order (DECISIONS.md `60be328`): build 35 (live sync phases 2 and 3, plus the visual guide pass on the Mac); then the perf and design-audit lanes; then fixes → build 36 (Instruments against the budgets); then the owner's final testing, release prep and the website. Recorded in the top note.
