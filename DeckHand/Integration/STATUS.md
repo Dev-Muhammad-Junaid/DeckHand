@@ -2890,3 +2890,42 @@ If there are no P1 or P2 findings, the coordinator publishes the owner's
 review page.
 
 Status: READY FOR MAC BUILD (build 32)
+
+## Mac build results (build 32) — 2026-11-30
+
+Built from `d9ebd02` on Xcode 27.2, Release, team `DD5AWPLT2V`. That is
+build 32 as queued, plus the coordinator's deck-rethink logs, which are
+docs only.
+
+**Build:** the Mac app builds first time. The iOS app and the Core tests
+didn't compile, because of leftovers from merging the three lanes. Four
+fixes, one commit each, pushed:
+- `a8c3ac6`: `LiveTypingField.swift`, secure entry still cleared
+  `committed` and called `onEdit`, which the Type panel lane replaced. It
+  now resets `BlindCaretBuffer` and sends `onBlindSteps([.edit(edit)])`.
+- `e08bff3`: `TypePanel.swift:1591` used `session.liveText?.isSynced`, but
+  `liveText` isn't optional.
+- `d22dde3`: `MirrorTileKeepOut.swift`, `NoKeepOutOwner.shared` wasn't
+  concurrency-safe. The class (no state) is now `Sendable`.
+- `0078f7d`: `Owner31TypePanelTests.swift` hit the Carbon `TextRange`
+  clash again; it now uses `PixelHandCore.TextRange`.
+
+**Tests**
+- `swift test --package-path DeckHand/Core`: **1550 / 1550 pass** (283 suites).
+- `swift test --scratch-path .build-local`: **480 / 480 pass**.
+- `DeckHandTests` (macOS): **8 / 8 pass**.
+- The UI test target builds.
+
+**Install:** Mac replaced and launched with `open`; iPad Air 11" (M3)
+installed and launched.
+
+**Not done yet:**
+- The simulator walks.
+- The owner's real-iPad re-check of build 31 bugs 1–11, password fields
+  and the lock screen first.
+
+Both will be recorded under this build, or under build 33 if that is
+installed first, since build 33 includes everything in build 32. Nothing
+here blocks queuing build 33.
+
+Status: BUILT (build 32) — 0 bugs found so far; walks and owner re-check pending
