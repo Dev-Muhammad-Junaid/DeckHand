@@ -2364,6 +2364,169 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
+    // MARK: - Actions and the ⌘K palette (actions-palette)
+
+    /// The ⌘K palette (`08-Deck-Rethink.md` §6): "✦ Ask" opens Ask with a
+    /// results list above the field. Typing filters deck keys, Actions,
+    /// menu commands and Mac keys (`ph.palette`, rows `ph.palette.row`);
+    /// a sentence with no strong match puts `ph.palette.ask` on top, and
+    /// Return plans it. A tapped row runs and then shows under Recently run
+    /// for an empty field. Portrait and landscape.
+    func test43_PaletteSearchAndRun() {
+        launch()
+        guard connect() else { return }
+        guard ensureScratchFrontmost() else { return }
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            guard openAsk() else { snap("palette-no-ask-\(tag)"); continue }
+            let field = element("ph.ask.field")
+            guard field.waitForExistence(timeout: 3) else { snap("palette-no-field-\(tag)"); continue }
+            if !hasKeyboardFocus(field) { field.tap() }
+            field.typeText("new tab")
+            sleep(1)
+            snap("palette-new-tab-\(tag)")
+            XCTAssertTrue(element("ph.palette").waitForExistence(timeout: 3), "Typing shows the palette above the field (\(tag))")
+            let row = element("ph.palette.row")
+            if row.waitForExistence(timeout: 2) {
+                XCTAssertLessThan(row.frame.maxY, field.frame.minY + 1, "Results sit above the field (\(tag))")
+                row.tap()
+                sleep(1)
+                snap("palette-ran-\(tag)")
+            }
+            // A sentence: Ask is the top row, and Return plans it.
+            if !hasKeyboardFocus(field) { field.tap() }
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+            field.typeText("open safari and go to apple.com")
+            sleep(1)
+            snap("palette-sentence-\(tag)")
+            let ask = element("ph.palette.ask")
+            if ask.waitForExistence(timeout: 2), let first = app.descendants(matching: .any).matching(identifier: "ph.palette.row").allElementsBoundByIndex.first {
+                XCTAssertLessThan(ask.frame.minY, first.frame.minY, "Ask leads when nothing matches strongly (\(tag))")
+            }
+            field.typeText("\n")
+            sleep(2)
+            snap("palette-planned-\(tag)")
+            XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 5), "Return planned the sentence (\(tag))")
+            _ = tapIfExists("ph.ask.newRequest")
+            sleep(1)
+            snap("palette-recent-\(tag)")
+            closeAsk()
+        }
+    }
+
+    /// Ready-made Actions on an app's Deck page (§6): `ph.actions.suggestions`
+    /// lists them with their steps; `ph.actions.add` puts one on the page
+    /// (it leaves the list). Recorded when the front app has no Actions in
+    /// the library.
+    func test44_ActionSuggestions() {
+        launch()
+        guard connect() else { return }
+        guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            let panel = element("ph.actions.suggestions")
+            if !panel.waitForExistence(timeout: 3) { app.swipeUp(); sleep(1) }
+            guard panel.exists else {
+                snap("actions-none-\(tag)")
+                continue
+            }
+            if !panel.isHittable { app.swipeUp(); sleep(1) }
+            snap("actions-suggestions-\(tag)")
+            let rows = app.descendants(matching: .any).matching(identifier: "ph.actions.suggestion").count
+            XCTAssertGreaterThan(rows, 0, "The panel lists Actions (\(tag))")
+            let add = element("ph.actions.add")
+            if add.exists, add.isHittable {
+                let label = add.label
+                add.tap()
+                sleep(1)
+                snap("actions-added-\(tag)")
+                XCTAssertFalse(app.buttons[label].exists && app.buttons[label].isHittable, "An added Action leaves the list (\(tag))")
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// "Ask me" (§6): a plan with a question shows `ph.askme.sheet` before
+    /// anything runs. Cancel stops it; answering and Run types the answer.
+    func test45_AskMeSheet() {
+        launch()
+        guard connect() else { return }
+        guard ensureScratchFrontmost() else { return }
+        guard openAsk() else { return }
+        let field = element("ph.ask.field")
+        guard field.waitForExistence(timeout: 3) else { return }
+        if !hasKeyboardFocus(field) { field.tap() }
+        field.typeText("ask me which word, type it")
+        _ = tapIfExists("ph.ask.submit")
+        sleep(2)
+        snap("askme-plan")
+        guard requireTap("ph.ask.run", "Run") else { return }
+        let sheet = element("ph.askme.sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 3), "The question shows before the plan runs")
+        snap("askme-sheet")
+        _ = tapIfExists("ph.askme.cancel")
+        sleep(1)
+        XCTAssertFalse(element("ph.askme.field").exists, "Cancel closes the question")
+        guard requireTap("ph.ask.run", "Run again") else { return }
+        let answer = element("ph.askme.field")
+        if answer.waitForExistence(timeout: 3) {
+            answer.typeText("hello")
+            _ = tapIfExists("ph.askme.run")
+            sleep(2)
+            snap("askme-ran")
+        }
+        closeAsk()
+    }
+
+    /// Ask creates Actions (§6): "make a key that …" plans a draft with Save
+    /// as key first. Saved, the key's inspector shows the Action editor's
+    /// steps (`ph.action.step`) and Add step (`ph.action.addStep`).
+    func test46_AskDraftsActionAndEditor() {
+        launch()
+        guard connect() else { return }
+        guard openAsk() else { return }
+        let field = element("ph.ask.field")
+        guard field.waitForExistence(timeout: 3) else { return }
+        if !hasKeyboardFocus(field) { field.tap() }
+        field.typeText("make a key that opens Safari and makes a new tab")
+        _ = tapIfExists("ph.ask.submit")
+        sleep(2)
+        snap("draft-plan")
+        let save = element("ph.ask.saveAsKey")
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "A draft offers Save as key")
+        if save.exists, let run = app.descendants(matching: .any).matching(identifier: "ph.ask.run").allElementsBoundByIndex.first {
+            XCTAssertLessThanOrEqual(save.frame.minX, run.frame.minX, "Save as key comes first in a draft")
+        }
+        guard save.exists else { closeAsk(); return }
+        save.tap()
+        sleep(1)
+        _ = tapIfExists("ph.ask.save")
+        sleep(1)
+        snap("draft-saved")
+        closeAsk()
+        guard tapIfExists("ph.tab.deck") || element("ph.deck.edit").exists else { return }
+        sleep(1)
+        guard tapIfExists("ph.deck.edit") else { return }
+        sleep(1)
+        let key = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Opens Safari")).firstMatch
+        if key.waitForExistence(timeout: 3) {
+            key.tap()
+            sleep(1)
+            snap("action-editor")
+            XCTAssertTrue(element("ph.action.step").waitForExistence(timeout: 3), "The inspector lists the Action's steps")
+            XCTAssertTrue(element("ph.action.addStep").exists, "Add step is there")
+            dismissSheet()
+        } else {
+            snap("action-editor-key-not-found")
+        }
+        _ = tapIfExists("ph.deck.done")
+    }
+
     private func tapFieldStart(_ field: XCUIElement) {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.0)).withOffset(CGVector(dx: 2, dy: 14)).tap()
     }

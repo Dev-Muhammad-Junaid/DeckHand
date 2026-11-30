@@ -141,6 +141,9 @@ final class IntentBridge {
             guard let key = DeckStore.shared.document.pages.lazy.flatMap(\.keys).first(where: { $0.id == keyID }) else {
                 return .keyMissing
             }
+            // An Action that asks questions ("Ask me", §6) needs its sheet
+            // in the app; a widget or Siri can't answer it.
+            guard !key.action.asksQuestions else { return .notDelivered }
             return Self.outcome(await sender.sendConfirmed(key.action))
         case .system, .media:
             guard let action = command.action else { return .notDelivered }

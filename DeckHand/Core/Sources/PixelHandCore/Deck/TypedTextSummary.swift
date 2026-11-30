@@ -92,6 +92,8 @@ public enum KeyRunConfirmation {
         case let .sequence(steps):
             var app: String?
             for step in steps {
+                // An "Ask me" answer is typed where the question is asked.
+                if step.askPrompt != nil { return app }
                 guard let inner = step.action else { continue }
                 if inner.typesText { return app }
                 if let bundleID = inner.bundleID { app = bundleID }

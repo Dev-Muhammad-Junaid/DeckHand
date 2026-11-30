@@ -149,6 +149,8 @@ struct DeckSurface: View {
                     model.edit { $0.removeKey(id: item.key.id, fromPage: item.pageID) }
                 }
             )
+            // The Action editor's Test buttons (§6).
+            .environment(\.actionSender, sender)
         }
         .alert("Rename page", isPresented: $isRenaming) {
             TextField("Title", text: $renameText)
@@ -516,6 +518,13 @@ struct DeckSurface: View {
                         }
                     }
                     if let target {
+                        // Ready-made Actions for the app (§6, actions-palette).
+                        ActionSuggestionsPanel(
+                            bundleID: target,
+                            appName: apps[target]?.displayName ?? page.displayTitle { apps[$0]?.displayName },
+                            sender: sender,
+                            apps: apps
+                        )
                         DeckSuggestionsPanel(
                             bundleID: target,
                             appName: apps[target]?.displayName ?? page.displayTitle { apps[$0]?.displayName },

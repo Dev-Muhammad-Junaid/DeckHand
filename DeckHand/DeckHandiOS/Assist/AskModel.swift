@@ -65,6 +65,7 @@ final class AskModel: ObservableObject {
         "Take a screenshot",
         "Press ⌘⇧P",
         "Show Mission Control",
+        "Make a key that copies the page link",
     ]
 
     /// The pause after opening an app, so it's in front before the next
@@ -131,6 +132,7 @@ final class AskModel: ObservableObject {
             guard let self, !Task.isCancelled, generation == self.planGeneration else { return }
             self.plan = plan
             self.phase = .ready
+            self.flow.isDraft = plan.isDraft
             self.apply(.planReady)
         }
     }
@@ -211,8 +213,10 @@ final class AskModel: ObservableObject {
 
     /// Runs the plan in order, stopping at the first step the Mac refuses
     /// or doesn't confirm, or while it's locked. `isMacLocked` is read
-    /// before every step.
-    func run(sender: TrackpadSender, isMacLocked: @escaping @MainActor () -> Bool) {
+    /// before every step. A plan with "Ask me" steps asks them first
+    /// (`asker`); Cancel runs nothing, and the answers are typed where the
+    /// plan says (`AskPlan.answering`).
+    func run(sender: TrackpadSender, asker: ActionQuestionAsking? = nil, isMacLocked: @escaping @MainActor () -> Bool) {
         guard let plan, plan.canRun, !isRunning else {
             if plan?.canRun == false {
                 phase = .finished(.invalid)
@@ -222,6 +226,24 @@ final class AskModel: ObservableObject {
             return
         }
         deliveries = [:]
+        let prompts = plan.askPrompts
+        guard !prompts.isEmpty else {
+            start(plan, marksSteps: true, sender: sender, isMacLocked: isMacLocked)
+            return
+        }
+        guard let asker else { return }
+        let title = plan.suggestedKeyName()
+        Task { [weak self] in
+            let answers = await asker.answers(title: title, prompts: prompts, footnote: AskMeSheetState.footnote(appName: nil))
+            guard let self, let answers, let answered = plan.answering(answers), self.plan == plan, !self.isRunning else { return }
+            // The steps that run differ from the rows shown (questions
+            // became typing), so no per-row marks; the result line says how
+            // it went.
+            self.start(answered, marksSteps: false, sender: sender, isMacLocked: isMacLocked)
+        }
+    }
+
+    private func start(_ plan: AskPlan, marksSteps: Bool, sender: TrackpadSender, isMacLocked: @escaping @MainActor () -> Bool) {
         apply(.runStarted)
         runGeneration += 1
         let generation = runGeneration
@@ -236,7 +258,7 @@ final class AskModel: ObservableObject {
                 self.apply(.stepStarted(index))
                 let delivery = await Self.send(step, sender: sender)
                 guard !Task.isCancelled, generation == self.runGeneration else { return }
-                self.deliveries[index] = delivery
+                if marksSteps { self.deliveries[index] = delivery }
                 if delivery == .failed || delivery == .timedOut {
                     self.finish(.stopped(index: index, delivery: delivery))
                     return
@@ -292,6 +314,9 @@ final class AskModel: ObservableObject {
         case let .delay(ms):
             try? await Task.sleep(for: .milliseconds(ms))
             return .sent
+        case .ask:
+            // Answered before the run starts (`AskPlan.answering`).
+            return .failed
         }
     }
 

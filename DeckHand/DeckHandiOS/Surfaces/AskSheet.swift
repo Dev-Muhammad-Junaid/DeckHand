@@ -117,6 +117,9 @@ struct AskPanel: View {
     var onFieldFocus: ((Bool) -> Void)?
 
     @ObservedObject private var model = AskModel.shared
+    /// The ⌘K palette above the field (08-Deck-Rethink §6).
+    @ObservedObject private var palette = PaletteModel.shared
+    @ObservedObject private var deckStore = DeckStore.shared
     @Environment(\.entitlements) private var entitlements
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isFieldFocused: Bool
@@ -159,6 +162,17 @@ struct AskPanel: View {
                 if placement == .column, isUnlocked, model.planner != nil {
                     OnDevicePill()
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                if showsPalette {
+                    PaletteResultsList(
+                        query: model.request,
+                        results: paletteResults,
+                        onRun: runPalette,
+                        onAsk: { text in
+                            model.request = text
+                            plan()
+                        }
+                    )
                 }
                 field
                 if isUnlocked {
@@ -242,7 +256,7 @@ struct AskPanel: View {
                 .onSubmit(submit)
                 .font(.body)
                 .foregroundStyle(PixelHandTheme.ink)
-            Button(action: submit) {
+            Button(action: plan) {
                 Image(systemName: "arrow.up")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white)
@@ -275,9 +289,54 @@ struct AskPanel: View {
     }
 
     private func submit() {
+        // Return runs the palette's top row (§6); the "Ask" row plans.
+        if showsPalette, case let .item(item)? = PaletteSearch.top(paletteResults) {
+            runPalette(item)
+            return
+        }
+        plan()
+    }
+
+    /// Plans the field's text (the arrow button, the "Ask" row, Try chips).
+    private func plan() {
         guard canSubmit else { return }
         isFieldFocused = false
         model.submit(apps: session.installedApps, frontApp: session.activeBundleID)
+    }
+
+    // MARK: Palette
+
+    /// The palette shows while a new request is typed: on a fresh Ask, or
+    /// once the field holds something other than the plan's request.
+    private var showsPalette: Bool {
+        guard isUnlocked, !model.isRunning, model.flow.namingName == nil else { return false }
+        switch model.flow.stage {
+        case .request: return isFieldFocused || !model.request.isEmpty
+        case .plan, .result: return isFieldFocused && model.request != model.plan?.request
+        default: return false
+        }
+    }
+
+    private var frontAppName: String? {
+        session.activeBundleID.flatMap { id in session.installedApps.first { $0.bundleID == id }?.displayName }
+    }
+
+    private var paletteResults: [PaletteResult] {
+        let items = palette.items(
+            document: deckStore.document,
+            frontBundleID: session.activeBundleID,
+            frontAppName: frontAppName,
+            apps: session.installedApps
+        )
+        return palette.results(query: model.request, items: items)
+    }
+
+    private func runPalette(_ item: PaletteItem) {
+        guard let sender = session.sender else { return }
+        isFieldFocused = false
+        let apps = session.installedApps
+        let front = frontAppName
+        Task { _ = await palette.run(item, asker: AskMePresenter.shared, sender: sender, apps: apps, frontApp: front) }
     }
 
     // MARK: Content
@@ -312,14 +371,14 @@ struct AskPanel: View {
                 label("Recent")
                 FlowChips(items: model.flow.recent, identifier: "ph.ask.recent") { request in
                     model.request = request
-                    submit()
+                    plan()
                 }
                 .padding(.bottom, PixelHandTheme.Space.sm)
             }
             label("Try")
             FlowChips(items: AskModel.examples) { example in
                 model.request = example
-                submit()
+                plan()
             }
             Text("Tap the mic on the keyboard to speak.")
                 .font(.footnote)
@@ -616,7 +675,10 @@ struct AskPanel: View {
     // MARK: Run and save
 
     private func requestRun() {
-        if model.confirmationReasons.isEmpty {
+        // A plan that asks questions shows the Ask me sheet, which names
+        // where the answer is typed: that is its confirmation.
+        let asksOnly = model.plan?.askPrompts.isEmpty == false && model.confirmationReasons == [.typesText]
+        if model.confirmationReasons.isEmpty || asksOnly {
             startRun()
         } else {
             isConfirming = true
@@ -627,7 +689,7 @@ struct AskPanel: View {
         guard let sender = session.sender else { return }
         GestureHaptic.light.trigger()
         let session = session
-        model.run(sender: sender) { session.macLockState.isLocked }
+        model.run(sender: sender, asker: AskMePresenter.shared) { session.macLockState.isLocked }
     }
 
     private func save() {

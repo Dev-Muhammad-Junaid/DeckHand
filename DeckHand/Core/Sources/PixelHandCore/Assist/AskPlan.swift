@@ -23,6 +23,10 @@ public enum AskStep: Codable, Sendable, Equatable, Hashable {
     case typeText(String)
     /// Wait before the next step.
     case delay(milliseconds: Int)
+    /// "Ask me" (08-Deck-Rethink §6): a question answered on the device
+    /// before the plan runs; the answer is typed by the next typed text
+    /// holding `AskMeStep.answerToken`, else right after the question.
+    case ask(prompt: String)
 
     public var action: Action? {
         if case let .action(action) = self { return action }
@@ -42,6 +46,8 @@ public enum AskStep: Codable, Sendable, Equatable, Hashable {
             let seconds = Double(ms) / 1000
             let text = seconds == seconds.rounded() ? String(Int(seconds)) : String(format: "%.1f", seconds)
             return "Wait \(text) s"
+        case let .ask(prompt):
+            return "Ask: \(prompt)"
         }
     }
 
@@ -64,6 +70,14 @@ public enum AskPlanSource: String, Codable, Sendable, Equatable {
     case edited
 }
 
+/// What the request asked for.
+public enum AskPlanIntent: String, Codable, Sendable, Equatable {
+    /// Do it now (the default).
+    case run
+    /// "Make a key that …": a draft Action to review and save.
+    case makeKey
+}
+
 /// A plan: the steps, plus quiet notes about what wasn't understood or
 /// can't be done.
 public struct AskPlan: Codable, Sendable, Equatable {
@@ -71,12 +85,47 @@ public struct AskPlan: Codable, Sendable, Equatable {
     public var steps: [AskStep]
     public var notes: [String]
     public var source: AskPlanSource
+    /// `nil` (plans saved before this field) reads as `.run`.
+    public var intent: AskPlanIntent?
 
-    public init(request: String, steps: [AskStep], notes: [String] = [], source: AskPlanSource) {
+    public init(request: String, steps: [AskStep], notes: [String] = [], source: AskPlanSource, intent: AskPlanIntent? = nil) {
         self.request = request
         self.steps = steps
         self.notes = notes
         self.source = source
+        self.intent = intent
+    }
+
+    /// "Make a key that …": Save as key leads, and nothing runs on its own.
+    public var isDraft: Bool { intent == .makeKey }
+
+    /// The questions the plan asks before it runs, in order.
+    public var askPrompts: [String] {
+        steps.compactMap { if case let .ask(prompt) = $0 { prompt } else { nil } }
+    }
+
+    /// The plan with each question replaced by what its answer types
+    /// (`AskMeStep.resolve`), or `nil` when the answers don't fit.
+    public func answering(_ answers: [String]) -> AskPlan? {
+        let sequence: [SequenceStep] = steps.map { step in
+            switch step {
+            case let .action(action): .run(action: action)
+            case let .typeText(text): .run(action: .typeText(text: text))
+            case let .delay(ms): .delay(milliseconds: ms)
+            case let .ask(prompt): .ask(prompt: prompt)
+            }
+        }
+        guard let resolved = AskMeStep.resolve(sequence, answers: answers) else { return nil }
+        var copy = self
+        copy.steps = resolved.map { step in
+            switch step {
+            case let .run(.typeText(text)): .typeText(text)
+            case let .run(action): .action(action)
+            case let .delay(ms): .delay(milliseconds: ms)
+            case let .ask(prompt): .ask(prompt: prompt)
+            }
+        }
+        return copy
     }
 
     public var isEmpty: Bool { steps.isEmpty }
@@ -100,6 +149,7 @@ public struct AskPlan: Codable, Sendable, Equatable {
             case let .action(action): .run(action: action)
             case .typeText: .run(action: step.storedAction ?? .typeText(text: ""))
             case let .delay(ms): .delay(milliseconds: ms)
+            case let .ask(prompt): .ask(prompt: prompt)
             }
         }
         let action = Action.sequence(steps: sequence)
@@ -112,7 +162,7 @@ public struct AskPlan: Codable, Sendable, Equatable {
         if steps.count == 1, let action = steps.first?.action {
             return DeckKey.draft(for: action, appName: appName).label
         }
-        let trimmed = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = AskCommandParser.draftBody(request) ?? request.trimmingCharacters(in: .whitespacesAndNewlines)
         let first = trimmed.prefix(1).uppercased() + trimmed.dropFirst()
         let label = String(first.prefix(DeckValidation.maxLabelLength))
         return label.isEmpty ? "Macro" : label
@@ -162,6 +212,10 @@ public enum AskPlanValidation {
         case badText(index: Int)
         case badDelay(index: Int)
         case totalDelayTooLong
+        /// An "Ask me" step with an empty or over-long question.
+        case badQuestion(index: Int)
+        /// More than `AskMeStep.maxQuestions` questions.
+        case tooManyQuestions
     }
 
     public enum SaveBlocker: Equatable, Sendable {
@@ -205,9 +259,12 @@ public enum AskPlanValidation {
                 } else {
                     totalDelay += ms
                 }
+            case let .ask(prompt):
+                if !AskMeStep.isPrompt(prompt) { issues.append(.badQuestion(index: index)) }
             }
         }
         if totalDelay > ActionLimits.maxTotalDelayMilliseconds { issues.append(.totalDelayTooLong) }
+        if plan.askPrompts.count > AskMeStep.maxQuestions { issues.append(.tooManyQuestions) }
         return issues
     }
 
@@ -265,7 +322,7 @@ public enum AskSafety {
     /// Why `step` must be confirmed, or `nil` when tapping Run is enough.
     public static func reason(for step: AskStep) -> Reason? {
         switch step {
-        case .typeText: return .typesText
+        case .typeText, .ask: return .typesText
         case .delay: return nil
         case let .action(action): return reason(for: action)
         }
@@ -348,7 +405,7 @@ extension AskStep {
         switch self {
         case let .action(action): action
         case let .typeText(text): .typeText(text: TypingText.normalized(text))
-        case .delay: nil
+        case .delay, .ask: nil
         }
     }
 }

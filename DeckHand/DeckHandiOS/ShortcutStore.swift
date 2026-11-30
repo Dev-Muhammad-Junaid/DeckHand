@@ -65,6 +65,11 @@ final class ShortcutStore: ObservableObject {
         deck.document.stripBindings(for: bundleID, appName: appName, usage: usage.weights(bundleID: bundleID), limit: limit)
     }
 
+    /// The used Actions that lead the strip (08-Deck-Rethink §6).
+    func stripActions(for bundleID: String, appName: String? = nil, limit: Int = ShortcutRanking.stripLimit) -> [PixelHandCore.DeckKey] {
+        deck.document.stripActions(for: bundleID, appName: appName, usage: usage.weights(bundleID: bundleID), limit: limit)
+    }
+
     /// `bundleID`'s shortcuts on their shelves (page, strip, More).
     func shelves(for bundleID: String, appName: String? = nil) -> ShortcutShelfLayout {
         deck.document.shortcutShelves(for: bundleID, appName: appName, usage: usage.weights(bundleID: bundleID))
@@ -117,6 +122,11 @@ final class ShortcutStore: ObservableObject {
     /// switch), never under the finger that just pressed.
     func recordPress(bundleID: String, keyID: String) {
         usage.record(bundleID: bundleID, keyID: keyID)
+    }
+
+    /// `bundleID`'s decayed press counts by key ID (the ⌘K palette's ties).
+    func usageWeights(for bundleID: String) -> [String: Double] {
+        usage.weights(bundleID: bundleID)
     }
 }
 

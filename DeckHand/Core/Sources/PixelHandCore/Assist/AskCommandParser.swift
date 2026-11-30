@@ -35,6 +35,10 @@ public struct AskCommandParser: Sendable {
 
     public func plan(_ request: String) -> AskPlan {
         let trimmed = String(request.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxRequestLength))
+        // "make a key that …": a draft Action to review (§6).
+        if let body = Self.draftBody(trimmed) {
+            return draftPlan(request: trimmed, body: body)
+        }
         var state = State()
         let (masked, quotes) = Self.maskQuotes(trimmed)
         let segments = Self.split(masked)
@@ -62,6 +66,11 @@ public struct AskCommandParser: Sendable {
                 } else {
                     typing! += separator + text
                 }
+                continue
+            }
+            // "type it" after "ask me …": types the answer.
+            if Self.typesAnswer(text), state.steps.contains(where: { if case .ask = $0 { true } else { false } }) {
+                state.steps.append(.typeText(AskMeStep.answerToken))
                 continue
             }
             if let body = Self.typingBody(text) {
@@ -113,6 +122,12 @@ public struct AskCommandParser: Sendable {
         // Unsupported, said plainly.
         if let unsupported = Self.unsupported(clause) {
             state.notes.append(unsupported)
+            return true
+        }
+
+        // ask me for the folder name
+        if let prompt = Self.askPrompt(clause) {
+            state.steps.append(.ask(prompt: prompt))
             return true
         }
 

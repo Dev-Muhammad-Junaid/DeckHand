@@ -66,6 +66,9 @@ public struct ShortcutShelfLayout: Sendable, Equatable {
     public var strip: [RankedShortcut]
     /// The rest: in the Shortcuts sheet, not on the page or the strip.
     public var more: [RankedShortcut]
+    /// Used Actions that lead the strip, before `strip`'s chips (§6,
+    /// `ActionRanking.stripLimit`); they take chip places.
+    public var stripActions: [RankedShortcut] = []
 }
 
 public enum ShortcutRanking {
@@ -167,7 +170,10 @@ extension DeckDocument {
             } else {
                 // Launchers, sequences, typing: the user put them here.
                 shelf = .essential
-                score = 1 + DeckSuggestionRanker.usageWeight * log2(1 + (usage[key.id] ?? 0)) + (handMade ? 1.5 : 0)
+                // Used Actions come first (§6, `ActionRanking`).
+                let used = usage[key.id] ?? 0
+                score = 1 + DeckSuggestionRanker.usageWeight * log2(1 + used) + (handMade ? 1.5 : 0)
+                    + ActionRanking.boost(for: key, usage: used)
             }
             ranked.append((index, RankedShortcut(
                 key: key, label: label, source: source, shelf: shelf, score: score,
@@ -197,16 +203,26 @@ extension DeckDocument {
                 more.append(item)
             }
         }
+        // §6: used Actions lead the strip and take chip places.
+        let actions = Array(onPage
+            .filter { ActionRanking.isAction($0.key) && $0.score >= ActionRanking.usedBoost && $0.shelf != .mac }
+            .prefix(min(ActionRanking.stripLimit, max(0, stripLimit))))
         let strip = Array(onPage
             .filter { $0.shelf != .mac && $0.chipBinding(for: bundleID) != nil }
-            .prefix(max(0, stripLimit)))
-        return ShortcutShelfLayout(ranked: all, page: onPage, strip: strip, more: more)
+            .prefix(max(0, stripLimit - actions.count)))
+        return ShortcutShelfLayout(ranked: all, page: onPage, strip: strip, more: more, stripActions: actions)
     }
 
     /// The strip's chips for `bundleID`, best first, at most `limit`.
     public func stripBindings(for bundleID: String, appName: String? = nil, usage: [String: Double] = [:], limit: Int = ShortcutRanking.stripLimit) -> [AppShortcutBinding] {
         shortcutShelves(for: bundleID, appName: appName, usage: usage, stripLimit: limit)
             .strip.compactMap { $0.chipBinding(for: bundleID) }
+    }
+
+    /// The used Actions that lead `bundleID`'s strip (§6), best first.
+    public func stripActions(for bundleID: String, appName: String? = nil, usage: [String: Double] = [:], limit: Int = ShortcutRanking.stripLimit) -> [DeckKey] {
+        shortcutShelves(for: bundleID, appName: appName, usage: usage, stripLimit: limit)
+            .stripActions.map(\.key)
     }
 
     // MARK: Mac page

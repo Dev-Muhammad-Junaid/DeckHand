@@ -105,6 +105,8 @@ public struct WidgetDeckSnapshot: Codable, Sendable, Equatable {
 
     private static func isListable(_ key: DeckKey) -> Bool {
         if case .contextAction = key.action { return false }
+        // "Ask me" needs the app's sheet (08-Deck-Rethink §6).
+        if key.action.asksQuestions { return false }
         return true
     }
 
