@@ -688,7 +688,7 @@ final class PixelHandUITests: XCTestCase {
         if grip.waitForExistence(timeout: 2) {
             let start = panel.frame
             let window = windowFrame()
-            grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.08)))
+            grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.minX + window.width * 0.02, dy: window.minY + window.height * 0.08)))
             sleep(1)
             snap("type-panel-dragged")
             let moved = panel.frame
@@ -821,6 +821,11 @@ final class PixelHandUITests: XCTestCase {
             XCTAssertTrue(panel.waitForExistence(timeout: 3), "The Type panel didn't open")
             sleep(1)
             let tag = orientation == .portrait ? "portrait" : "landscape"
+            // Build 33 fixes: the panel reopens in the mode it was left in
+            // (`pixelhand.type.mode`), and Compose has no Accept. A walk
+            // that left it in Compose (test18, or test34 stopped early) made
+            // this read "Live has no Accept" on the iPhone. Pick Live first.
+            ensureLiveMode()
             snap("type-fill-\(tag)-default")
 
             let field = element("ph.type.field"), up = element("ph.type.key.up"), down = element("ph.type.key.down")
@@ -829,7 +834,7 @@ final class PixelHandUITests: XCTestCase {
             let typingInto = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR placeholderValue BEGINSWITH %@", "Typing into", "Typing into"))
             XCTAssertLessThanOrEqual(typingInto.count, 1, "The target is named twice")
             XCTAssertTrue(element("ph.type.target").exists, "The header has no target")
-            XCTAssertTrue(element("ph.type.accept").exists, "Live has no Accept (Tab) action")
+            XCTAssertTrue(element("ph.type.accept").exists, "Live has no Accept (Tab) action (mode: \(typePanelModeName()))")
 
             // Taller: drag a corner down. Build 27 bug 2: the panel rides
             // on the keyboard (iPad) or docks above it (iPhone), so there's
@@ -2060,7 +2065,10 @@ final class PixelHandUITests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad {
             // Still the card centred on the window (OT-15).
             let card = element("ph.send.sheet").frame
-            let window = app.windows.firstMatch.frame
+            // Build 32 walks: `app.windows.firstMatch` read (0, 0, 0, 0)
+            // here, as it did in `test23`; measure the app's real window.
+            let window = windowFrame()
+            XCTAssertGreaterThan(window.width, 0, "No window to measure the card against")
             XCTAssertLessThanOrEqual(abs(card.midX - window.midX), 2, "The card isn't centred after the turn: \(card) in \(window)")
         }
         tapIfExists("ph.send.done")
@@ -2247,7 +2255,10 @@ final class PixelHandUITests: XCTestCase {
                 }
             }
         }
-        tapIfExists("ph.type.mode.live")
+        // Build 33 fixes: the mode is remembered, so leave Live for the
+        // walks after this one (and say so if it couldn't).
+        ensureLiveMode()
+        XCTAssertNotEqual(typePanelModeName(), "Compose", "test34 left the Type panel in Compose")
         tapIfExists("ph.type.close")
     }
 
@@ -2656,6 +2667,176 @@ final class PixelHandUITests: XCTestCase {
         clear.tap()
         sleep(1)
         dismissSheet()
+    }
+
+    // MARK: - Build 33 fixes (test50–test52)
+
+    /// Build 33 fixes, P2 (`test22` on iPhone): Live has Accept in every
+    /// orientation, also after the panel was left in Compose, and with the
+    /// panel dragged narrow.
+    func test50_LiveAcceptAfterCompose() {
+        useFullScreenAppsIfAsked()
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            launch()
+            guard connect() else { return }
+            sleep(1)
+            guard openTypePanel() else { return }
+            XCTAssertTrue(element("ph.type.panel").waitForExistence(timeout: 3), "The Type panel didn't open")
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            // Leave it in Compose, close and reopen: it comes back in Compose.
+            if tapIfExists("ph.type.mode.compose", timeout: 2) {
+                sleep(1)
+                XCTAssertFalse(element("ph.type.accept").exists, "Compose shows Accept")
+                tapIfExists("ph.type.close")
+                sleep(1)
+                guard openTypePanel() else { return }
+                sleep(1)
+                snap("live-accept-\(tag)-reopened")
+            }
+            ensureLiveMode()
+            sleep(1)
+            snap("live-accept-\(tag)-live")
+            let accept = element("ph.type.accept")
+            XCTAssertTrue(accept.waitForExistence(timeout: 2), "Live has no Accept (Tab) action in \(tag) (mode: \(typePanelModeName()))")
+            if accept.exists {
+                XCTAssertGreaterThanOrEqual(accept.frame.width, 32, "Accept is too small: \(accept.frame)")
+                XCTAssertGreaterThanOrEqual(accept.frame.height, 32, "Accept is too small: \(accept.frame)")
+                XCTAssertTrue(windowFrame().contains(CGPoint(x: accept.frame.midX, y: accept.frame.midY)), "Accept is outside the window: \(accept.frame)")
+            }
+            // Narrowest panel (iPad; the iPhone's docked panel can't resize).
+            let handle = element("ph.type.resize.trailing")
+            if handle.exists {
+                handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -800, dy: 0)))
+                sleep(1)
+                snap("live-accept-\(tag)-narrow")
+                XCTAssertTrue(element("ph.type.accept").exists, "The narrow Live panel has no Accept")
+            }
+            tapIfExists("ph.type.close")
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Build 33 fixes: the Deck's Scroll up / Scroll down keys. Adds
+    /// Scroll down from the library, then holds it for 1.5 s (this scrolls
+    /// whatever is in front on the Mac: run it with the owner's OK) and
+    /// taps it once. Removes the key again at the end.
+    func test51_DeckScrollKeys() {
+        launch()
+        guard connect() else { return }
+        // iPhone: the Deck tab (tapped at its centre: build 33's walks
+        // read it as not hittable though a tap works). iPad: the column is
+        // Now · Pages · Ask, no Deck tab.
+        let deckTab = element("ph.tab.deck")
+        if deckTab.waitForExistence(timeout: 2) {
+            deckTab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            sleep(1)
+        }
+        showDeckPages()
+        guard requireTap("ph.deck.edit", "Deck › Edit") else { return }
+        sleep(1)
+        let add = app.buttons["Add key"].firstMatch
+        guard add.waitForExistence(timeout: 3) else {
+            snap("scroll-key-no-add")
+            XCTFail("Edit mode has no Add key")
+            return
+        }
+        add.tap()
+        XCTAssertTrue(element("ph.deck.actionLibrary").waitForExistence(timeout: 3), "The action library didn't open")
+        let search = app.searchFields.firstMatch
+        if search.waitForExistence(timeout: 2) {
+            search.tap()
+            search.typeText("Scroll")
+            sleep(1)
+        }
+        snap("scroll-key-library")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Scroll down")).firstMatch
+        guard row.waitForExistence(timeout: 3) else {
+            XCTFail("The library lists no Scroll down")
+            dismissSheet()
+            return
+        }
+        row.tap()
+        sleep(1)
+        tapIfExists("ph.deck.done")
+        sleep(1)
+        let key = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "ph.deck.key", "Scroll down")).firstMatch
+        guard key.waitForExistence(timeout: 3) else {
+            snap("scroll-key-missing")
+            XCTFail("The Scroll down key isn't on the page")
+            return
+        }
+        snap("scroll-key-on-page")
+        XCTAssertTrue((key.value as? String ?? "").isEmpty || !(key.value as? String ?? "").contains("⇟"), "A held key shows the Page Down fallback")
+        // Hold: scrolls and repeats on the Mac. Lift: stops.
+        key.press(forDuration: 1.5)
+        sleep(1)
+        snap("scroll-key-held")
+        key.tap()
+        sleep(1)
+        snap("scroll-key-tapped")
+        // Clean up: remove the key in edit mode.
+        if tapIfExists("ph.deck.edit") {
+            sleep(1)
+            let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Remove Scroll down")).firstMatch
+            if remove.waitForExistence(timeout: 2) { remove.tap() }
+            tapIfExists("ph.deck.done")
+        }
+    }
+
+    /// Build 33 fixes, P3: with another device holding the Mac
+    /// (`PH_QA_MAC_IN_USE=1`: connect the real iPad first), this device's
+    /// "Connecting to <Mac>…" turns into "<Mac> may be in use by another
+    /// device" with Try again and Cancel after about 12 s. Without the env
+    /// value it only records what the connect toast says.
+    func test52_MacInUseNotice() {
+        launch()
+        let inUse = element("ph.connect.inUse")
+        guard ProcessInfo.processInfo.environment["PH_QA_MAC_IN_USE"] == "1" else {
+            _ = connect()
+            snap("mac-in-use-not-asked")
+            XCTAssertFalse(inUse.exists, "The in-use notice shows while the Mac is free")
+            return
+        }
+        // Tap the Mac (or let the launch reconnect dial it), then wait.
+        if !element("ph.connect.toast").waitForExistence(timeout: 10) {
+            let row = macRow()
+            if row.waitForExistence(timeout: 20) { row.tap() }
+        }
+        XCTAssertTrue(inUse.waitForExistence(timeout: 40), "No in-use notice after 40 s at Connecting")
+        snap("mac-in-use")
+        if inUse.exists {
+            XCTAssertTrue((inUse.label).contains("in use"), "The notice reads: \(inUse.label)")
+            XCTAssertTrue(element("ph.connect.tryAgain").exists, "The notice has no Try again")
+            XCTAssertTrue(element("ph.connect.cancel").exists, "The notice has no Cancel")
+            tapIfExists("ph.connect.tryAgain")
+            sleep(1)
+            snap("mac-in-use-retry")
+            XCTAssertFalse(inUse.exists, "Try again didn't go back to Connecting")
+            tapIfExists("ph.connect.cancel")
+        }
+    }
+
+    /// Switches the Type panel to Live when its mode switch is there and
+    /// Compose is on (build 33 fixes). With no header (iPhone landscape
+    /// with the keyboard up) there's no switch to tap.
+    private func ensureLiveMode() {
+        let live = element("ph.type.mode.live")
+        guard live.waitForExistence(timeout: 1), !live.isSelected else { return }
+        if live.isHittable {
+            live.tap()
+        } else {
+            live.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        sleep(1)
+    }
+
+    /// "Live", "Compose", or "unknown" when the switch isn't on screen.
+    private func typePanelModeName() -> String {
+        let live = element("ph.type.mode.live"), compose = element("ph.type.mode.compose")
+        if live.exists, live.isSelected { return "Live" }
+        if compose.exists, compose.isSelected { return "Compose" }
+        return "unknown"
     }
 
     private func tapFieldStart(_ field: XCUIElement) {

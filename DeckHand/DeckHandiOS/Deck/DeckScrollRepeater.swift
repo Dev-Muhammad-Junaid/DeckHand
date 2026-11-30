@@ -11,7 +11,8 @@
 //
 //  No SwiftUI: Linux type-checks it (`Scripts/linux-typecheck`).
 //  The key that owns it calls `begin` on touch-down and `end` on lift or
-//  cancel; the Actions library adds the Scroll up / down action itself.
+//  cancel (`DeckKeyButton`, for keys with `DeckKey.scroll`, build 33
+//  fixes); `pressOnce` is VoiceOver's single press.
 //
 
 import Foundation
@@ -45,6 +46,16 @@ final class DeckScrollRepeater {
                     try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                 }
             }
+        }
+    }
+
+    /// One press and no repeat: VoiceOver's activate, which has no
+    /// touch-down or lift (build 33 fixes).
+    func pressOnce(_ direction: DeckScrollDirection, visibleHeight: Double?) {
+        end()
+        let chunks = DeckScrollStep.chunks(direction: direction, visibleHeight: visibleHeight)
+        task = Task { [weak self] in
+            await self?.press(chunks)
         }
     }
 

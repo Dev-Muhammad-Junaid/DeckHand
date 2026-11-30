@@ -164,6 +164,14 @@ public enum DeckGlyphs {
     /// glyph, so a newer deck still opens), an app icon, then a symbol
     /// mapped onto the set, then the action's glyph.
     public static func resolve(_ key: DeckKey) -> ResolvedKeyGlyph {
+        // Build 33 fixes: a scroll key draws its arrow unless the person
+        // drew one of their own.
+        if let direction = DeckScrollKeys.scrollDirection(of: key) {
+            if case let .custom(bitmap)? = key.appearance.glyph {
+                return .pixel(bitmap.bitmap(name: "custom.\(key.id)", label: key.label))
+            }
+            return .pixel(DeckScrollKeys.glyph(direction))
+        }
         switch key.appearance.glyph {
         case let .custom(bitmap)?:
             return .pixel(bitmap.bitmap(name: "custom.\(key.id)", label: key.label))

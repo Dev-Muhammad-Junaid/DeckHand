@@ -153,6 +153,14 @@ public struct DeckKey: Codable, Sendable, Equatable, Identifiable {
     /// The menu a key imported from the Mac's menus came from ("File"),
     /// for sectioning. `nil` for keys the user made.
     public var category: String?
+    /// A Scroll up / Scroll down key (build 33 fixes, `DeckScrollKeys`):
+    /// held on the device, it scrolls the Mac a third of a screen per
+    /// press and repeats. Device-only: it never goes on the wire (a
+    /// `deck.run` carries `action`, which is this key's Page Up / Page
+    /// Down fallback for anything that can't hold: the palette, widgets,
+    /// Siri, an older build). Optional, so stored decks without it decode
+    /// unchanged and the deck schema stays 2.
+    public var scroll: DeckScrollDirection?
 
     public init(
         id: String,
@@ -160,7 +168,8 @@ public struct DeckKey: Codable, Sendable, Equatable, Identifiable {
         action: Action,
         confirm: Bool = false,
         pinnedToFirstRow: Bool = false,
-        category: String? = nil
+        category: String? = nil,
+        scroll: DeckScrollDirection? = nil
     ) {
         self.id = id
         self.appearance = appearance
@@ -168,6 +177,7 @@ public struct DeckKey: Codable, Sendable, Equatable, Identifiable {
         self.confirm = confirm
         self.pinnedToFirstRow = pinnedToFirstRow
         self.category = category
+        self.scroll = scroll
     }
 
     /// Shorthand for a key with a label and an optional SF Symbol.
