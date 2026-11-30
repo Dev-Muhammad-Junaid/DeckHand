@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 33 BUILT (2026-12-01):** all tests pass (Core 1666, Loom 480, DeckHandTests 8), after two Mac compile fixes. Open: P2 iPhone Live panel has no Accept (Tab), a build 32 regression. Lane `build33-fixes` also covers the P3 "Mac in use" message, the `test32` measuring bug and the Scroll up/down keys. Walks continue on the Mac, and the owner's real-iPad re-check (build 31 bugs 1–11 plus the deck rethink) is pending.
+> **Build 33 BUILT and walked (2026-12-01).** Secure entry (build 31 P1) passes `test31` on both simulators. build33-fixes is merged (`8d67dc4`): it covers iPhone Accept (a walk/mode issue), "Mac may be in use" and the Scroll keys. Open from the walks: B (P2, Live caret lands on line 2), C (iPad Action editor), D (iPad palette Return), E (Accept display), plus shell/Deck items to check. Two lanes are running: `b34-typepanel` and `b34-deck`. **Build 34** = integration plus both lanes, queued when both are READY. The owner's real-iPad re-check is still pending (the lock screen and the System Settings password box need the real device).
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.
 
@@ -35,7 +35,9 @@ weekly usage limit is close).
 
 
 
-| Build 33 fixes: P2 iPhone Accept (Tab), P3 Mac in use, test32 measuring, Scroll keys | session_01H5HwARfZWcrweK3nQXhmZg | claude/pixelhand-lane-build33-fixes | `LANE-build33-fixes.md` ends `Lane: READY TO MERGE` |
+
+| Build 34 fixes: Type panel (B Live caret, E Accept display, mode toggle with no header) | session_01H5HwASF8MLELPNE8FVTSbu | claude/pixelhand-lane-b34-typepanel | `LANE-b34-typepanel.md` ends `Lane: READY TO MERGE` |
+| Build 34 fixes: Deck/shell/Actions (C, D, pill → sidebar, Settings › Deck rows, More chip, iPhone tab hit area, walk IDs) | session_01H5HwASocyKC4ThzZtV9nYo | claude/pixelhand-lane-b34-deck | `LANE-b34-deck.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -329,3 +331,9 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - The build 32 simulator walks found a P2 regression: the iPhone Live panel has no Accept (`test22`). They also found a P3: a second device gets no "Mac in use" message.
   - Started build33-fixes (brief `a2b4aa5`), which also wires the Scroll up/down keys.
   - Walks and the owner re-check are still pending.
+- 2026-11-30 21:55 UTC: the build 33 walks are in (`771895c`).
+  - Secure entry verified on both simulators.
+  - Bugs: B (P2), C, D, E, plus shell/Deck items to check; many failures are walks still using the old tab IDs.
+  - Merged build33-fixes (`8d67dc4`); Core 1675/1675 passes; the type check passes; the UI tests parse and balance with unique names.
+  - Started b34-typepanel and b34-deck (briefs `e6a4c1b`).
+  - Build 34 will be queued once both are READY.
