@@ -33,6 +33,8 @@
 //                      runs connect without asking.
 //    PH_QA_MAC_NAME=<name>  the start of the Mac's name: the walks use only
 //                      that Mac (VQ-096).
+//    (test60 passes -qa.fakeLoupeMirror YES itself: a drawn stand-in for
+//    the mirror in the loupe; taps are recorded, never sent.)
 //    PH_QA_SECURE_FIELD=1  test31: a password field is focused on the Mac;
 //                      the walk checks the Type panel's secure entry.
 //    PH_QA_ALLOW_PROMPT=1  tap an unpaired Mac anyway and wait for someone
@@ -3145,6 +3147,65 @@ final class PixelHandUITests: XCTestCase {
         snap("sidebar-from-handle")
         XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The left handle didn't open the Macs sidebar")
         XCTAssertFalse(element("ph.edge.left").exists, "The left handle stayed with the sidebar open")
+    }
+
+    /// Live sync phase 3 (`LANE-live-sync-loupe.md`): tap and drag in the
+    /// Type panel's loupe. `-qa.fakeLoupeMirror YES` draws a stand-in for
+    /// the mirror (a 520 × 64 pt field at 420, 360 on a 1512 × 982 pt
+    /// display) and records each request in `ph.type.loupe.lastPointer`
+    /// instead of sending it, so nothing clicks the real Mac. Pro (the
+    /// free plan gets the paywall from the target chip instead).
+    func test60_LoupeTapAndDrag() {
+        launch(extraArguments: ["-qa.fakeLoupeMirror", "YES"])
+        guard connect() else { return }
+        guard openTypePanel() else { return }
+        guard tapIfExists("ph.type.target") else {
+            snap("loupe-missing-target")
+            return
+        }
+        let loupe = element("ph.type.loupe")
+        guard loupe.waitForExistence(timeout: 3) else {
+            snap("loupe-paywall")
+            return
+        }
+        sleep(1)
+        snap("loupe-fake-mirror")
+        let recorder = element("ph.type.loupe.lastPointer")
+        XCTAssertTrue(recorder.waitForExistence(timeout: 2), "No QA recorder in the loupe")
+        func last() -> String { (recorder.value as? String) ?? "" }
+        /// The display point of the last request, if any.
+        func point() -> (x: Int, y: Int)? {
+            let parts = last().split(separator: " ")
+            guard parts.count >= 2 else { return nil }
+            let xy = parts[1].split(separator: ",").compactMap { Int($0) }
+            return xy.count == 2 ? (xy[0], xy[1]) : nil
+        }
+
+        // Tap: a click inside the stand-in field (the crop centres it).
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(1)
+        snap("loupe-tap-ripple")
+        XCTAssertTrue(last().hasPrefix("click "), "A tap in the loupe didn't click: \(last())")
+        if let p = point() {
+            XCTAssertTrue((420...940).contains(p.x) && (360...424).contains(p.y), "The tap didn't map into the field: \(last())")
+        }
+
+        // A quick slide pans the loupe: nothing new is sent.
+        let before = last()
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)))
+        sleep(1)
+        snap("loupe-panned")
+        XCTAssertEqual(last(), before, "A quick slide reached the Mac; it should only pan the loupe")
+
+        // Hold, then drag: down … up (the recorder keeps the last, the up).
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+            .press(forDuration: 0.8, thenDragTo: loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)))
+        sleep(1)
+        snap("loupe-drag-selected")
+        XCTAssertTrue(last().hasPrefix("up "), "Hold-then-drag didn't end with a release: \(last())")
+
+        tapIfExists("ph.type.target") // close the loupe
     }
 
 

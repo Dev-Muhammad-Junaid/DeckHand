@@ -77,6 +77,9 @@ public enum RemoteInputValidation {
             guard isAcceptable(selection.range) else { return nil }
             return message
 
+        case let .input(.pointAt(request)):
+            return request.sanitized().map { .input(.pointAt(request: $0)) }
+
         case let .input(.caretMove(move)):
             guard move.count >= 1 else { return nil }
             var safe = move

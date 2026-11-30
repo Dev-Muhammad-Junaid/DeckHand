@@ -336,6 +336,12 @@ actor TrackpadSender {
         await send(.input(.caretMove(move: move)))
     }
 
+    /// Live sync phase 3 (protocol 18): a tap or a drag in the Type panel's
+    /// loupe, at a point on one of the Mac's displays.
+    func sendPointAt(_ request: PointAtRequest) async {
+        await send(.input(.pointAt(request: request)))
+    }
+
     /// Runs a Mac-wide action (Mission Control, Show Desktop, …).
     func sendSystemAction(_ action: SystemMacro) async {
         await send(.system(.run(action: action)))

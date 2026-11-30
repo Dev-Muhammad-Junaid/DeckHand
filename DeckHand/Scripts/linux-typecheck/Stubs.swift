@@ -141,6 +141,18 @@ func CGGetActiveDisplayList(_ max: UInt32, _ ids: UnsafeMutablePointer<CGDirectD
     func typeKey(_ stroke: LayoutKeyStroke) {}
     func typeNamedKey(_ name: String) {}
     func typeUnicode(_ text: String) {}
+    // Live sync phase 3 (loupe tap and drag)
+    func loupeButton(down: Bool, at point: CGPoint, clickCount: Int) {}
+    func loupeDrag(to point: CGPoint) {}
+}
+// Live sync phase 3: LoupePointerGlue.swift (Accessibility / CG glue;
+// LoupePointerService.swift is checked)
+@MainActor enum LoupePointerGlue {
+    static func displayBounds(_ displayID: UInt32) -> DisplayBounds? { nil }
+    static func focusedWindowFrame() -> DisplayBounds? { nil }
+    static func focusedFieldIsSecure() -> Bool { false }
+    static func doubleClickInterval() -> TimeInterval { 0.5 }
+    static func warpPointer(to point: CGPoint) {}
 }
 // iOS interaction lane (Carbon / AppKit inside; their callers are checked)
 @MainActor final class KeyboardLayoutMap {

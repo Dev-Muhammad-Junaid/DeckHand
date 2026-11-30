@@ -48,6 +48,12 @@ public enum InputMessage: Codable, Sendable, Equatable {
     /// Arrow presses the Mac coalesces (the arrow joystick, the blind
     /// trackpad). Refused under secure input. Protocol 17.
     case caretMove(move: CaretMove)
+    /// Live sync phase 3 (protocol 18): click or drag at a point on one of
+    /// the Mac's displays (the Type panel's loupe), clamped to the focused
+    /// window, then put the pointer back where it was. Refused while
+    /// locked, under secure input and while Universal Control has the
+    /// pointer (`LoupePointerHost`).
+    case pointAt(request: PointAtRequest)
 }
 
 public enum MouseButton: String, Codable, Sendable, CaseIterable {

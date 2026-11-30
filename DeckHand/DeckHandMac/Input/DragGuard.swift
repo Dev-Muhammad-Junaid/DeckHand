@@ -81,6 +81,7 @@ final class DragGuard {
 enum InteractionSession {
     static func connectionRemoved(id: UUID) {
         DragGuard.shared.connectionRemoved(id: id)
+        LoupePointerService.shared.connectionRemoved(id: id) // live sync phase 3
         MacClipboardSync.shared.removeConnection(id: id)
         if MacLockMonitor.shared.connectionHandles.isEmpty {
             // Nobody left to have typed it.
