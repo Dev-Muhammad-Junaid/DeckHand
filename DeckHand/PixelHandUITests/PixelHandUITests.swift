@@ -2430,6 +2430,7 @@ final class PixelHandUITests: XCTestCase {
         launch()
         guard connect() else { return }
         guard requireTap("ph.tab.deck", "the Deck tab") else { return }
+        showDeckPages()
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             let tag = orientation == .portrait ? "portrait" : "landscape"
             XCUIDevice.shared.orientation = orientation
