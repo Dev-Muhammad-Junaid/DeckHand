@@ -363,11 +363,12 @@ struct ActionLibraryTests {
     func sections() {
         let sections = ActionLibrary.sections(frontBundleID: safari, frontAppName: "Safari")
         // Ready-made Actions (08-Deck-Rethink §6) lead: the app's, then the Mac's.
-        #expect(sections.map(\.id) == ["actions", "macActions", "app", "mac", "media"])
+        // Build 33 fixes: Scroll up / Scroll down follow the Mac's actions.
+        #expect(sections.map(\.id) == ["actions", "macActions", "app", "mac", "scroll", "media"])
         #expect(sections[0].title == "Actions for Safari")
         #expect(sections[2].title == "Safari")
         #expect(sections[3].presets.count == SystemMacro.allCases.count)
-        #expect(ActionLibrary.sections(frontBundleID: nil, frontAppName: nil).map(\.id) == ["macActions", "mac", "media"])
+        #expect(ActionLibrary.sections(frontBundleID: nil, frontAppName: nil).map(\.id) == ["macActions", "mac", "scroll", "media"])
         let filtered = ActionLibrary.filter(sections, query: "mission")
         #expect(filtered.map(\.id) == ["mac"])
         #expect(filtered[0].presets.map(\.title) == ["Mission Control"])

@@ -128,11 +128,17 @@ struct ActionLibrarySheet: View {
 
     private func presetRow(_ preset: ActionPreset) -> some View {
         let recipe = ActionRecipes.recipe(forKeyID: ActionRecipes.keyPrefix + preset.id.replacingOccurrences(of: "recipe.", with: ""))
-        return row(glyph: preset.glyph, title: preset.title, subtitle: recipe?.stepsLine(appName: appName) ?? preset.action.chordText ?? preset.action.summary(appName: appName), accessory: "plus.circle.fill") {
+        let scrollHelp = DeckScrollKeys.direction(presetID: preset.id) == nil ? nil : DeckScrollKeys.help
+        return row(glyph: preset.glyph, title: preset.title, subtitle: scrollHelp ?? recipe?.stepsLine(appName: appName) ?? preset.action.chordText ?? preset.action.summary(appName: appName), accessory: "plus.circle.fill") {
             // A ready-made Action keeps its recipe's key (§6), so the deck
             // knows it has it.
             if preset.id.hasPrefix("recipe."), let recipe {
                 onPick(recipe.key, false)
+                return
+            }
+            // Build 33 fixes: Scroll up / Scroll down are held keys.
+            if let direction = DeckScrollKeys.direction(presetID: preset.id) {
+                onPick(DeckScrollKeys.key(direction), false)
                 return
             }
             let label = preset.action.bundleID != nil && preset.title.contains(" › ")

@@ -70,6 +70,20 @@ enum DeckAppIcons {
     }
 }
 
+/// The Mac display height a Scroll up / Scroll down key moves a third of
+/// (build 33 fixes, `DeckScrollKeys.visibleHeight`); `nil` until the Mac
+/// lists its displays.
+private struct DeckScrollHeightKey: EnvironmentKey {
+    static let defaultValue: Double? = nil
+}
+
+extension EnvironmentValues {
+    var deckScrollHeight: Double? {
+        get { self[DeckScrollHeightKey.self] }
+        set { self[DeckScrollHeightKey.self] = newValue }
+    }
+}
+
 /// What a key looks like, resolved once for the button and the inspector.
 struct DeckKeyFace {
     let title: String
@@ -131,12 +145,24 @@ struct DeckKeyButton: View {
 
     @State private var tracker = DeliveryTracker()
     @State private var isConfirming = false
+    /// Build 33 fixes: a Scroll up / Scroll down key scrolls while held.
+    @Environment(\.deckScrollHeight) private var scrollHeight
+    @GestureState private var isHeld = false
+    @State private var scroller: DeckScrollRepeater?
+    /// A hold just ran, so the button's own tap on lift adds nothing.
+    @State private var heldRecently = false
+
+    private var press: DeckKeyPress { DeckScrollKeys.press(for: key, editing: isEditing) }
 
     var body: some View {
         let face = DeckKeyFace(key: key, apps: apps, editing: isEditing, caption: caption)
+        let holds = press != .tap
+        // A held key shows no chord: its Page Up / Page Down is only the
+        // fallback for places that can't hold.
+        let chord = holds ? nil : face.chord
         Group {
             if asRow {
-                DeckKeyRow(title: face.title, glyph: face.glyph, chord: face.chord, delivery: tracker.state, icon: face.icon, tint: face.tint, action: tap)
+                DeckKeyRow(title: face.title, glyph: face.glyph, chord: chord, delivery: tracker.state, icon: face.icon, tint: face.tint, action: tap)
                     .overlay {
                         if isEditing {
                             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.key, style: .continuous)
@@ -148,7 +174,7 @@ struct DeckKeyButton: View {
                 DeckKey(
                     title: face.title,
                     glyph: face.glyph,
-                    chord: face.chord,
+                    chord: chord,
                     size: size,
                     kind: face.kind,
                     asksFirst: key.asksFirst,
@@ -160,7 +186,19 @@ struct DeckKeyButton: View {
                 )
             }
         }
-        .accessibilityHint(isEditing ? "Opens the key’s settings" : key.action.summary())
+        // Touch-down starts scrolling, lift (or a cancelled touch) stops
+        // it; the gesture state resets on cancel, so the Mac never keeps
+        // scrolling after the finger has gone.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .updating($isHeld) { _, state, _ in state = true },
+            including: holds ? .all : .subviews
+        )
+        .onChange(of: isHeld) { _, held in
+            held ? startScrolling() : stopScrolling()
+        }
+        .onDisappear { scroller?.end() }
+        .accessibilityHint(isEditing ? "Opens the key’s settings" : scrollHint ?? key.action.summary())
         .confirmationDialog("Run “\(key.label)”?", isPresented: $isConfirming, titleVisibility: .visible) {
             Button("Run") { run() }
             Button("Cancel", role: .cancel) {}
@@ -170,9 +208,21 @@ struct DeckKeyButton: View {
         }
     }
 
+    private var scrollHint: String? {
+        if case let .hold(direction) = press { return DeckScrollKeys.hint(direction) }
+        return nil
+    }
+
     private func tap() {
         if isEditing {
             onEdit()
+        } else if case let .hold(direction) = press {
+            // The hold already scrolled; only an activate with no touch
+            // (VoiceOver, Full Keyboard Access) runs one press here.
+            guard !heldRecently else { return }
+            GestureHaptic.light.trigger()
+            repeater().pressOnce(direction, visibleHeight: scrollHeight)
+            NowHabitStore.shared.recordPress(keyID: key.id, bundleID: nil)
         } else if key.action.asksQuestions {
             // "Ask me" (§6): the sheet asks, names where the answer goes,
             // and is the confirmation; Cancel sends nothing.
@@ -213,6 +263,37 @@ struct DeckKeyButton: View {
                 recordPress()
                 await DeliveryTracker.run($tracker) { delivery }
             }
+        }
+    }
+
+    // MARK: Scroll keys (build 33 fixes)
+
+    private func repeater() -> DeckScrollRepeater {
+        if let scroller { return scroller }
+        let sender = sender
+        let made = DeckScrollRepeater { message in
+            guard case let .input(.mouseScroll(dx: _, dy: dy, phase: phase)) = message else { return }
+            await sender.sendDeckScroll(dy: dy, phase: phase)
+        }
+        scroller = made
+        return made
+    }
+
+    private func startScrolling() {
+        guard case let .hold(direction) = press else { return }
+        heldRecently = true
+        GestureHaptic.light.trigger()
+        repeater().begin(direction, visibleHeight: scrollHeight)
+        NowHabitStore.shared.recordPress(keyID: key.id, bundleID: nil)
+    }
+
+    private func stopScrolling() {
+        scroller?.end()
+        // The button's tap comes on the same lift; let it see the hold,
+        // then forget it.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            heldRecently = false
         }
     }
 

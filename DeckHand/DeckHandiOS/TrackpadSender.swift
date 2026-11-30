@@ -221,6 +221,13 @@ actor TrackpadSender {
         }
     }
 
+    /// One message of a Deck scroll key's press (build 33 fixes,
+    /// `DeckScrollRepeater`): sent as-is, outside the trackpad's throttled
+    /// gesture, which it never opens or closes.
+    func sendDeckScroll(dy: Float, phase: ScrollPhase) async {
+        await send(.input(.mouseScroll(dx: 0, dy: dy, phase: phase)))
+    }
+
     // MARK: - Immediate sends (clicks, shortcuts, etc.)
 
     func sendClick(_ button: MouseButton) async {

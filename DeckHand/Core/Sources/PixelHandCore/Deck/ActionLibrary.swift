@@ -123,7 +123,9 @@ public struct ActionPreset: Sendable, Identifiable, Equatable {
         self.action = action
     }
 
-    public var glyph: GlyphBitmap { PixelGlyphs.named(glyphName) ?? DeckGlyphs.glyph(for: action) }
+    public var glyph: GlyphBitmap {
+        PixelGlyphs.named(glyphName) ?? DeckScrollKeys.glyph(named: glyphName) ?? DeckGlyphs.glyph(for: action)
+    }
 }
 
 public enum ActionLibrary {
@@ -167,6 +169,8 @@ public enum ActionLibrary {
             ActionPreset(id: "system." + macro.rawValue, title: macro.title, glyphName: DeckGlyphs.glyph(for: .system(action: macro)).name, action: .system(action: macro))
         }
         sections.append(Section(id: "mac", title: "Mac", presets: system))
+        // Build 33 fixes: Scroll up / Scroll down (held keys, device-only).
+        sections.append(Section(id: "scroll", title: "Scroll", presets: DeckScrollKeys.presets))
         let media = MediaKey.allCases.map { key in
             ActionPreset(id: "media." + key.rawValue, title: key.title, glyphName: DeckGlyphs.glyph(for: .media(key: key)).name, action: .media(key: key))
         }

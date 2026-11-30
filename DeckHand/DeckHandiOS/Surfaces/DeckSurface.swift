@@ -572,8 +572,12 @@ struct DeckSurface: View {
             caption: caption
         )
         .opacity(editing && !canEdit ? 0.45 : 1)
+        // Build 33 fixes: the scroll keys' display height, and no context
+        // menu on a held key outside edit mode (its long press would end
+        // the hold).
+        .environment(\.deckScrollHeight, DeckScrollKeys.visibleHeight(displays: session.mirrorDisplays, selectedID: session.selectedMirrorDisplayID))
         .contextMenu {
-            if canEdit {
+            if canEdit, editing || DeckScrollKeys.press(for: shown.key) == .tap {
                 keyMenu(shown, page: page)
             }
         }
