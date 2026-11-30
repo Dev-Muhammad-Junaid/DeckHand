@@ -86,6 +86,8 @@ struct PixelHandShell: View {
     @AppStorage("pixelhand.layout.rightColumn") private var rightColumnJSON = "[]"
     /// What the right column shows: the deck or Ask.
     @SceneStorage("pixelhand.layout.rightColumnMode") private var columnModeRawValue = RightColumnMode.deck.rawValue
+    /// The Deck's tab: Now (the default) or Pages (`08-Deck-Rethink.md` §7).
+    @SceneStorage("pixelhand.deck.tab") private var deckTabRawValue = DeckTab.default.rawValue
     /// Bumped to focus Ask's field when Ask opens in the column.
     @State private var askFocusRequest = 0
     /// Ask's field in the column has focus (the header's ⌘K button lights).
@@ -235,6 +237,8 @@ struct PixelHandShell: View {
         .onChange(of: session.runningBundleIDs, initial: true) { _, running in
             dockOrder = AppDockPlan.order(previous: dockOrder, running: running)
         }
+        // The Now page learns which app usually comes next (on the device).
+        .recordsNowHabits(frontBundleID: session.activeBundleID)
     }
 
     private var headerSubtitle: String {
@@ -312,7 +316,7 @@ struct PixelHandShell: View {
                 VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                     header(showsMirrorToggle: false, horizontalPadding: 0)
                     statusPills(offersKeyboard: false)
-                    RightColumnSwitch(mode: columnMode, canCollapse: false, onCollapse: {})
+                    RightColumnSwitch(mode: columnMode, deckTab: deckTab, canCollapse: false, onCollapse: {})
                     Group {
                         if columnMode.wrappedValue == .ask {
                             askColumn(framed: false)
@@ -320,7 +324,7 @@ struct PixelHandShell: View {
                             VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                                 stripOnly(metrics: metrics, foldedDock: true, margin: 0)
                                 if let sender = session.sender {
-                                    deck(sender: sender, columns: plan.deckColumnKeys, inset: 0)
+                                    deck(sender: sender, columns: plan.deckColumnKeys, inset: 0, inColumn: true)
                                 }
                             }
                         }
@@ -599,6 +603,13 @@ struct PixelHandShell: View {
         )
     }
 
+    private var deckTab: Binding<DeckTab> {
+        Binding(
+            get: { DeckTab(stored: deckTabRawValue) },
+            set: { deckTabRawValue = $0.rawValue }
+        )
+    }
+
     /// The right column for this plan, with its remembered collapsed state.
     private func rightColumn(_ plan: CanvasPlan) -> RightColumnPlan {
         let preset: LayoutPreset? = plan.usesPresets ? presetBinding(plan).wrappedValue : nil
@@ -664,6 +675,7 @@ struct PixelHandShell: View {
                 VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                     RightColumnSwitch(
                         mode: columnMode,
+                        deckTab: deckTab,
                         canCollapse: EdgeHandlePlan.columnShowsCollapseButton(form: plan.form, column: column)
                     ) { setCollapsed(true, column) }
                     Group {
@@ -721,6 +733,7 @@ struct PixelHandShell: View {
             VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
                 RightColumnSwitch(
                     mode: columnMode,
+                    deckTab: deckTab,
                     canCollapse: EdgeHandlePlan.columnShowsCollapseButton(form: plan.form, column: column),
                     swipeCloses: EdgeHandlePlan.closes(.trailing, plan: plan, column: column)
                 ) { setCollapsed(true, column) }
@@ -732,7 +745,7 @@ struct PixelHandShell: View {
                         VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
                             stripCard(metrics: plan.metrics)
                             if let sender = session.sender {
-                                deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md)
+                                deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md, inColumn: true)
                                     .background(PixelHandTheme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
                                     .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
                             }
@@ -1174,7 +1187,7 @@ struct PixelHandShell: View {
     @ViewBuilder
     private func deckColumn(plan: CanvasPlan) -> some View {
         if let sender = session.sender {
-            deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md)
+            deck(sender: sender, columns: plan.deckColumnKeys, inset: PixelHandTheme.Space.md, inColumn: true)
                 .background(PixelHandTheme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous))
         } else {
@@ -1182,13 +1195,22 @@ struct PixelHandShell: View {
         }
     }
 
-    private func deck(sender: TrackpadSender, columns: Int, inset: CGFloat) -> some View {
+    /// The Deck: Now or Pages (`08-Deck-Rethink.md` §7). In the right
+    /// column (`inColumn`) the column's Now · Pages · Ask switch picks the
+    /// tab; elsewhere the Deck carries its own Now | Pages switch.
+    @ViewBuilder
+    private func deck(sender: TrackpadSender, columns: Int, inset: CGFloat, inColumn: Bool = false) -> some View {
         // Deck 2 UI (UX-020): DeckSurface sizes its own grid from the space it
         // gets (DeckGrid.pane), so the arrangement's column hint is advisory;
         // the inset still applies.
-        _ = columns
-        return DeckSurface(session: session, sender: sender)
-            .padding(.horizontal, inset)
+        let _ = columns
+        if inColumn {
+            DeckTabContent(session: session, sender: sender, tab: deckTab.wrappedValue)
+                .padding(.horizontal, inset)
+        } else {
+            DeckTabbedSurface(session: session, sender: sender, tab: deckTab)
+                .padding(.horizontal, inset)
+        }
     }
 }
 

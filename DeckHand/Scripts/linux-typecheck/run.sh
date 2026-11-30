@@ -56,6 +56,7 @@ files=(
   "$app/DeckHandiOS/Deck/DeckSuggestionsModel.swift"
   "$app"/DeckHandiOS/Assist/*.swift
   "$app/DeckHandiOS/ShortcutStore.swift"
+  "$app/DeckHandiOS/Deck/NowHabitStore.swift"
   "$app/DeckHandiOS/Clipboard/RemoteClipboard.swift"
   "$app/DeckHandiOS/Transfer/TransferCenter.swift"
   "$app/DeckHandiOS/Transfer/TransferSharedContainer.swift"
