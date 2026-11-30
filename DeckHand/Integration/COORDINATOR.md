@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 33 BUILT and walked (2026-12-01).** Secure entry (build 31 P1) passes `test31` on both simulators. build33-fixes is merged (`8d67dc4`): it covers iPhone Accept (a walk/mode issue), "Mac may be in use" and the Scroll keys. Open from the walks: B (P2, Live caret lands on line 2), C (iPad Action editor), D (iPad palette Return), E (Accept display), plus shell/Deck items to check. Two lanes are running: `b34-typepanel` and `b34-deck`. **Build 34** = integration plus both lanes, queued when both are READY. The owner's real-iPad re-check is still pending (the lock screen and the System Settings password box need the real device).
+> **Build 34 queued (2026-11-30):** build 33 plus build33-fixes, b34-typepanel and b34-deck. All the build 33 walk bugs (B, C, D, E and the shell/Deck items) are addressed. Waiting on the Mac build loop, then the owner's real-iPad re-check, which includes secure entry at the lock screen and in System Settings.
 
 > **Mac builds:** 15, 16, 18 and 19 built (19 with 5 bugs, fixed in build 21). The primary session or the owner's Mac session runs Mac builds.
 
@@ -36,8 +36,6 @@ weekly usage limit is close).
 
 
 
-| Build 34 fixes: Type panel (B Live caret, E Accept display, mode toggle with no header) | session_01H5HwASF8MLELPNE8FVTSbu | claude/pixelhand-lane-b34-typepanel | `LANE-b34-typepanel.md` ends `Lane: READY TO MERGE` |
-| Build 34 fixes: Deck/shell/Actions (C, D, pill → sidebar, Settings › Deck rows, More chip, iPhone tab hit area, walk IDs) | session_01H5HwASocyKC4ThzZtV9nYo | claude/pixelhand-lane-b34-deck | `LANE-b34-deck.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -337,3 +335,7 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Merged build33-fixes (`8d67dc4`); Core 1675/1675 passes; the type check passes; the UI tests parse and balance with unique names.
   - Started b34-typepanel and b34-deck (briefs `e6a4c1b`).
   - Build 34 will be queued once both are READY.
+- 2026-11-30 23:05 UTC: b34-typepanel (`03f35d3`) and b34-deck (`fa133a6`) are READY; merged at `2db014b` and `5918ef0`.
+  - The UI test conflict: I applied b34-deck's diff, then inserted its `test56`–`test59` block after `test53`. It parses and balances, the names are unique, and the helpers are defined once.
+  - Core 1704/1704 passes; the type check passes.
+  - **Build 34 queued.**

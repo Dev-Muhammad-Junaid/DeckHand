@@ -3179,3 +3179,55 @@ TextEdit scratch document, or to the QA password dialog in `test31`.
 
 Status: BUILT (build 33) — 3 bugs (B, C, D) + 1 from build 32 + 4 to check; owner re-check pending
 
+## Build 34 queued (2026-11-30)
+
+Build 34 is build 33 plus three fix lanes:
+
+1. **`LANE-build33-fixes.md`** (`8d67dc4`):
+   - iPhone Accept (Tab): the panel reopened in Compose. The walks now pick Live (`test22`, `test34`, new `test50`); Core guards every layout.
+   - "<Mac> may be in use by another device", with Try again (`MacInUseNotice`).
+   - `test32` measures the real window.
+   - **Scroll up / Scroll down Deck keys:** a third of the screen per press, repeating while held, using existing scroll messages (`test51`).
+2. **`LANE-b34-typepanel.md`** (`2db014b`):
+   - **B (P2):** the Live field no longer scrolls its first line away (`scrollRangeToVisible` on the Mac's caret). A tap at the start is offset 0.
+   - **E:** a selection echo no longer marks raw keys as caret-moved, so Accept's result shows.
+   - A Live │ Compose toggle in the field row when there's no header (`ph.type.mode.toggle`, `test53`).
+3. **`LANE-b34-deck.md`** (`5918ef0`):
+   - **C:** the iPad Action inspector shows Action steps and Add step first.
+   - **D:** Return in Ask plans the sentence on every device.
+   - The pill and left handle open the Macs sidebar on iPad.
+   - More is pinned outside the strip's scroll.
+   - The iPhone tab bar hit area is fixed.
+   - Walks use deck-now's tabs (`openDeckPages()`); `test35`, `test49` and `test20` are fixed (`-qa.resetTypePanelPlace YES`).
+   - New `test56`–`test59`.
+   - The iPhone landscape column never collapses, by design (it's the rail).
+
+Protocol 17 and deck schema 2, unchanged. Linux: Core **1704 / 1704 pass**
+(311 suites); `linux-typecheck/run.sh` passes; the UI tests parse, balance
+and have unique names (`test50`–`test53`, `test56`–`test59` new).
+
+Most likely compile risks:
+- `TypePanel.fieldColumn` (the mode toggle).
+- `AskSheet` two-argument `onChange(of: model.request)`.
+- `ContextStrip`'s `if case .moreShortcuts` closures.
+- `MacsSidebar`'s `accessibilityAction(named:_:)`.
+- The scroll key's `DragGesture` + `@GestureState` in `DeckKeyButton`.
+- `ContentRootView`'s Mac-in-use toast.
+
+**Mac should do:**
+1. The build and all tests.
+2. Install on the Mac and the iPad.
+3. Walks on the iPad Pro 11" and the iPhone 17 Pro.
+   - All walks that send nothing to the Mac, especially `test05`, `test16`, `test20`, `test22`, `test32`, `test35`, `test37`–`test41`, `test44`, `test47`–`test53` and `test56`–`test59`.
+   - With the Mac free: `test29`, `test30` (bug B, exact contents), `test43`, `test46`, `test31` last.
+
+**Owner re-check on the real iPad:**
+- Build 31 bugs 1–11.
+- The deck rethink.
+- Secure entry at the lock screen and in the System Settings password box (the simulators can't reach these).
+
+If there are no P1 or P2 findings, the coordinator publishes the owner's
+review page.
+
+Status: READY FOR MAC BUILD (build 34)
+
