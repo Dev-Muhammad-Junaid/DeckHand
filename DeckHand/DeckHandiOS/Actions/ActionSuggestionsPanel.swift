@@ -45,10 +45,7 @@ struct ActionSuggestionsPanel: View {
                         .accessibilityIdentifier("ph.actions.showAll")
                 }
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous).strokeBorder(PixelHandTheme.hairline))
+            .phSuggestionsCard(tinted: false)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Actions for \(appName)")
             .accessibilityIdentifier("ph.actions.suggestions")
@@ -64,20 +61,12 @@ struct ActionSuggestionsPanel: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(PixelHandTheme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
+            PHCardCloseButton(label: "Close Actions") {
                 var set = closedApps.split(separator: ",").map(String.init)
                 set.append(bundleID)
                 closedApps = set.joined(separator: ",")
-            } label: {
-                PHGlyph(glyph: PixelGlyphs.close, pitch: PixelPitch.badge, accent: PixelHandTheme.ink3)
-                    .foregroundStyle(PixelHandTheme.ink3)
-                    .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
-                    .contentShape(Rectangle())
             }
-                .accessibilityIdentifier("ph.actions.suggestions.close")
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close Actions")
-            .padding(.trailing, -8)
+            .accessibilityIdentifier("ph.actions.suggestions.close")
         }
     }
 

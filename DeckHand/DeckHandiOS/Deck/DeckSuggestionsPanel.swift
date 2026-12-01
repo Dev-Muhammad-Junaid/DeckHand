@@ -67,15 +67,13 @@ struct DeckSuggestionsPanel: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.vertical, PixelHandTheme.Space.xs)
         } else {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                 header(shown: shown, phase: phase, note: note)
                 if phase == .ready && !shown.isEmpty {
                     keys(shown)
                 }
             }
-            .padding(PixelHandTheme.Space.md)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
+            .phSuggestionsCard(tinted: true)
             .animation(PixelHandMotion.reduced(PixelHandMotion.standard, reduceMotion: reduceMotion), value: shown.map(\.id))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Suggestions")
@@ -107,20 +105,10 @@ struct DeckSuggestionsPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             trailing(shown: shown, phase: phase, note: note)
-            Button {
+            PHCardCloseButton(label: "Close suggestions", tint: PixelHandTheme.accentInk.opacity(0.7)) {
                 suggestions.close(bundleID)
-            } label: {
-                PHGlyph(glyph: PixelGlyphs.close, pitch: PixelPitch.badge, accent: PixelHandTheme.accentInk.opacity(0.7))
-                    .foregroundStyle(PixelHandTheme.accentInk.opacity(0.7))
-                    .frame(width: 30, height: 30)
-                    .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
-                    .contentShape(Rectangle())
             }
-                .accessibilityIdentifier("ph.deck.suggestions.close")
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close suggestions")
-            .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.hit / 2)
-            .padding(.trailing, -8)
+            .accessibilityIdentifier("ph.deck.suggestions.close")
         }
     }
 
