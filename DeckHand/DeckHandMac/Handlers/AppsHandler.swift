@@ -46,7 +46,7 @@ final class AppsHandler: DomainHandler {
     }
 
     private func sendAppList(to handle: LoomConnectionHandle) async {
-        let apps = InstalledAppScanner.shared.installedApps()
+        let apps = await InstalledAppScanner.shared.installedApps()
         try? await handle.send(.apps(.appListResponse(apps: apps)))
     }
 }

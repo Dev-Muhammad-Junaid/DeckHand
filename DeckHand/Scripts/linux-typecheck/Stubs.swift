@@ -250,7 +250,7 @@ struct MirrorHEVCEncodedFrame: Sendable {
 }
 @MainActor final class InstalledAppScanner {
     static let shared = InstalledAppScanner()
-    func installedApps() -> [InstalledAppInfo] { [] }
+    func installedApps() async -> [InstalledAppInfo] { [] }
 }
 enum MenuShortcutDiscovery {
     @MainActor static func discover(bundleID: String, launcher: AppLauncher) async -> [AppShortcutBinding] { [] }
