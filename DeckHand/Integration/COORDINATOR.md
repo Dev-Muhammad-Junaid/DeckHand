@@ -46,7 +46,8 @@ weekly usage limit is close).
 
 
 | Perf pass Part A (code): signposts, PerfBudget, hot-path fixes, micro-benchmarks | session_01H5HwASeFegyxKPsq5ZASGG | claude/pixelhand-lane-perf | `LANE-perf.md` ends `Lane: READY TO MERGE` |
-| Design audit (code side of the visual guide): tokens, strings, IDs/hit areas, feature inventory | session_01H5HwAVcruFYzD3C8W7F2ZH | claude/pixelhand-lane-design-audit | `LANE-design-audit.md` ends `Lane: READY TO MERGE` |
+
+| Design-audit fixes (the proposed DA findings, P2 then P3; terminology decisions in the brief) | session_01H5HwAUuu3fTwwVrdicK7b7 | claude/pixelhand-lane-da-fixes | `LANE-da-fixes.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -365,3 +366,7 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Core 1798/1798 passes; the type check passes; the UI tests parse and balance.
   - **Build 35 queued, superseding 34** (`1372435`). Its "Mac should do" has build 34's checks, live sync phases 2 and 3, and the visual guide pass.
   - Started the perf (`BRIEF-lane-perf.md`) and design-audit (`BRIEF-lane-design-audit.md`) lanes.
+- 2026-12-01 21:00 UTC: design-audit READY. Merged at `d579e79` and folded into build 35 (mechanical tokens and 58 IDs).
+  - Core 1801/1801 passes; the type check passes.
+  - Its ~22 proposed P2 and 24 P3 findings went to a new `da-fixes` lane (brief `f703c90`). It settles the terminology: Screen, pointer, Forget, "Deck and Actions".
+  - Running: perf and da-fixes. Build 35 is still waiting on the Mac.

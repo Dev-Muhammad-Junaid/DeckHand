@@ -3285,4 +3285,15 @@ Most likely compile risks:
 - Secure entry at the lock screen and in the System Settings password box.
 - Web text opt-in in one app.
 
+**Added to build 35 before the Mac picked it up (2026-12-01 21:00 UTC):**
+`LANE-design-audit.md` (`d579e79`). These are mechanical changes only:
+- theme tokens replace literals (new `Brand.mist` and `Brand.amber`);
+- 58 new `ph.` IDs;
+- ⌘K reads `HeaderAskButton.key`.
+
+Core passes **1801 / 1801**, and the type check passes. Its proposed
+`DA-…` findings go to the `da-fixes` lane for build 36. The visual guide
+should cross-reference `LANE-design-audit.md` (its feature inventory feeds
+the reachability matrix).
+
 Status: READY FOR MAC BUILD (build 35)
