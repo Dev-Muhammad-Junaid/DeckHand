@@ -172,3 +172,34 @@ struct SendTrayLabelTests {
         #expect(TransferCopy.trayLabel(isAccessibilitySize: false).hasPrefix("To send · "))
     }
 }
+
+@Suite("Shell key commands (DA-047)")
+struct ShellKeyCommandTests {
+    @Test("No two commands share a chord")
+    func unique() {
+        let chords = ShellKeyCommand.allCases.map(\.chord)
+        #expect(Set(chords).count == chords.count)
+    }
+
+    @Test("None collides with the app's or iPadOS's shortcuts")
+    func noCollisions() {
+        let reserved = Set(ShellKeyCommand.appReserved + ShellKeyCommand.systemReserved)
+        for command in ShellKeyCommand.allCases {
+            #expect(!reserved.contains(command.chord), "\(command) is \(command.chord)")
+        }
+    }
+
+    @Test("Every command carries ⌘, and the surfaces are ⌃⌘1–3 in tab order")
+    func shape() {
+        for command in ShellKeyCommand.allCases {
+            #expect(command.chord.modifiers.contains(.command))
+            #expect(command.chord.key.count == 1)
+        }
+        #expect(ShellKeyCommand.pointer.chord.description == "⌃⌘1")
+        #expect(ShellKeyCommand.screen.chord.description == "⌃⌘2")
+        #expect(ShellKeyCommand.deck.chord.description == "⌃⌘3")
+        #expect(ShellKeyCommand.settings.chord.description == "⌘,")
+        #expect(ShellKeyCommand.keyboard.title(keyboardShown: true) == "Hide keyboard")
+        #expect(ShellKeyCommand.screen.title() == "Screen")
+    }
+}
