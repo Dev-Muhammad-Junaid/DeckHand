@@ -190,10 +190,14 @@ private struct DockApp: View {
         .animation(PixelHandMotion.standard, value: entry.isFront)
         .contextMenu {
             Button("Bring to front", action: onActivate)
+                .accessibilityIdentifier("ph.dock.app.activate")
             Button("Shortcuts", action: onShortcuts)
+                .accessibilityIdentifier("ph.dock.app.shortcuts")
             Divider()
             Button("Hide", action: onHide)
+                .accessibilityIdentifier("ph.dock.app.hide")
             Button("Quit", role: .destructive, action: onQuit)
+                .accessibilityIdentifier("ph.dock.app.quit")
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)

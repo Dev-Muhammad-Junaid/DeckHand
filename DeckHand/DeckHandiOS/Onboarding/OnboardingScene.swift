@@ -471,7 +471,7 @@ private struct PairingScene: View {
         let k = sceneScale(size)
         VStack(spacing: 18 * k) {
             PHGlyph(glyph: PixelGlyphs.wifi, pitch: large ? 4 : 3)
-                .foregroundStyle(Color(red: 0.81, green: 0.88, blue: 1))
+                .foregroundStyle(PixelHandTheme.Brand.mist)
                 .opacity(min(1, progress * 2))
             HStack(spacing: 12 * k) {
                 PHGlyph(glyph: PixelGlyphs.mac, pitch: glyphPitch, showsUnlit: true)
@@ -479,7 +479,7 @@ private struct PairingScene: View {
                     .accessibilityHidden(true)
                 PHGlyph(glyph: PixelGlyphs.iPhone, pitch: glyphPitch, showsUnlit: true)
             }
-            .foregroundStyle(Color(red: 0.81, green: 0.88, blue: 1))
+            .foregroundStyle(PixelHandTheme.Brand.mist)
             DotMatrixText("4821 0934", pitch: large ? 3 : 2.2, label: "Example pairing code", stepsWithType: false)
                 .foregroundStyle(PixelHandTheme.Brand.phosphor)
                 .accessibilityHidden(true)

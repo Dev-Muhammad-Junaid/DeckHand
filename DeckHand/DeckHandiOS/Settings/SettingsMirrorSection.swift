@@ -20,6 +20,7 @@ struct SettingsMirrorSection: View {
                     Text(option.label).tag(option)
                 }
             }
+                .accessibilityIdentifier("ph.settings.mirrorSharpness")
             .foregroundStyle(PixelHandTheme.ink)
             Text(settings.mirrorSharpness.detail)
                 .font(.footnote)
@@ -31,6 +32,7 @@ struct SettingsMirrorSection: View {
                         Text(option.label).tag(option)
                     }
                 }
+                    .accessibilityIdentifier("ph.settings.mirrorFrameRate")
                 .settingsChoicePickerStyle()
                 .labelsHidden()
             }

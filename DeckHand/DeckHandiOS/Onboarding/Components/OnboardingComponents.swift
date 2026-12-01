@@ -14,7 +14,7 @@ struct OnboardingBulletRow: View {
     let bullet: OnboardingPage.Bullet
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: PixelHandTheme.Space.md) {
             GlyphTile(glyph: bullet.glyph)
             Text(bullet.text)
                 .font(.subheadline.weight(.medium))

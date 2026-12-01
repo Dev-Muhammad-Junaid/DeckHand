@@ -17,7 +17,7 @@ struct PageDots: View {
     let current: Int
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: PixelHandTheme.Space.sm) {
             ForEach(0..<count, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 1.6, style: .continuous)
                     .fill(index == current ? PixelHandTheme.Brand.phosphor : Color.white.opacity(0.22))
@@ -38,7 +38,7 @@ struct GlyphTile: View {
     let glyph: GlyphBitmap
     var side: CGFloat = 30
     var pitch: CGFloat = 2
-    var tint: Color = Color(red: 0.81, green: 0.88, blue: 1)
+    var tint: Color = PixelHandTheme.Brand.mist
 
     @Environment(\.dynamicTypeSize) private var typeSize
 

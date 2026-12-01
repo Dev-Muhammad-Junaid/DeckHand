@@ -224,7 +224,7 @@ struct SettingsRowIcon: View {
 
     var body: some View {
         PHGlyph(glyph: glyph, pitch: 2, accent: PixelHandTheme.Brand.glow)
-            .foregroundStyle(isLit ? PixelHandTheme.Brand.phosphor : Color(red: 0.81, green: 0.88, blue: 1))
+            .foregroundStyle(isLit ? PixelHandTheme.Brand.phosphor : PixelHandTheme.Brand.mist)
             .frame(width: 30, height: 30)
             .background(
                 LinearGradient(colors: [PixelHandTheme.Brand.screenRaised, PixelHandTheme.Brand.screen], startPoint: .topLeading, endPoint: .bottomTrailing),

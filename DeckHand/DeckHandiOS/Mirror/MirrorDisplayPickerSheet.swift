@@ -51,6 +51,7 @@ struct MirrorDisplayPickerSheet: View {
                                         .foregroundStyle(.phInk2)
                                 }
                             }
+                                .accessibilityIdentifier("ph.mirror.followCursor")
                             .tint(PixelHandTheme.accent)
                             .padding(.vertical, PixelHandTheme.Space.md)
                             .padding(.horizontal, PixelHandTheme.Space.lg)
@@ -102,6 +103,7 @@ struct MirrorDisplayPickerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
+                        .accessibilityIdentifier("ph.mirror.displayPicker.done")
                 }
             }
         }
@@ -158,11 +160,11 @@ struct MirrorDisplayPickerSheet: View {
                     let selected = display.isMirrored && !session.mirrorWindowSelection.isActive
                     Button { select(display) } label: {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                                 .fill(PixelHandTheme.Brand.screen)
                             RestingDotGrid(pitch: 9, dot: 1.6)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            VStack(spacing: 4) {
+                                .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
+                            VStack(spacing: PixelHandTheme.Space.xs) {
                                 DotMatrixText("\(display.number)", pitch: 3, label: "Display \(display.number)", glows: selected, stepsWithType: false)
                                     .foregroundStyle(selected ? PixelHandTheme.Brand.phosphor : PixelHandTheme.Brand.stripDim)
                                 if display.hasCursor {
@@ -172,7 +174,7 @@ struct MirrorDisplayPickerSheet: View {
                             }
                         }
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                                 .strokeBorder(selected ? PixelHandTheme.accent : Color.white.opacity(0.14), lineWidth: selected ? 2 : 0.5)
                         )
                         .pixelOnNavy()
@@ -182,7 +184,7 @@ struct MirrorDisplayPickerSheet: View {
                     .offset(x: offsetX + display.x * scale, y: display.y * scale)
                     .accessibilityLabel("\(display.name), display \(display.number)\(display.hasCursor ? ", has the pointer" : "")")
                     .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
-                    .phosphorFocusable(cornerRadius: 8)
+                    .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.kbd)
                 }
             }
         }

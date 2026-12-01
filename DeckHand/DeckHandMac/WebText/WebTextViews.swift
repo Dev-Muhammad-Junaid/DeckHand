@@ -140,9 +140,11 @@ struct WebTextSettingsView: View {
             Spacer(minLength: PixelHandTheme.Space.sm)
             if !allowed {
                 Button("Allow") { access.allow(entry) }
+                    .accessibilityIdentifier("ph.mac.webText.allowApp")
                     .help("Show \(entry.name)'s text in the iPad's Live field")
             }
             Button("Remove") { access.remove(entry.bundleID) }
+                .accessibilityIdentifier("ph.mac.webText.removeApp")
                 .help(allowed ? "Stop showing \(entry.name)'s text; the iPad can ask again" : "Forget this answer; the iPad can ask again")
                 .accessibilityLabel("Remove \(entry.name)")
         }

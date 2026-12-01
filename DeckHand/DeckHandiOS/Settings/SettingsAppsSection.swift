@@ -23,6 +23,7 @@ struct SettingsAppsSection: View {
                 Button("Show hidden apps") {
                     settings.unhideAllApps()
                 }
+                    .accessibilityIdentifier("ph.settings.showHiddenApps")
                 .foregroundStyle(PixelHandTheme.accent)
             } header: {
                 SettingsSectionHeader("Apps", glyph: PixelGlyphs.deck)

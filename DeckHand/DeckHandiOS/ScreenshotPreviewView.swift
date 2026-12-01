@@ -353,16 +353,21 @@ struct ScreenshotPreviewView: View {
                         toastTask?.cancel()
                         Task { await saveToPhotos() }
                     }
+                    .accessibilityIdentifier("ph.capture.save")
                     CaptureActionButton(glyph: CaptureGlyphs.copy, title: "Copy") {
                         UIPasteboard.general.image = current
                         showToast("Copied")
                     }
+                    .accessibilityIdentifier("ph.capture.copy")
                     CaptureActionButton(glyph: PixelGlyphs.share, title: "Share") { showShareSheet = true }
+                        .accessibilityIdentifier("ph.capture.share")
                     CaptureActionButton(glyph: CaptureGlyphs.annotate, title: "Annotate") {
                         resetZoom()
                         step = .annotate
                     }
+                    .accessibilityIdentifier("ph.capture.annotate")
                     CaptureActionButton(glyph: PixelGlyphs.readText, title: "Read text") { step = .readText }
+                        .accessibilityIdentifier("ph.capture.readText")
                 }
             }
         case .annotate:
@@ -382,11 +387,14 @@ struct ScreenshotPreviewView: View {
                         UIPasteboard.general.string = textState.text
                         showToast("Text copied")
                     }
+                    .accessibilityIdentifier("ph.capture.copyText")
                     CaptureActionButton(glyph: PixelGlyphs.share, title: "Share", isEnabled: textState.text != nil) {
                         showShareSheet = true
                     }
+                    .accessibilityIdentifier("ph.capture.shareText")
                     if initialStep != .readText {
                         CaptureActionButton(glyph: PixelGlyphs.screen, title: "Picture") { step = .preview }
+                            .accessibilityIdentifier("ph.capture.picture")
                     }
                 }
             }

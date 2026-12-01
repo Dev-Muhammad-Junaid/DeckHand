@@ -94,7 +94,7 @@ struct MacPill: View {
 
     private var tile: some View {
         PHGlyph(glyph: status == .locked ? PixelGlyphs.lock : PixelGlyphs.mac, pitch: 1.8, accent: PixelHandTheme.Brand.glow)
-            .foregroundStyle(Color(red: 0.81, green: 0.88, blue: 1))
+            .foregroundStyle(PixelHandTheme.Brand.mist)
             .frame(width: 28, height: 28)
             .background(PixelHandTheme.Brand.screenGradient, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
             .overlay(

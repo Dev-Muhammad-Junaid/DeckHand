@@ -134,7 +134,9 @@ struct AnnotationToolbar: View {
                 }
                 Spacer(minLength: PixelHandTheme.Space.sm)
                 CaptureIconButton(glyph: CaptureGlyphs.undo, label: "Undo last mark", isEnabled: canUndo, action: onUndo)
+                    .accessibilityIdentifier("ph.capture.undoMark")
                 CaptureIconButton(glyph: CaptureGlyphs.clear, label: "Clear all marks", isEnabled: canUndo, action: onClear)
+                    .accessibilityIdentifier("ph.capture.clearMarks")
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -167,6 +169,7 @@ struct AnnotationToolbar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Pen width \(Int(width))")
+        .accessibilityIdentifier("ph.capture.penWidth")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.kbd)
     }

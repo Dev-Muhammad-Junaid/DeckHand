@@ -134,10 +134,12 @@ private final class LocatorIndicatorView: NSView {
 
     // The icon's tile and the glow around its lit dots (PixelHandTheme.Brand.cobalt / .glow).
     private var cobalt: NSColor {
-        NSColor(srgbRed: 0x3A / 255.0, green: 0x4C / 255.0, blue: 0xF2 / 255.0, alpha: 1.0)
+        let c = PaletteTokens.Brand.cobalt
+        return NSColor(srgbRed: c.red, green: c.green, blue: c.blue, alpha: 1.0)
     }
     private var cyan: NSColor {
-        NSColor(srgbRed: 0x3D / 255.0, green: 0xE0 / 255.0, blue: 0xE0 / 255.0, alpha: 1.0)
+        let c = PaletteTokens.Brand.glow
+        return NSColor(srgbRed: c.red, green: c.green, blue: c.blue, alpha: 1.0)
     }
     private var halo: NSColor {
         // Slightly softened white so the halos don't clip on light walls.

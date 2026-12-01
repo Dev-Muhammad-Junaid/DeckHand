@@ -129,6 +129,15 @@ public enum PaletteTokens {
         public static let dotOff = Swatch(0x5064D2, opacity: 0.22)
         /// Status-strip text in its dim state (locked, offline).
         public static let stripDim = RGBColor(hex: 0x6D7BB8)
+        /// Secondary glyphs and text on navy (`#CFE0FF`): system deck keys,
+        /// glyph tiles, the Mac pill's chevron, the paywall's feature list.
+        public static let mist = RGBColor(hex: 0xCFE0FF)
+        /// "Needs you" on navy: the dark appearance's `warning` (`#FFB547`),
+        /// fixed for surfaces that are navy in both appearances.
+        public static let amber = RGBColor(hex: 0xFFB547)
+        /// "Needs you" text on navy (`#FFD699`): the status strip and the
+        /// mirror's chrome.
+        public static let amberInk = RGBColor(hex: 0xFFD699)
     }
 
     private static let inkLight: UInt32 = 0x121522

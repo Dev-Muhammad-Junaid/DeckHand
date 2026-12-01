@@ -51,6 +51,7 @@ struct AskSheet: View {
                     ToolbarItem(placement: .principal) { AskTitle(macName: macName) }
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close") { dismiss() }
+                            .accessibilityIdentifier("ph.ask.close")
                     }
                     if entitlements.allows(.ai), model.planner != nil {
                         ToolbarItem(placement: .primaryAction) { OnDevicePill() }
@@ -90,7 +91,7 @@ private struct OnDevicePill: View {
             .foregroundStyle(PixelHandTheme.ink2)
             .lineLimit(1)
             .padding(.horizontal, PixelHandTheme.Space.sm)
-            .padding(.vertical, 4)
+            .padding(.vertical, PixelHandTheme.Space.xs)
             .background(PixelHandTheme.fill, in: Capsule())
             .accessibilityLabel("Plans on this device with Apple Intelligence")
     }
@@ -277,7 +278,7 @@ struct AskPanel: View {
                     .background(canSubmit ? PixelHandTheme.accent : PixelHandTheme.ink3, in: Circle())
             }
             .disabled(!canSubmit)
-            .phosphorFocusable(cornerRadius: 18)
+            .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
             .accessibilityLabel("Plan")
             .accessibilityIdentifier("ph.ask.submit")
         }
@@ -502,12 +503,15 @@ struct AskPanel: View {
             }
             if isEditing {
                 Button { model.edit { $0.move(from: index, by: -1) } } label: { Image(systemName: "chevron.up") }
+                    .accessibilityIdentifier("ph.ask.step.moveUp")
                     .disabled(index == 0)
                     .accessibilityLabel("Move up")
                 Button { model.edit { $0.move(from: index, by: 1) } } label: { Image(systemName: "chevron.down") }
+                    .accessibilityIdentifier("ph.ask.step.moveDown")
                     .disabled(index == plan.steps.count - 1)
                     .accessibilityLabel("Move down")
                 Button(role: .destructive) { model.edit { $0.remove(at: index) } } label: { Image(systemName: "minus.circle.fill") }
+                    .accessibilityIdentifier("ph.ask.step.remove")
                     .foregroundStyle(PixelHandTheme.danger)
                     .accessibilityLabel("Remove step")
             } else if model.phase == .running(index: index) {
@@ -567,6 +571,7 @@ struct AskPanel: View {
             Label("Add step", systemImage: "plus")
                 .font(.subheadline.weight(.semibold))
         }
+            .accessibilityIdentifier("ph.ask.addStep")
         .frame(minHeight: 36)
     }
 
@@ -756,7 +761,7 @@ private struct FlowChips: View {
                         .background(PixelHandTheme.fill, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .phosphorFocusable(cornerRadius: 18)
+                .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
                 .accessibilityIdentifier(identifier)
             }
         }

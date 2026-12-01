@@ -38,7 +38,7 @@ struct MyMacsSheet: View {
                                 pick(listing)
                             } label: {
                                 MacCard(listing: listing, activeSubtitle: currentSubtitle)
-                                    .padding(4)
+                                    .padding(PixelHandTheme.Space.xs)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(PressableButtonStyle())
@@ -91,6 +91,7 @@ struct MyMacsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
+                        .accessibilityIdentifier("ph.macs.done")
                 }
             }
         }
@@ -118,7 +119,7 @@ struct MyMacsSheet: View {
             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                 .strokeBorder(PixelHandTheme.ink3.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         )
-        .padding(4)
+        .padding(PixelHandTheme.Space.xs)
         .accessibilityElement(children: .combine)
     }
 
@@ -158,6 +159,7 @@ struct MyMacsSheet: View {
             } label: {
                 Label("Switch to \(listing.name)", systemImage: "arrow.left.arrow.right")
             }
+                .accessibilityIdentifier("ph.macs.switch")
             .disabled(!listing.isReachable)
             if switcher.memory(for: listing.deviceID) != nil, !listing.isPaired {
                 Button(role: .destructive) {
@@ -165,6 +167,7 @@ struct MyMacsSheet: View {
                 } label: {
                     Label("Remove from My Macs", systemImage: "minus.circle")
                 }
+                    .accessibilityIdentifier("ph.macs.remove")
             }
         }
     }

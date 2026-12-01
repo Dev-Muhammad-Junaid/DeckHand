@@ -73,7 +73,7 @@ struct DeckSuggestionsPanel: View {
                     keys(shown)
                 }
             }
-            .padding(12)
+            .padding(PixelHandTheme.Space.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .animation(PixelHandMotion.reduced(PixelHandMotion.standard, reduceMotion: reduceMotion), value: shown.map(\.id))
@@ -87,7 +87,7 @@ struct DeckSuggestionsPanel: View {
 
     @ViewBuilder
     private func header(shown: [DeckSuggestion], phase: DeckSuggestionsModel.Phase, note: DeckSuggestionsModel.KeptNote?) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: PixelHandTheme.Space.sm) {
             PHGlyph(glyph: PixelGlyphs.ask, pitch: PixelPitch.chip)
                 .foregroundStyle(PixelHandTheme.accentInk)
                 .accessibilityHidden(true)
@@ -117,6 +117,7 @@ struct DeckSuggestionsPanel: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+                .accessibilityIdentifier("ph.deck.suggestions.close")
             .buttonStyle(.plain)
             .accessibilityLabel("Close suggestions")
             .phosphorFocusable(cornerRadius: 15)
@@ -151,6 +152,7 @@ struct DeckSuggestionsPanel: View {
             Button(phase == .failed ? "Try again" : "Suggest") {
                 suggestions.load(bundleID: bundleID, appName: appName, existing: existing, sender: sender, force: phase == .failed)
             }
+                .accessibilityIdentifier("ph.deck.suggestions.suggest")
             .buttonStyle(.ph(.tint, size: .small))
             .accessibilityHint(isFrontApp ? "" : "Brings \(appName) forward on the Mac to read its menus")
         case .reading:
@@ -165,6 +167,7 @@ struct DeckSuggestionsPanel: View {
             }
             if !shown.isEmpty {
                 Button("Keep all") { keep(shown.map { DeckShownKey(key: $0.key, source: .suggested) }) }
+                    .accessibilityIdentifier("ph.deck.suggestions.keepAll")
                     .buttonStyle(.ph(.tint, size: .small))
                     .accessibilityHint("Adds all \(shown.count) to \(appName)’s page")
             }

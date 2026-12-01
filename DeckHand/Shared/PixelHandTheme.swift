@@ -64,6 +64,12 @@ enum PixelHandTheme {
         static let dotOff = Color(PaletteTokens.Brand.dotOff)
         /// Status-strip text in its dim state.
         static let stripDim = Color(PaletteTokens.Brand.stripDim)
+        /// Secondary glyphs and text on navy.
+        static let mist = Color(PaletteTokens.Brand.mist)
+        /// "Needs you" on navy (dots, strokes).
+        static let amber = Color(PaletteTokens.Brand.amber)
+        /// "Needs you" text on navy.
+        static let amberInk = Color(PaletteTokens.Brand.amberInk)
         /// Hairline stroke on cards sitting on `screen`.
         static let tileStroke = Color.white.opacity(0.09)
 

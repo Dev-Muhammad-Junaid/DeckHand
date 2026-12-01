@@ -275,6 +275,7 @@ struct PairDeviceView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(code.digits, forType: .string)
             }
+                .accessibilityIdentifier("ph.mac.copyCode")
         }
         .id(code.digits)
         .transition(reduceMotion ? .opacity : .scale(scale: 0.98).combined(with: .opacity))

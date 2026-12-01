@@ -210,7 +210,7 @@ struct CompactMacCard: View {
             }
             .overlay {
                 if listing.isActive {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                         .strokeBorder(PixelHandTheme.accent, lineWidth: PixelHandTheme.Stroke.selection)
                         .padding(-2)
                 }
@@ -314,7 +314,7 @@ struct AskCircleButton: View {
         }
         .buttonStyle(.plain)
         .phGlass(in: Circle(), interactive: true)
-        .keyboardShortcut("k", modifiers: .command)
+        .keyboardShortcut(KeyEquivalent(HeaderAskButton.key), modifiers: .command)
         .phosphorFocusable(cornerRadius: size / 2)
         .accessibilityLabel("Ask")
         .accessibilityHint("Type what you want your Mac to do")

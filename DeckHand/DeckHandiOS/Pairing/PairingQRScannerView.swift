@@ -108,7 +108,7 @@ struct PairingQRScannerSheet: View {
             .buttonStyle(.ph(.primary, size: .regular))
             .accessibilityIdentifier("ph.pairing.openSettings")
         }
-        .padding(32)
+        .padding(PixelHandTheme.Space.xxl)
     }
 }
 
@@ -156,7 +156,7 @@ private struct DottedViewfinder: View {
             .fill(PixelHandTheme.Brand.phosphor)
             .frame(height: 1.5)
             .shadow(color: PixelHandTheme.Brand.glow, radius: 6)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, PixelHandTheme.Space.md)
     }
 }
 

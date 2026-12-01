@@ -18,6 +18,7 @@ struct SettingsCaptureSection: View {
                     Label(option.label, systemImage: option.icon).tag(option)
                 }
             }
+                .accessibilityIdentifier("ph.settings.captureButton")
 
             SettingBlock("Quality", caption: settings.screenshotQuality.detail) {
                 Picker("Quality", selection: $settings.screenshotQuality) {
@@ -25,6 +26,7 @@ struct SettingsCaptureSection: View {
                         Text(option.label).tag(option)
                     }
                 }
+                    .accessibilityIdentifier("ph.settings.captureQuality")
                 .settingsChoicePickerStyle()
                 .labelsHidden()
             }

@@ -63,7 +63,7 @@ struct SurfaceTabBar: View {
                 tabButton(surface)
             }
         }
-        .padding(4)
+        .padding(PixelHandTheme.Space.xs)
         .frame(height: axis == .horizontal ? 62 : nil)
         .frame(width: axis == .vertical ? 62 : nil)
         // Build 33 (`test05`, `test16`, `test38`…): plain glass here, not
@@ -86,7 +86,7 @@ struct SurfaceTabBar: View {
                 selection = surface
             }
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: PixelHandTheme.Space.xs) {
                 PHGlyph(glyph: surface.glyph, pitch: PixelPitch.tabBar)
                 if showsLabels {
                     Text(surface.title)
@@ -125,7 +125,7 @@ struct SurfaceTabBar: View {
         }
         .buttonStyle(.plain)
         .phGlass(in: Circle(), interactive: true)
-        .keyboardShortcut("k", modifiers: .command)
+        .keyboardShortcut(KeyEquivalent(HeaderAskButton.key), modifiers: .command)
         .phosphorFocusable(cornerRadius: 31)
         .accessibilityLabel("Ask")
         .accessibilityIdentifier("ph.tab.ask")
@@ -176,11 +176,11 @@ private struct TabBarPreview: View {
     @State private var selection = ControlSurface.pointer
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: PixelHandTheme.Space.xl) {
             SurfaceTabBar(selection: $selection) {}
             SurfaceTabBar(selection: $selection, axis: .vertical) {}
         }
-        .padding(16)
+        .padding(PixelHandTheme.Space.lg)
         .background(.phCanvas)
     }
 }

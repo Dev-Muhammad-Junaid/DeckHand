@@ -45,14 +45,14 @@ struct DeckKey: View {
         Button(action: action) {
             ZStack {
                 background
-                VStack(spacing: 4) {
+                VStack(spacing: PixelHandTheme.Space.xs) {
                     if let icon {
                         icon.resizable().interpolation(.high).scaledToFit()
                             .frame(width: 30, height: 30)
                             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     } else {
                         PHGlyph(glyph: glyph, pitch: PixelPitch.key)
-                            .foregroundStyle(kind == .system ? Color(red: 0.81, green: 0.88, blue: 1) : (tint ?? PixelHandTheme.accent))
+                            .foregroundStyle(kind == .system ? PixelHandTheme.Brand.mist : (tint ?? PixelHandTheme.accent))
                     }
                     Text(title)
                         .font(.phKeyLabel)
@@ -75,7 +75,7 @@ struct DeckKey: View {
                         .foregroundStyle(PixelHandTheme.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .padding(.top, 6)
-                        .padding(.trailing, 8)
+                        .padding(.trailing, PixelHandTheme.Space.sm)
                         .accessibilityHidden(true)
                 }
             }

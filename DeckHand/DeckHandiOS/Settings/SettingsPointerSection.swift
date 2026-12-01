@@ -27,6 +27,7 @@ struct SettingsPointerSection: View {
                     in: TrackpadSensitivity.indexRange,
                     step: 1
                 )
+                    .accessibilityIdentifier("ph.settings.pointerSpeed")
                 .accessibilityLabel("Pointer sensitivity")
                 .accessibilityValue(TrackpadSensitivity.label(for: settings.pointerSensitivity))
             }
@@ -37,6 +38,7 @@ struct SettingsPointerSection: View {
                         Text(option.label).tag(option)
                     }
                 }
+                    .accessibilityIdentifier("ph.settings.haptics")
                 .settingsChoicePickerStyle()
                 .labelsHidden()
             }
@@ -67,6 +69,7 @@ struct SettingsPointerSection: View {
                         Text(option.label).tag(option)
                     }
                 }
+                    .accessibilityIdentifier("ph.settings.sendRate")
                 .settingsChoicePickerStyle()
                 .labelsHidden()
             }
