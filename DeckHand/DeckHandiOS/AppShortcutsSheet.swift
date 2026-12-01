@@ -121,7 +121,7 @@ struct AppShortcutsSheet: View {
     }
 
     private func toggle(_ section: Section) {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
             expandedOverrides[section.id] = !isExpanded(section)
         }
     }
@@ -226,12 +226,12 @@ struct AppShortcutsSheet: View {
             )
             let total = (note.userInfo?["total"] as? Int) ?? 0
             isImporting = false
-            withAnimation(.easeInOut(duration: 0.25)) {
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.standard)) {
                 importBanner = ShortcutImportCopy.banner(result, found: total, appName: app.displayName)
             }
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
-                withAnimation(.easeInOut(duration: 0.25)) { importBanner = nil }
+                withAnimation(PixelHandMotion.forSystem(PixelHandMotion.standard)) { importBanner = nil }
             }
         }
         .sheet(isPresented: $isAdding) {
@@ -302,7 +302,7 @@ struct AppShortcutsSheet: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(PixelHandTheme.ink2)
                     .rotationEffect(.degrees(expanded ? 0 : -90))
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
+                    .animation(PixelHandMotion.resolved(PixelHandMotion.panelFade, reduceMotion: reduceMotion), value: expanded)
             }
         }
         .contentShape(Rectangle())
@@ -391,7 +391,7 @@ struct AppShortcutsSheet: View {
     }
 
     private func delete(_ binding: AppShortcutBinding) {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
             store.delete(binding)
         }
         GestureHaptic.success.trigger()
@@ -400,7 +400,7 @@ struct AppShortcutsSheet: View {
     private func importFromApp() {
         GestureHaptic.medium.trigger()
         isImporting = true
-        withAnimation(.easeInOut(duration: 0.25)) {
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.standard)) {
             importBanner = "Reading \(app.displayName)'s menu bar…"
         }
         Task { await sender.requestMenuShortcuts(bundleID: app.bundleID) }
@@ -473,7 +473,7 @@ private struct ShortcutCard: View {
                     )
             )
             .scaleEffect(isPressed && !reduceMotion ? 0.96 : 1.0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: isPressed)
+            .phAnimation(PixelHandMotion.quick, value: isPressed)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("ph.apps.shortcut")

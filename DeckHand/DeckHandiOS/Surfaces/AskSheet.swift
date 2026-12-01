@@ -273,7 +273,7 @@ struct AskPanel: View {
             Button(action: plan) {
                 Image(systemName: "arrow.up")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(PixelHandTheme.onAccent)
                     .frame(width: 36, height: 36)
                     .background(canSubmit ? PixelHandTheme.accent : PixelHandTheme.ink3, in: Circle())
             }
@@ -531,7 +531,7 @@ struct AskPanel: View {
         let isCurrent = model.phase == .running(index: index)
         return Text("\(index + 1)")
             .font(.caption.weight(.bold).monospacedDigit())
-            .foregroundStyle(isCurrent ? .white : PixelHandTheme.ink2)
+            .foregroundStyle(isCurrent ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
             .frame(width: 24, height: 24)
             .background(isCurrent ? PixelHandTheme.accent : PixelHandTheme.fill, in: Circle())
     }

@@ -75,7 +75,7 @@ struct MacsSidebar: View {
                             .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: 0.22), value: switcher.notice)
+                .phAnimation(PixelHandMotion.panelFade, value: switcher.notice)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -147,7 +147,7 @@ struct CompactMacCard: View {
                 .fill(listing.isActive ? PixelHandTheme.accentTint : Color.clear)
         )
         .opacity(listing.isActive || listing.isConnecting || listing.isReachable ? 1 : 0.55)
-        .animation(.easeOut(duration: 0.18), value: listing)
+        .phAnimation(PixelHandMotion.panelFade, value: listing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityHint(isFreeLocked ? "Needs \(SubscriptionCopy.productName): the free plan works with one Mac" : "")

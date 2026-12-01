@@ -89,7 +89,7 @@ struct PHButtonStyle: ButtonStyle {
 
         private var foreground: Color {
             switch kind {
-            case .primary: .white
+            case .primary: PixelHandTheme.onAccent
             case .secondary: PixelHandTheme.ink
             case .tint: PixelHandTheme.accentInk
             case .destructive: PixelHandTheme.danger

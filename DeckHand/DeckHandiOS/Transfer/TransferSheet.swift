@@ -117,7 +117,7 @@ struct TransferSheet: View {
                 .position(x: frame.midX, y: frame.midY)
                 .onAppear { sheetWidth = frame.width }
                 .onChange(of: frame.width) { _, width in sheetWidth = width }
-                .animation(.easeOut(duration: 0.18), value: frame)
+                .phAnimation(PixelHandMotion.panelFade, value: frame)
         }
     }
 
@@ -258,12 +258,12 @@ struct TransferSheetHost: View {
         .ignoresSafeArea(.container)
         .presentationBackground(.clear)
         .onAppear {
-            withAnimation(.easeOut(duration: 0.2)) { isShown = true }
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { isShown = true }
         }
     }
 
     private func close() {
-        withAnimation(.easeIn(duration: 0.16)) { isShown = false }
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.quick)) { isShown = false }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(170))
             onDismiss()
@@ -370,7 +370,7 @@ private struct SendInboxSwitch: View {
                             DotMatrixText("\(min(unseen, 99))", pitch: 1.4, label: "\(unseen) new", stepsWithType: false)
                         }
                     }
-                    .foregroundStyle(isOn ? Color.white : PixelHandTheme.ink2)
+                    .foregroundStyle(isOn ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
                     .padding(.horizontal, PixelHandTheme.Space.md)
                     .frame(minHeight: 32)
                     .background(Capsule().fill(isOn ? PixelHandTheme.accent : Color.clear))
@@ -558,7 +558,7 @@ private struct SendPanel: View {
                     .accessibilityIdentifier("ph.send.field")
                 Button(action: addTyped) {
                     PHGlyph(glyph: PixelGlyphs.add, pitch: PixelPitch.chip, accent: .white)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(PixelHandTheme.onAccent)
                         .frame(width: PixelHandTheme.ControlHeight.secondary, height: PixelHandTheme.ControlHeight.secondary)
                         .background(canAdd ? PixelHandTheme.accent : PixelHandTheme.ink3, in: Circle())
                         .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
@@ -791,11 +791,11 @@ private struct SendPanel: View {
     }
 
     private func showFieldNote(_ note: String) {
-        withAnimation(.easeOut(duration: 0.18)) { fieldNote = note }
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { fieldNote = note }
         AccessibilityNotification.Announcement(note).post()
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
-            withAnimation(.easeOut(duration: 0.18)) { if fieldNote == note { fieldNote = nil } }
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { if fieldNote == note { fieldNote = nil } }
         }
     }
 
@@ -1085,7 +1085,7 @@ private struct SendTargetCard: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
-        .animation(.easeOut(duration: 0.18), value: target.state)
+        .phAnimation(PixelHandMotion.panelFade, value: target.state)
     }
 
     private var statusColor: Color {
@@ -1187,7 +1187,7 @@ struct TransferBeamRow: View {
                             .foregroundStyle(PixelHandTheme.danger)
                     }
                 }
-                .animation(reduceMotion ? .easeInOut(duration: 0.2) : PixelHandMotion.spring, value: phase)
+                .phAnimation(PixelHandMotion.spring, value: phase)
                 PHGlyph(glyph: PixelGlyphs.mac, pitch: 2.6)
                     .foregroundStyle(phase == .delivered ? PixelHandTheme.Brand.mint : PixelHandTheme.Brand.phosphor)
             }

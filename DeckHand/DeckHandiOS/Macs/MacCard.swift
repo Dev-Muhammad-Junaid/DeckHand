@@ -53,7 +53,7 @@ struct MacCard: View {
             .padding(.horizontal, PixelHandTheme.Space.xs)
         }
         .opacity(listing.isActive || listing.isConnecting || listing.isReachable ? 1 : 0.55)
-        .animation(.easeOut(duration: 0.22), value: listing)
+        .phAnimation(PixelHandMotion.panelFade, value: listing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }

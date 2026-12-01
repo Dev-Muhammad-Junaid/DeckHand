@@ -83,7 +83,7 @@ struct MyMacsSheet: View {
                 }
                 .padding(.horizontal, PixelHandTheme.Space.lg)
                 .padding(.vertical, PixelHandTheme.Space.sm)
-                .animation(.easeOut(duration: 0.22), value: switcher.notice)
+                .phAnimation(PixelHandMotion.panelFade, value: switcher.notice)
             }
             .background(PixelHandTheme.elevated)
             .navigationTitle("My Macs")

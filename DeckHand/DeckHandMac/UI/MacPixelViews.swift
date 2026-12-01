@@ -277,7 +277,7 @@ struct MacPanelTabs: View {
                     Text("\(badge)")
                         .font(.caption2.weight(.semibold))
                         .monospacedDigit()
-                        .foregroundStyle(isOn ? Color.white : PixelHandTheme.ink2)
+                        .foregroundStyle(isOn ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(Capsule(style: .continuous).fill(isOn ? AnyShapeStyle(PixelHandTheme.accent) : AnyShapeStyle(PixelHandTheme.fill2)))
@@ -319,7 +319,7 @@ struct MacPanelButtonStyle: ButtonStyle {
 
     private var foreground: AnyShapeStyle {
         switch kind {
-        case .primary: AnyShapeStyle(Color.white)
+        case .primary: AnyShapeStyle(PixelHandTheme.onAccent)
         case .secondary: AnyShapeStyle(PixelHandTheme.ink)
         case .destructive: AnyShapeStyle(PixelHandTheme.danger)
         case .quiet: AnyShapeStyle(PixelHandTheme.ink2)

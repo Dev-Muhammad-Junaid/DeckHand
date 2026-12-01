@@ -336,7 +336,7 @@ final class ControlSessionModel {
             applyRemoteHosts(hosts)
 
         case let .session(.hostStatus(hostStatus)):
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
                 hostAccessibilityGranted = hostStatus.accessibility
                 hostScreenRecordingGranted = hostStatus.screenRecording
             }
@@ -359,7 +359,7 @@ final class ControlSessionModel {
             // to drive: keep the one that was in front. Transient UI also
             // pauses live sync until a real app is back.
             if case let .adopt(app) = frontAppTarget.frontAppChanged(name: name, bundleID: bundleID) {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
                     activeAppName = app.name
                     activeBundleID = app.bundleID
                 }
@@ -385,14 +385,14 @@ final class ControlSessionModel {
             capture.handleWindowList(requestID: requestID, windows: windows)
 
         case let .apps(.appListResponse(apps)):
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
                 installedApps = apps
             }
             // Cache to disk for instant display on next connect
             Self.cacheAppList(apps)
 
         case let .apps(.runningAppsUpdate(ids)):
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
                 runningBundleIDs = ids
             }
 
@@ -407,7 +407,7 @@ final class ControlSessionModel {
                 print("DeckHandiOS: 📥 uiContextUpdate textField kind=\(ctx.kind.rawValue)")
             }
             #endif
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.spring)) {
                 uiContext = snapshot
             }
 

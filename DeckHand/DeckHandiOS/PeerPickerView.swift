@@ -223,7 +223,7 @@ struct PeerPickerView: View {
                 .ignoresSafeArea()
             }
             .opacity(showsBackdrop ? 1 : 0)
-            .animation(.easeOut(duration: 0.15), value: showsBackdrop)
+            .phAnimation(PixelHandMotion.quick, value: showsBackdrop)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -621,8 +621,8 @@ private struct PeerCard: View {
         .accessibilityIdentifier("ph.connect.macRow")
         .opacity(isDimmed ? 0.4 : 1)
         .disabled(isConnecting || isDimmed)
-        .animation(.easeOut(duration: 0.22), value: isConnecting)
-        .animation(.easeOut(duration: 0.22), value: isDimmed)
+        .phAnimation(PixelHandMotion.panelFade, value: isConnecting)
+        .phAnimation(PixelHandMotion.panelFade, value: isDimmed)
     }
 
     private var statusLine: String {

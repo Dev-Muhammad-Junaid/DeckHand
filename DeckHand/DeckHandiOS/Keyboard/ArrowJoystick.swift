@@ -319,7 +319,7 @@ struct ArrowJoystickOverlay: View {
         .background(PixelHandTheme.Brand.screen.opacity(0.92), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.18), lineWidth: PixelHandTheme.Stroke.hairline)
+                .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
         )
         .environment(\.pixelOnNavy, true)
     }

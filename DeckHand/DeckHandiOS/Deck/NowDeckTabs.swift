@@ -77,7 +77,7 @@ struct DeckTabSwitch: View {
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(isSelected ? Color.white : PixelHandTheme.ink2)
+            .foregroundStyle(isSelected ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
             .padding(.horizontal, PixelHandTheme.Space.md)
             .frame(maxWidth: .infinity, minHeight: 32)
             .background(

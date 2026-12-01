@@ -175,7 +175,7 @@ struct MirrorDisplayPickerSheet: View {
                         }
                         .overlay(
                             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
-                                .strokeBorder(selected ? PixelHandTheme.accent : Color.white.opacity(0.14), lineWidth: selected ? 2 : 0.5)
+                                .strokeBorder(selected ? PixelHandTheme.accent : PixelHandTheme.Brand.tileStroke, lineWidth: selected ? PixelHandTheme.Stroke.selection : PixelHandTheme.Stroke.hairline)
                         )
                         .pixelOnNavy()
                     }

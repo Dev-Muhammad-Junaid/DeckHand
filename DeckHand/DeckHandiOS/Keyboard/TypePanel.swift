@@ -489,7 +489,7 @@ struct TypePanel: View {
             model.presence.toggleNumpad()
         } label: {
             PHGlyph(glyph: PixelGlyphs.numpad, pitch: 1.8)
-                .foregroundStyle(isOn ? Color.white : PixelHandTheme.ink2)
+                .foregroundStyle(isOn ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
                 .frame(width: 40, height: 32)
                 .background(Capsule().fill(isOn ? PixelHandTheme.accent : PixelHandTheme.fill))
                 .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
@@ -1121,7 +1121,7 @@ private struct ModeSwitch: View {
                         .lineLimit(1)
                         // Build 31 bug 10: never "Com…" in a narrow panel.
                         .fixedSize()
-                        .foregroundStyle(isOn ? Color.white : PixelHandTheme.ink2)
+                        .foregroundStyle(isOn ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
                         .padding(.horizontal, PixelHandTheme.Space.sm + 2)
                         .frame(minHeight: 32)
                         .background(Capsule().fill(isOn ? PixelHandTheme.accent : Color.clear))
@@ -1158,7 +1158,7 @@ private struct CompactModeSwitch: View {
                 .lineLimit(1)
                 // Never "Com…" (build 31 bug 10).
                 .fixedSize()
-                .foregroundStyle(Color.white)
+                .foregroundStyle(PixelHandTheme.onAccent)
                 .padding(.horizontal, PixelHandTheme.Space.sm)
                 .frame(minWidth: 40, minHeight: 32)
                 .background(Capsule().fill(PixelHandTheme.accent))
@@ -1329,7 +1329,7 @@ private struct KeyCap: View {
     private var ink: Color {
         switch style {
         case .plain: PixelHandTheme.ink
-        case .accent, .lit: .white
+        case .accent, .lit: PixelHandTheme.onAccent
         case .tint: PixelHandTheme.accentInk
         }
     }

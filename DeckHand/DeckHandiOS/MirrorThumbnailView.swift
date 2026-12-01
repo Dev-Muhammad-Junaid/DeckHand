@@ -443,7 +443,7 @@ struct MirrorThumbnailView: View {
         spaceDirection = direction
         spaceProgress = 0
         onSwitchSpace(direction)
-        withAnimation(DeckHandMotion.resolved(.spring(response: 0.38, dampingFraction: 0.88), reduceMotion: reduceMotion)) {
+        withAnimation(PixelHandMotion.reduced(PixelHandMotion.spring, reduceMotion: reduceMotion)) {
             spaceProgress = 1
         }
         Task { @MainActor in

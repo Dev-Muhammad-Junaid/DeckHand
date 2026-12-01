@@ -67,7 +67,7 @@ struct PHGlassBackground<S: InsettableShape>: ViewModifier {
                     shape.fill(.ultraThinMaterial)
                 }
             }
-            .overlay(shape.strokeBorder(Color.white.opacity(onNavy ? 0.16 : 0.5), lineWidth: PixelHandTheme.Stroke.hairline))
+            .overlay(shape.strokeBorder(onNavy ? PixelHandTheme.Brand.tileStroke : Color.white.opacity(0.5), lineWidth: PixelHandTheme.Stroke.hairline))
             .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
     }
 }

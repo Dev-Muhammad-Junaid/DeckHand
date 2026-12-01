@@ -125,7 +125,7 @@ struct MirrorPane: View {
             .contentShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.2), lineWidth: PixelHandTheme.Stroke.hairline)
+                    .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
             )
             .overlay(alignment: .top) { topChrome(wide: wide) }
             .overlay(alignment: .bottom) { bottomChrome }

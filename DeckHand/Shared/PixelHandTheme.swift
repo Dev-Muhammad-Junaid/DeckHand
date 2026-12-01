@@ -71,7 +71,13 @@ enum PixelHandTheme {
         /// "Needs you" text on navy.
         static let amberInk = Color(PaletteTokens.Brand.amberInk)
         /// Hairline stroke on cards sitting on `screen`.
-        static let tileStroke = Color.white.opacity(0.09)
+        static let tileStroke = Color.white.opacity(PaletteTokens.Brand.hairlineOnNavyOpacity)
+        /// A lit toolbar plate on navy (white 18 %, DA-004).
+        static let plateLit = Color.white.opacity(PaletteTokens.Brand.plateLitOpacity)
+        /// The status pixel's "off" state (DA-003).
+        static let statusOff = Color(PaletteTokens.Brand.statusOff)
+        /// Desktop dots on navy (DA-003).
+        static let spaceDot = Color(PaletteTokens.Brand.spaceDot)
 
         /// The icon's tile.
         static var tileGradient: LinearGradient {
@@ -124,6 +130,8 @@ enum PixelHandTheme {
     static let accentInk = Color(token: PaletteTokens.accentInk)
     /// Selected fills, AI suggestion panels.
     static let accentTint = Color(token: PaletteTokens.accentTint)
+    /// Text and glyphs on an `accent` fill (DA-005).
+    static let onAccent = Color(token: PaletteTokens.onAccent)
     /// Connected, delivered, toggles on.
     static let success = Color(token: PaletteTokens.success)
     static let successTint = Color(token: PaletteTokens.successTint)
@@ -182,6 +190,8 @@ enum PixelHandTheme {
         static let dock: CGFloat = 56
         /// The minimum hit target.
         static let hit: CGFloat = 44
+        /// The iPhone rail's glass circles (07 §4, DA-015).
+        static let rail = CGFloat(CanvasPlan.railCircle)
     }
 
     /// Line widths.

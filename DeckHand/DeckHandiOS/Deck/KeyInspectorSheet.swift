@@ -413,7 +413,7 @@ private struct ChordField: View {
                 } label: {
                     Text(modifier.glyph)
                         .font(.system(.title3, design: .rounded).weight(.semibold))
-                        .foregroundStyle(isOn ? .white : PixelHandTheme.ink)
+                        .foregroundStyle(isOn ? PixelHandTheme.onAccent : PixelHandTheme.ink)
                         .frame(width: 44, height: 40)
                         .background(isOn ? PixelHandTheme.accent : PixelHandTheme.fill2, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 }

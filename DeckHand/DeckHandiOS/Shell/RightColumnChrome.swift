@@ -84,7 +84,7 @@ struct RightColumnSwitch: View {
                         .minimumScaleFactor(0.85)
                 }
             }
-            .foregroundStyle(isSelected ? Color.white : PixelHandTheme.ink2)
+            .foregroundStyle(isSelected ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
             .padding(.horizontal, PixelHandTheme.Space.sm)
             .frame(maxWidth: .infinity, minHeight: 32)
             .background(

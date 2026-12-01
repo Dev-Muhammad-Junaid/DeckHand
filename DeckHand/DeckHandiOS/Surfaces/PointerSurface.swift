@@ -291,7 +291,7 @@ struct PointerCaptionPill: View {
         .padding(.horizontal, PixelHandTheme.Space.sm)
         .frame(minHeight: PixelHandTheme.ControlHeight.strip)
         .background(shape.fill(Color.white.opacity(caption.isActive ? 0.1 : 0.06)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: PixelHandTheme.Stroke.hairline))
+        .overlay(shape.strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline))
         .contentTransition(.identity)
     }
 }
