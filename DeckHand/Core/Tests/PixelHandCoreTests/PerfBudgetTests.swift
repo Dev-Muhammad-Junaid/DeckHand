@@ -337,3 +337,37 @@ struct AppIconCacheKeyTests {
         }
     }
 }
+
+@Suite("Perf: the mirror pauses in the background")
+struct MirrorBackgroundPauseTests {
+    @Test("Pauses only an active mirror, in the background, with no PiP that holds or may start")
+    func pause() {
+        func pause(active: Bool = true, background: Bool = true, holds: Bool = false, mayStart: Bool = false, paused: Bool = false) -> Bool {
+            MirrorBackgroundPause.shouldPause(
+                isMirrorActive: active, isInBackground: background,
+                pipHoldsSession: holds, pipMayStartAutomatically: mayStart, alreadyPaused: paused
+            )
+        }
+        #expect(pause())
+        #expect(!pause(active: false))
+        #expect(!pause(background: false))
+        #expect(!pause(holds: true))
+        #expect(!pause(mayStart: true))
+        #expect(!pause(paused: true))
+    }
+
+    @Test("Resumes in front, or when PiP takes over; never a mirror that was turned off")
+    func resume() {
+        #expect(MirrorBackgroundPause.shouldResume(isPaused: true, isMirrorActive: true, isInBackground: false, pipHoldsSession: false))
+        #expect(MirrorBackgroundPause.shouldResume(isPaused: true, isMirrorActive: true, isInBackground: true, pipHoldsSession: true))
+        #expect(!MirrorBackgroundPause.shouldResume(isPaused: true, isMirrorActive: true, isInBackground: true, pipHoldsSession: false))
+        #expect(!MirrorBackgroundPause.shouldResume(isPaused: false, isMirrorActive: true, isInBackground: false, pipHoldsSession: false))
+        #expect(!MirrorBackgroundPause.shouldResume(isPaused: true, isMirrorActive: false, isInBackground: false, pipHoldsSession: false))
+    }
+
+    @Test("The delay leaves time for an automatic PiP and is well inside the Mac's liveness timeout")
+    func delay() {
+        #expect(MirrorBackgroundPause.delay >= 1)
+        #expect(MirrorBackgroundPause.delay < LivenessPolicy.hostTimeout / 4)
+    }
+}

@@ -192,6 +192,8 @@ extension ControlSessionModel {
         if effects.contains(.sessionHoldChanged) {
             // Network lane: re-judge "in front" with PiP's hold.
             setForeground(UIApplication.shared.applicationState != .background)
+            // Perf lane: PiP took over a mirror paused in the background.
+            resumeMirrorIfPausedInBackground()
             DeckHandLog.connection.info("PiP: \(self.mirrorPiPState.holdsSession ? "holding the connection in the background" : "released the connection", privacy: .public)")
         }
         if effects.contains(.renegotiate) {
@@ -231,16 +233,59 @@ extension ControlSessionModel {
 
     private func mirrorPiPAppDidEnterBackground() {
         mirrorAppInBackground = true
+        scheduleMirrorBackgroundPause()
     }
 
     private func mirrorPiPAppWillEnterForeground() {
+        mirrorBackgroundPauseTask?.cancel()
+        mirrorBackgroundPauseTask = nil
         let wasBackground = mirrorAppInBackground
         mirrorAppInBackground = false
+        resumeMirrorIfPausedInBackground()
         // The inline layer got nothing (or failed) in the background:
         // start its watchdog over at the next key frame.
         guard wasBackground, isMirrorActive, mirrorShowsVideo else { return }
         mirrorWatchdog.reset(now: CACurrentMediaTime())
         requestMirrorKeyFrame()
+    }
+
+    // MARK: - Background pause (perf lane, energy)
+
+    /// A moment after the app leaves the screen, stops the Mac's capture
+    /// unless PiP shows the mirror or may start by itself.
+    private func scheduleMirrorBackgroundPause() {
+        mirrorBackgroundPauseTask?.cancel()
+        mirrorBackgroundPauseTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(MirrorBackgroundPause.delay))
+            guard let self, !Task.isCancelled else { return }
+            self.mirrorBackgroundPauseTask = nil
+            guard MirrorBackgroundPause.shouldPause(
+                isMirrorActive: self.isMirrorActive,
+                isInBackground: self.mirrorAppInBackground,
+                pipHoldsSession: self.mirrorPiPHoldsSession,
+                pipMayStartAutomatically: self.mirrorPiPState.canStartAutomatically,
+                alreadyPaused: self.mirrorPausedInBackground
+            ), let sender = self.sender else { return }
+            self.mirrorPausedInBackground = true
+            DeckHandLog.connection.info("Mirror: stopped on the Mac while in the background without PiP")
+            await sender.stopMirror()
+        }
+    }
+
+    /// Starts a mirror paused in the background again (in front, or PiP).
+    func resumeMirrorIfPausedInBackground() {
+        let resume = MirrorBackgroundPause.shouldResume(
+            isPaused: mirrorPausedInBackground,
+            isMirrorActive: isMirrorActive,
+            isInBackground: mirrorAppInBackground,
+            pipHoldsSession: mirrorPiPHoldsSession
+        )
+        if !isMirrorActive { mirrorPausedInBackground = false }
+        guard resume, let settings = mirrorSettings else { return }
+        mirrorPausedInBackground = false
+        mirrorWatchdog.reset(now: CACurrentMediaTime())
+        DeckHandLog.connection.info("Mirror: started again on the Mac")
+        renegotiateMirror(settings: settings)
     }
 
     private func requestMirrorKeyFrame() {
