@@ -238,7 +238,7 @@ struct DeckSurface: View {
     }
 
     private var pageTitle: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: PixelHandTheme.Space.xs) {
             Text(shownTitle)
                 .font(.headline)
                 .foregroundStyle(PixelHandTheme.ink)
@@ -272,7 +272,7 @@ struct DeckSurface: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: 18)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel(isPinned ? "Unpin page" : "Pin page")
         .accessibilityIdentifier("ph.deck.pin")
         .accessibilityHint("A pinned page stays when the app in front changes")
@@ -305,13 +305,13 @@ struct DeckSurface: View {
         if let bundleID = shownPage?.appBundleID, let icon = DeckAppIcons.image(for: bundleID, in: apps) {
             icon.resizable().interpolation(.high).scaledToFit()
                 .frame(width: 32, height: 32)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 .accessibilityHidden(true)
         } else {
             PHGlyph(glyph: pageGlyph(shownPage), pitch: PixelPitch.chip)
                 .foregroundStyle(PixelHandTheme.accent)
                 .frame(width: 32, height: 32)
-                .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
         }
     }
 
@@ -456,7 +456,7 @@ struct DeckSurface: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .phosphorFocusable(cornerRadius: 18)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel("Page options")
         .accessibilityIdentifier("ph.deck.pageMenu")
     }
@@ -797,7 +797,7 @@ struct DeckSurface: View {
                 .contentShape(Rectangle())
         }
         .menuOrder(.fixed)
-        .phosphorFocusable(cornerRadius: 18)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel("Mac keys")
         .accessibilityIdentifier("ph.deck.macMenu")
     }

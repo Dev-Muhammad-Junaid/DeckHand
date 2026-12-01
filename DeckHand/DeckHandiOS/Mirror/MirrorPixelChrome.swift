@@ -169,7 +169,7 @@ struct MirrorNoticeLabel: View {
     }
 
     private var tint: Color {
-        style == .needsYou ? Color(red: 1, green: 0.84, blue: 0.6) : PixelHandTheme.Brand.phosphor
+        style == .needsYou ? PixelHandTheme.Brand.amberInk : PixelHandTheme.Brand.phosphor
     }
 }
 

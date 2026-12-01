@@ -480,7 +480,7 @@ struct MirrorThumbnailView: View {
             .disabled(state == .dimmed)
             .opacity(state == .dimmed ? 0.3 : 1)
             .animation(.easeInOut(duration: 0.2), value: state)
-            .phosphorFocusable(cornerRadius: 14)
+            .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
             .accessibilityLabel(label)
         }
     }

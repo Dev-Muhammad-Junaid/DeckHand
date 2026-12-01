@@ -215,6 +215,7 @@ struct ShareView: View {
                                 Text(mac.name).tag(Optional(mac.deviceID))
                             }
                         }
+                            .accessibilityIdentifier("ph.share.mac")
                         .pickerStyle(.inline)
                         .labelsHidden()
                     } header: {

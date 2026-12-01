@@ -104,6 +104,7 @@ struct KeyInspectorSheet: View {
                 }
                 Section("Label") {
                     TextField("Label", text: $key.appearance.label)
+                        .accessibilityIdentifier("ph.inspector.label")
                         .textInputAutocapitalization(.words)
                         .submitLabel(.done)
                 }
@@ -138,6 +139,7 @@ struct KeyInspectorSheet: View {
                 }
                 Section {
                     Toggle("Pin to first row", isOn: $key.pinnedToFirstRow)
+                        .accessibilityIdentifier("ph.inspector.pin")
                 }
                 if !messages.isEmpty {
                     Section {
@@ -151,6 +153,7 @@ struct KeyInspectorSheet: View {
                 if let onDelete {
                     Section {
                         Button("Remove key", role: .destructive) { isConfirmingDelete = true }
+                            .accessibilityIdentifier("ph.inspector.remove")
                             .confirmationDialog("Remove “\(key.label)”?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                                 Button("Remove", role: .destructive) {
                                     onDelete()
@@ -173,6 +176,7 @@ struct KeyInspectorSheet: View {
                         onSave(edited)
                         dismiss()
                     }
+                        .accessibilityIdentifier("ph.inspector.save")
                     .disabled(!messages.isEmpty)
                 }
             }
@@ -218,11 +222,12 @@ struct KeyInspectorSheet: View {
             Picker("Glyph", selection: $source) {
                 ForEach(availableSources) { Text($0.rawValue).tag($0) }
             }
+                .accessibilityIdentifier("ph.inspector.glyphSource")
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
             switch source {
             case .set:
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: PixelHandTheme.Space.sm)], spacing: PixelHandTheme.Space.sm) {
                     ForEach(PixelGlyphs.all) { glyph in
                         let isOn = glyph.name == setGlyphName
                         Button {
@@ -246,7 +251,7 @@ struct KeyInspectorSheet: View {
                         .phosphorFocusable(cornerRadius: 10)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, PixelHandTheme.Space.xs)
             case .pixels:
                 PixelGlyphEditor(glyph: $pixels)
                     .padding(.vertical, 6)
@@ -277,7 +282,7 @@ struct KeyInspectorSheet: View {
                         GestureHaptic.selection.trigger()
                         key.appearance.tint = tint.token
                     } label: {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                             .fill(tint.swatch)
                             .frame(width: 28, height: 28)
                             .padding(3)
@@ -321,6 +326,7 @@ struct ActionFields: View {
                 Text(kind.title).tag(kind)
             }
         }
+            .accessibilityIdentifier("ph.inspector.does")
         switch action {
         case let .shortcut(keys):
             ChordField(keys: keys) { action = .shortcut(keys: $0) }
@@ -442,7 +448,7 @@ private struct MenuPathField: View {
     @State private var text = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: PixelHandTheme.Space.xs) {
             TextField("File › New Tab", text: $text)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.words)
@@ -472,7 +478,7 @@ private struct TypedTextFields: View {
     @State private var pressesReturn = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: PixelHandTheme.Space.xs) {
             TextField("Text to type", text: $draft, axis: .vertical)
                 .lineLimit(1...4)
                 .autocorrectionDisabled()

@@ -22,7 +22,7 @@ struct StatusPixel: View {
     var body: some View {
         let color: Color = switch state {
         case .live: PixelHandTheme.Brand.mint
-        case .needsYou: Color(red: 1, green: 0.71, blue: 0.28)
+        case .needsYou: PixelHandTheme.Brand.amber
         case .off: Color(red: 0.29, green: 0.32, blue: 0.44)
         }
         RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
@@ -106,7 +106,7 @@ struct StatusStrip: View {
     private var textColor: Color {
         switch style {
         case .live: PixelHandTheme.Brand.phosphor
-        case .needsYou: Color(red: 1, green: 0.84, blue: 0.6)
+        case .needsYou: PixelHandTheme.Brand.amberInk
         case .dim: PixelHandTheme.Brand.stripDim
         }
     }
@@ -204,7 +204,7 @@ struct DesktopDots: View {
                 .frame(width: 6, height: 6)
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, PixelHandTheme.Space.xs)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Desktop \(current + 1) of \(count)")
     }

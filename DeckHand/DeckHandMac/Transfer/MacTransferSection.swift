@@ -169,6 +169,7 @@ private struct MacSendTargetRow: View {
             Spacer()
             Menu("Send") {
                 Button("File") { chooseFiles() }
+                    .accessibilityIdentifier("ph.mac.sendFile")
                 Button("Clipboard") { MacTransferService.shared.sendClipboard(to: connectionID) }
             }
             .menuStyle(.borderlessButton)

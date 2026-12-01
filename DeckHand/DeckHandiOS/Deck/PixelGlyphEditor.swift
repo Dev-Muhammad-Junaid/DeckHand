@@ -169,7 +169,7 @@ struct PixelGlyphEditor: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .phosphorFocusable(cornerRadius: 18)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
     }
 
     private func toolLabel(_ title: String, systemImage: String, isOn: Bool) -> some View {

@@ -18,6 +18,7 @@ struct SettingsAppearanceSection: View {
                         Text(option.label).tag(option)
                     }
                 }
+                    .accessibilityIdentifier("ph.settings.theme")
                 .settingsChoicePickerStyle()
                 .labelsHidden()
             }

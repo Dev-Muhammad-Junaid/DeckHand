@@ -131,15 +131,20 @@ struct InboxPanel: View {
     private func menu(for item: TransferInboxItem) -> some View {
         if let link = item.link {
             Button { openURL(link); center.markSeen(item.id) } label: { Label("Open link", systemImage: "safari") }
+                .accessibilityIdentifier("ph.inbox.openLink")
         }
         if let text = item.text {
             Button { UIPasteboard.general.string = text; center.markSeen(item.id) } label: { Label("Copy", systemImage: "doc.on.doc") }
+                .accessibilityIdentifier("ph.inbox.copy")
         }
         if item.isPhotoLibraryCompatible {
             Button { saveToPhotos(item) } label: { Label("Save to Photos", systemImage: "photo.badge.plus") }
+                .accessibilityIdentifier("ph.inbox.saveToPhotos")
         }
         Button { shareURL = center.inboxURL(for: item); center.markSeen(item.id) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+            .accessibilityIdentifier("ph.inbox.share")
         Button(role: .destructive) { center.deleteInboxItem(item.id) } label: { Label("Delete", systemImage: "trash") }
+            .accessibilityIdentifier("ph.inbox.delete")
     }
 
     private func open(_ item: TransferInboxItem) {

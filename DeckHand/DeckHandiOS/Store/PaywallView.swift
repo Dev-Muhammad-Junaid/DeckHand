@@ -181,7 +181,7 @@ struct PaywallView: View {
                     GlyphTile(
                         glyph: feature.glyph,
                         pitch: 2.2,
-                        tint: feature == focusFeature ? PixelHandTheme.Brand.phosphor : Color(red: 0.81, green: 0.88, blue: 1)
+                        tint: feature == focusFeature ? PixelHandTheme.Brand.phosphor : PixelHandTheme.Brand.mist
                     )
                     VStack(alignment: .leading, spacing: 2) {
                         Text(SubscriptionCopy.title(feature))
@@ -353,7 +353,9 @@ struct PaywallView: View {
         .disabled(store.isWorking)
         .accessibilityIdentifier("ph.paywall.restore")
         Link("Terms of Use", destination: SubscriptionCopy.termsOfUseURL)
+            .accessibilityIdentifier("ph.paywall.terms")
         Link("Privacy Policy", destination: SubscriptionCopy.privacyPolicyURL)
+            .accessibilityIdentifier("ph.paywall.privacy")
     }
 
     private var alreadyPro: some View {

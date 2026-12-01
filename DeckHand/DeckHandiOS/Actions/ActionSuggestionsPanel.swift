@@ -75,6 +75,7 @@ struct ActionSuggestionsPanel: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+                .accessibilityIdentifier("ph.actions.suggestions.close")
             .buttonStyle(.plain)
             .accessibilityLabel("Close Actions")
             .padding(.trailing, -8)

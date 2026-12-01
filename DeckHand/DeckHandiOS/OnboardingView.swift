@@ -89,7 +89,7 @@ struct OnboardingView: View {
                     }
                 }
                 .padding(.horizontal, isRoomy ? 48 : 24)
-                .padding(.vertical, 16)
+                .padding(.vertical, PixelHandTheme.Space.lg)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: max(0, size.height - (controlsScroll ? 0 : bottomReserve(roomy: isRoomy)) - 44), alignment: .center)
             }
@@ -99,7 +99,7 @@ struct OnboardingView: View {
             if !controlsScroll {
                 controls(roomy: isRoomy)
                     .padding(.horizontal, isRoomy ? 48 : 24)
-                    .padding(.top, 12)
+                    .padding(.top, PixelHandTheme.Space.md)
                     .padding(.bottom, isRoomy ? 24 : 8)
             }
         }
@@ -137,7 +137,7 @@ struct OnboardingView: View {
                     buttons(maxWidth: 400)
                 }
                 .padding(panes.pose == .book ? .trailing : .horizontal, CGFloat(DuoPanes.outerMargin))
-                .padding(.vertical, 16)
+                .padding(.vertical, PixelHandTheme.Space.lg)
                 .frame(minHeight: max(0, CGFloat(second.height) - 48), alignment: .center)
                 }
                 .scrollIndicators(.hidden)
@@ -165,13 +165,13 @@ struct OnboardingView: View {
                     }
                     .modifier(PageTextTransition(page: page, direction: direction, reduceMotion: reduceMotion))
                     PageDots(count: pages.count, current: page)
-                        .padding(.top, 4)
+                        .padding(.top, PixelHandTheme.Space.xs)
                     buttons(maxWidth: textWidth)
                 }
                 .frame(maxWidth: textWidth, alignment: .leading)
             }
             .padding(.horizontal, isWide ? 72 : 32)
-            .padding(.vertical, 16)
+            .padding(.vertical, PixelHandTheme.Space.lg)
             .frame(maxWidth: .infinity)
             .frame(minHeight: max(0, size.height - 44), alignment: .center)
         }
@@ -210,7 +210,7 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, metrics.widthClass == .compact ? 20 : 32)
         .frame(minHeight: 44)
-        .padding(.top, 4)
+        .padding(.top, PixelHandTheme.Space.xs)
     }
 
     private func sceneView(size: CGFloat) -> some View {
@@ -231,7 +231,7 @@ struct OnboardingView: View {
 
     private func text(alignment: TextAlignment, maxWidth: CGFloat, roomy: Bool) -> some View {
         let item = pages[page]
-        return VStack(alignment: alignment == .leading ? .leading : .center, spacing: 12) {
+        return VStack(alignment: alignment == .leading ? .leading : .center, spacing: PixelHandTheme.Space.md) {
             Text(item.title)
                 .font(PixelHandFonts.geist(.medium, size: roomy ? 40 : 30, relativeTo: .largeTitle))
                 .tracking(roomy ? -1 : -0.8)
@@ -252,7 +252,7 @@ struct OnboardingView: View {
     private func bullets(alignment: HorizontalAlignment) -> some View {
         let item = pages[page]
         if !item.bullets.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
                 ForEach(item.bullets) { bullet in
                     OnboardingBulletRow(bullet: bullet)
                 }
@@ -263,8 +263,8 @@ struct OnboardingView: View {
 
     private func buttons(maxWidth: CGFloat) -> some View {
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 12))
+            ? AnyLayout(VStackLayout(spacing: PixelHandTheme.Space.md))
+            : AnyLayout(HStackLayout(spacing: PixelHandTheme.Space.md))
         return layout {
             if typeSize.isAccessibilitySize {
                 continueButton

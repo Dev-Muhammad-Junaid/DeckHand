@@ -189,7 +189,7 @@ struct DotBeam: View {
     var count = 8
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: PixelHandTheme.Space.xs) {
             ForEach(0..<count, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 1.6, style: .continuous)
                     .fill(color(for: index))
@@ -293,7 +293,7 @@ struct ProBadge: View {
     var body: some View {
         DotMatrixText("PRO", pitch: 1.4, label: "Pro", glows: false)
             .foregroundStyle(.white)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, PixelHandTheme.Space.sm)
             .frame(height: PixelHandTheme.ControlHeight.badge)
             .background(PixelHandTheme.Brand.tileGradient, in: Capsule())
     }
