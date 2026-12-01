@@ -314,11 +314,11 @@ extension ControlSessionModel: MirrorStreamSink {
 
     func showMirrorNotice(_ message: String) {
         mirrorNoticeTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.2)) { mirrorNotice = message }
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { mirrorNotice = message }
         mirrorNoticeTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled, let self else { return }
-            withAnimation(.easeInOut(duration: 0.2)) { self.mirrorNotice = nil }
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { self.mirrorNotice = nil }
         }
     }
 

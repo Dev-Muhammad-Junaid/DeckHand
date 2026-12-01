@@ -107,7 +107,7 @@ struct ScreenshotPreviewView: View {
         }
         .confirmationDialog("Clear all marks?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear marks", role: .destructive) {
-                withAnimation(.easeOut(duration: 0.15)) { strokes.removeAll() }
+                withAnimation(PixelHandMotion.forSystem(PixelHandMotion.quick)) { strokes.removeAll() }
             }
         }
         .confirmationDialog("Discard your marks?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -295,7 +295,7 @@ struct ScreenshotPreviewView: View {
                 } else if !isPinching, value.translation.height > 120 || value.predictedEndTranslation.height > 260 {
                     onDismiss()
                 } else {
-                    withAnimation(.snappy(duration: 0.2)) { dismissDrag = 0 }
+                    withAnimation(PixelHandMotion.forSystem(PixelHandMotion.spring)) { dismissDrag = 0 }
                 }
             }
     }
@@ -420,11 +420,11 @@ struct ScreenshotPreviewView: View {
 
     private func showToast(_ message: String, failed: Bool = false) {
         toastTask?.cancel()
-        withAnimation(.snappy(duration: 0.2)) { toast = (message, failed) }
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { toast = (message, failed) }
         toastTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.2)) { toast = nil }
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { toast = nil }
         }
     }
 
