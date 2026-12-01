@@ -20,7 +20,7 @@ final class InputHandler: DomainHandler {
         MenuBarActivity.shared.noteInput() // UX Mac lane: the menu-bar hand's "being controlled" state
         switch message {
         case let .mouseDelta(dx, dy):
-            injector.moveCursor(dx: dx, dy: dy)
+            PixelHandPerf.measure(.macPointerPost) { injector.moveCursor(dx: dx, dy: dy) }
 
         case let .mouseScroll(dx, dy, phase):
             injector.scroll(dx: dx, dy: dy, phase: Self.injectorPhase(for: phase))
@@ -39,10 +39,15 @@ final class InputHandler: DomainHandler {
 
         case let .keyboardShortcut(keys):
             // Live text sync: behind an edit still being placed or typed.
-            FocusTextSync.shared.inOrder { TypingQueue.shared.shortcut(keys) }
+            // Perf lane: posted at once unless typed text is still queued.
+            PixelHandPerf.measure(.macKeyPost) {
+                FocusTextSync.shared.inOrder { TypingQueue.shared.shortcut(keys) }
+            }
 
         case let .typeText(text):
-            FocusTextSync.shared.inOrder { TypingQueue.shared.type(text) }
+            PixelHandPerf.measure(.macKeyPost) {
+                FocusTextSync.shared.inOrder { TypingQueue.shared.type(text) }
+            }
 
         case let .textEdit(edit):
             // Live text sync (protocol 17): select, then type; never AXValue.

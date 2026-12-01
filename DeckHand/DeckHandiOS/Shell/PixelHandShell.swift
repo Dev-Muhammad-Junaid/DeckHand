@@ -898,7 +898,7 @@ struct PixelHandShell: View {
     // MARK: - Strip, keyboard and dock (UX-005)
 
     private var appsByID: [String: InstalledAppInfo] {
-        InstalledAppInfo.byBundleID(session.installedApps)
+        InstalledAppsLookup.byBundleID(session.installedApps)
     }
 
     private var frontApp: InstalledAppInfo? {

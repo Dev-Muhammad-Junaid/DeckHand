@@ -121,6 +121,11 @@ final class ControlSessionModel {
     var mirrorPiPPossible = false
     /// The app is in the background (the inline layer can't decode there).
     @ObservationIgnored var mirrorAppInBackground = false
+    /// Perf lane: the Mac's mirror was stopped because the app is in the
+    /// background without PiP (`MirrorBackgroundPause`); it starts again
+    /// in front.
+    @ObservationIgnored var mirrorPausedInBackground = false
+    @ObservationIgnored var mirrorBackgroundPauseTask: Task<Void, Never>?
 
     // MARK: Pairing
     // Approval status, the resync poll, pairing codes and "Forget" (S4).

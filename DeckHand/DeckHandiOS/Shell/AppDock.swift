@@ -245,7 +245,7 @@ struct AppIconTile: View {
 
     var body: some View {
         Group {
-            if let data = app.iconData, let image = UIImage(data: data) {
+            if let image = AppIconImages.image(for: app) {
                 Image(uiImage: image)
                     .resizable()
                     .interpolation(.high)

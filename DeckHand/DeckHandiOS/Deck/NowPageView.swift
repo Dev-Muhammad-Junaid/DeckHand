@@ -33,7 +33,7 @@ struct NowPageView: View {
     @Environment(\.entitlements) private var entitlements
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var apps: [String: InstalledAppInfo] { InstalledAppInfo.byBundleID(session.installedApps) }
+    private var apps: [String: InstalledAppInfo] { InstalledAppsLookup.byBundleID(session.installedApps) }
 
     var body: some View {
         if entitlements.allows(.decks) {

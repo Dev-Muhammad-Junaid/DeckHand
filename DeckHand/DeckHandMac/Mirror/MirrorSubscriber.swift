@@ -147,6 +147,8 @@ final class MirrorSubscriber {
         frameInFlight = true
         counter.noteFrameOut(bytes: frame.count)
         Task { @MainActor [weak self] in
+            let perf = PixelHandPerf.begin(.macMirrorSend)
+            defer { PixelHandPerf.end(perf) }
             do {
                 try await stream.send(frame)
             } catch {
@@ -201,11 +203,13 @@ final class MirrorSubscriber {
         videoSending = true
         let bytes = videoQueue.removeFirst()
         Task { @MainActor [weak self] in
+            let perf = PixelHandPerf.begin(.macMirrorSend)
             do {
                 try await stream.send(bytes)
             } catch {
                 self?.sendFailed(error)
             }
+            PixelHandPerf.end(perf)
             guard let self else { return }
             self.videoSending = false
             if self.backpressure.noteAcked() {

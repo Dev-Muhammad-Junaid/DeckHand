@@ -101,6 +101,19 @@ struct Logger: Sendable {
     func error(_ m: LogMessage) {}
     func fault(_ m: LogMessage) {}
 }
+// MARK: PixelHandPerf (Shared/PixelHandPerf.swift: OSSignposter isn't on Linux)
+enum PixelHandPerf {
+    struct Interval: Sendable {}
+    static func begin(_ signpost: PerfSignpost, id: UInt64? = nil) -> Interval { Interval() }
+    static func end(_ interval: Interval) {}
+    static func event(_ signpost: PerfSignpost) {}
+    static func event(_ signpost: PerfSignpost, value: Int) {}
+    static func beginKeyed(_ signpost: PerfSignpost, key: UInt64) {}
+    static func endKeyed(_ signpost: PerfSignpost, key: UInt64) {}
+    @discardableResult
+    static func measure<T>(_ signpost: PerfSignpost, _ body: () throws -> T) rethrows -> T { try body() }
+}
+
 enum DeckHandLog {
     static let input = Logger()
     static let connection = Logger()
@@ -237,7 +250,7 @@ struct MirrorHEVCEncodedFrame: Sendable {
 }
 @MainActor final class InstalledAppScanner {
     static let shared = InstalledAppScanner()
-    func installedApps() -> [InstalledAppInfo] { [] }
+    func installedApps() async -> [InstalledAppInfo] { [] }
 }
 enum MenuShortcutDiscovery {
     @MainActor static func discover(bundleID: String, launcher: AppLauncher) async -> [AppShortcutBinding] { [] }

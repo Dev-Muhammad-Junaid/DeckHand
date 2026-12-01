@@ -74,27 +74,33 @@ final class ContextObserver {
     ]
 
     private init() {
+        // Perf lane (energy): the front app's tree is only watched and
+        // walked while a remote is connected. It used to be for as long as
+        // the app ran: an AXObserver on every app brought forward and a
+        // 40–50 ms tree walk on each focus change, with nobody to tell.
         NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.didActivateApplicationNotification)
             .sink { [weak self] note in
                 guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
                 else { return }
                 Task { @MainActor in
-                    self?.attach(to: app)
+                    guard let self, !self.connections.isEmpty else { return }
+                    self.attach(to: app)
                 }
             }
             .store(in: &cancellables)
-
-        // Seed from the currently frontmost app at startup.
-        if let front = NSWorkspace.shared.frontmostApplication {
-            attach(to: front)
-        }
     }
 
     // MARK: - Connection wiring
 
     func addConnection(_ handle: LoomConnectionHandle, id: UUID) {
+        let wasIdle = connections.isEmpty
         connections[id] = handle
+        if wasIdle, let front = NSWorkspace.shared.frontmostApplication {
+            // The first remote: start watching. The walk's snapshot goes to
+            // every remote when it lands (`updateSnapshot`).
+            attach(to: front)
+        }
         let visible = outgoing(latestSnapshot)
         Task { try? await send(visible, to: handle) }
     }
@@ -113,6 +119,15 @@ final class ContextObserver {
 
     func removeConnection(id: UUID) {
         connections.removeValue(forKey: id)
+        guard connections.isEmpty else { return }
+        // The last remote left: stop watching and forget what was seen, so
+        // the next one starts from a fresh walk.
+        debounceTask?.cancel()
+        debounceTask = nil
+        recomputeGeneration &+= 1
+        detach()
+        latestSnapshot = .none
+        buttonElementsByID.removeAll()
     }
 
     /// Whether `id` is a button in the current snapshot, i.e. whether

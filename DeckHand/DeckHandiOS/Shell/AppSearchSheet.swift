@@ -41,7 +41,9 @@ struct AppSearchSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var sections: [AppSearchPlan.Section] {
-        AppSearchPlan.sections(index: index, query: query, recent: recent, running: running, front: front)
+        PixelHandPerf.measure(.appSearch) {
+            AppSearchPlan.sections(index: index, query: query, recent: recent, running: running, front: front)
+        }
     }
 
     var body: some View {

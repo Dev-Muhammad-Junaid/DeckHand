@@ -65,7 +65,7 @@ enum DeckKeyTint: String, CaseIterable, Identifiable {
 enum DeckAppIcons {
     /// The Mac app's icon, from the installed-apps list.
     static func image(for bundleID: String, in apps: [String: InstalledAppInfo]) -> Image? {
-        guard let data = apps[bundleID]?.iconData, let image = UIImage(data: data) else { return nil }
+        guard let app = apps[bundleID], let image = AppIconImages.image(for: app) else { return nil }
         return Image(uiImage: image)
     }
 }

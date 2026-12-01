@@ -1596,7 +1596,7 @@ struct TypePanelHost: View {
                                 layout: layout,
                                 chrome: handles,
                                 targetIcon: session.activeBundleID.flatMap { id in
-                                    DeckAppIcons.image(for: id, in: Dictionary(session.installedApps.map { ($0.bundleID, $0) }, uniquingKeysWith: { first, _ in first }))
+                                    DeckAppIcons.image(for: id, in: InstalledAppsLookup.byBundleID(session.installedApps))
                                 },
                                 zoom: TypePanelZoom(isOn: showsLoupe) { showsLoupe.toggle() },
                                 liveSync: session.liveText,

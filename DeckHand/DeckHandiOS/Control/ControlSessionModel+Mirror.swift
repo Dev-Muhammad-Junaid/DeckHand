@@ -90,6 +90,7 @@ extension ControlSessionModel: MirrorStreamSink {
             resetMirrorPiPStream()
         }
         mirrorImage = image
+        PixelHandPerf.event(.mirrorDisplay)
         feedMirrorPiP(image: image)
     }
 

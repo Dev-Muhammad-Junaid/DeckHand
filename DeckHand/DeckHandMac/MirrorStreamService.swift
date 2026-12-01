@@ -953,6 +953,7 @@ private final class MirrorFrameOutput: NSObject, SCStreamOutput, SCStreamDelegat
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, Self.isComplete(sampleBuffer) else { return }
+        PixelHandPerf.event(.macMirrorCapture)
 
         lock.lock()
         let jpeg = wantsJPEG
@@ -981,7 +982,7 @@ private final class MirrorFrameOutput: NSObject, SCStreamOutput, SCStreamDelegat
         lock.unlock()
 
         let started = DispatchTime.now().uptimeNanoseconds
-        guard let jpeg = Self.encode(sampleBuffer, context: ciContext) else {
+        guard let jpeg = PixelHandPerf.measure(.macMirrorEncode, { Self.encode(sampleBuffer, context: ciContext) }) else {
             finishFrame()
             return
         }

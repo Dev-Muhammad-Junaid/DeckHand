@@ -364,7 +364,7 @@ private struct AppButton: View {
 
     @ViewBuilder
     private var appIcon: some View {
-        if let data = app.iconData, let uiImage = UIImage(data: data) {
+        if let uiImage = AppIconImages.image(for: app) {
             Image(uiImage: uiImage)
                 .resizable()
                 .scaledToFit()

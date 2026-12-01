@@ -17,6 +17,8 @@ struct DeckHandApp: App {
     @StateObject private var settings = DeckHandSettings()
 
     init() {
+        // Perf lane: launch to the first interactive frame (Points of Interest).
+        PixelHandPerf.beginKeyed(.launchToInteractive, key: 0)
         // First, so a crash anywhere in launch is reported (if allowed).
         DeckHandDiagnostics.startIfEnabled()
         // UI walks only: start from a known state (`-qa.…` launch arguments).
@@ -75,6 +77,8 @@ struct DeckHandApp: App {
                     StartupFailureView(message: startupError)
                 }
             }
+            // Perf lane: the turn after the first appearance is interactive.
+            .onAppear { DispatchQueue.main.async { PixelHandPerf.endKeyed(.launchToInteractive, key: 0) } }
             .subscriptionStore() // Store lane: StoreKit, \.entitlements, paywalls
             .environmentObject(settings)
             .preferredColorScheme(settings.appearance.colorScheme)

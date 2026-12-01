@@ -340,7 +340,7 @@ struct AppShortcutsSheet: View {
 
     @ViewBuilder
     private var appIcon: some View {
-        if let data = app.iconData, let img = UIImage(data: data) {
+        if let img = AppIconImages.image(for: app) {
             Image(uiImage: img).resizable().scaledToFit()
         } else {
             RoundedRectangle(cornerRadius: 10)

@@ -18,6 +18,11 @@ final class InstalledAppScanner {
     private var cachedBundleIDs: Set<String> = []
     private var lastScanDate: Date?
     private var cancellables = Set<AnyCancellable>()
+    /// The scan in flight, so two requests share one (perf lane).
+    private var scanTask: Task<[InstalledAppInfo], Never>?
+    /// Bumped by `invalidateCache`, so a scan that started before it
+    /// isn't kept as fresh.
+    private var generation = 0
 
     private init() {
         // Auto-invalidate when an app the cache hasn't seen launches. Newly
@@ -41,17 +46,49 @@ final class InstalledAppScanner {
     }
 
     /// Returns cached apps if scanned within the last 5 minutes, otherwise rescans.
-    func installedApps() -> [InstalledAppInfo] {
+    ///
+    /// Perf lane: the scan reads every app bundle in five folders and
+    /// draws and encodes each icon (cached by path and date in
+    /// `AppIconEncoder`, but drawn on a first scan). It ran on the main
+    /// actor, where a cold scan of ~500 apps held up pointer and key
+    /// injection for seconds after a remote connected. It runs off the
+    /// main actor now; requests during a scan share it.
+    func installedApps() async -> [InstalledAppInfo] {
         if let cached = cachedApps,
            let lastScan = lastScanDate,
            Date().timeIntervalSince(lastScan) < 300 {
             return cached
         }
-        let apps = scanInstalledApps()
-        cachedApps = apps
-        cachedBundleIDs = Set(apps.map(\.bundleID))
-        lastScanDate = Date()
+        if let scanTask { return await scanTask.value }
+        let startedGeneration = generation
+        // What only the main thread should read, read here.
+        let runningApps = NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { app -> RunningApp? in
+                guard let bundleID = app.bundleIdentifier, let url = app.bundleURL else { return nil }
+                return RunningApp(bundleID: bundleID, bundleURL: url, localizedName: app.localizedName)
+            }
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let home = NSHomeDirectory()
+        let task = Task.detached(priority: .utility) {
+            Self.scanInstalledApps(running: running, runningApps: runningApps, home: home)
+        }
+        scanTask = task
+        let apps = await task.value
+        scanTask = nil
+        if generation == startedGeneration {
+            cachedApps = apps
+            cachedBundleIDs = Set(apps.map(\.bundleID))
+            lastScanDate = Date()
+        }
         return apps
+    }
+
+    /// A running regular app, as read on the main actor for the scan.
+    private struct RunningApp: Sendable {
+        let bundleID: String
+        let bundleURL: URL
+        let localizedName: String?
     }
 
     /// Force-clears the cache so the next request triggers a fresh scan.
@@ -59,17 +96,18 @@ final class InstalledAppScanner {
         cachedApps = nil
         cachedBundleIDs.removeAll()
         lastScanDate = nil
+        generation &+= 1
     }
 
     // MARK: - Scanning
 
-    private func scanInstalledApps() -> [InstalledAppInfo] {
+    private nonisolated static func scanInstalledApps(running: Set<String>, runningApps: [RunningApp], home: String) -> [InstalledAppInfo] {
         let appDirs = [
             URL(fileURLWithPath: "/Applications"),
             URL(fileURLWithPath: "/System/Applications"),
             URL(fileURLWithPath: "/System/Applications/Utilities"),
             URL(fileURLWithPath: "/System/Cryptexes/App/System/Applications"),
-            URL(fileURLWithPath: NSHomeDirectory() + "/Applications"),
+            URL(fileURLWithPath: home + "/Applications"),
         ]
 
         var seen = Set<String>()   // deduplicate by bundleID
@@ -77,7 +115,6 @@ final class InstalledAppScanner {
         // Running apps always get full-size icons (they're the dock); the
         // rest drop to the fallback size once the list's byte budget is
         // spent (`AppIconPolicy`, OT-1).
-        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         var iconBytes = 0
 
         for dir in appDirs {
@@ -108,10 +145,9 @@ final class InstalledAppScanner {
         // Uses `runningAppInfo(_:)` which bypasses the LSUIElement /
         // LSBackgroundOnly filters — a running `.regular` app is by
         // definition user-facing, regardless of what its Info.plist claims.
-        for app in NSWorkspace.shared.runningApplications
-        where app.activationPolicy == .regular {
-            guard let bundleID = app.bundleIdentifier,
-                  !seen.contains(bundleID),
+        for app in runningApps {
+            let bundleID = app.bundleID
+            guard !seen.contains(bundleID),
                   let info = runningAppInfo(app) else { continue }
             seen.insert(bundleID)
             apps.append(info)
@@ -130,7 +166,7 @@ final class InstalledAppScanner {
 
     /// Reads bundle metadata and extracts a small icon for the given .app URL.
     /// Returns `nil` for background-only apps and system frameworks.
-    private func appInfo(at url: URL, running: Set<String>, iconBytes: Int) -> InstalledAppInfo? {
+    private nonisolated static func appInfo(at url: URL, running: Set<String>, iconBytes: Int) -> InstalledAppInfo? {
         guard let bundle = Bundle(url: url),
               let bundleID = bundle.bundleIdentifier else {
             return nil
@@ -164,9 +200,9 @@ final class InstalledAppScanner {
     /// the LSUIElement/LSBackgroundOnly checks because we're being called
     /// for an app the user is literally interacting with right now —
     /// whatever its Info.plist says about itself, it's user-facing.
-    private func runningAppInfo(_ app: NSRunningApplication) -> InstalledAppInfo? {
-        guard let bundleID = app.bundleIdentifier,
-              let bundleURL = app.bundleURL else { return nil }
+    private nonisolated static func runningAppInfo(_ app: RunningApp) -> InstalledAppInfo? {
+        let bundleID = app.bundleID
+        let bundleURL = app.bundleURL
         let bundle = Bundle(url: bundleURL)
         let info = bundle?.infoDictionary ?? [:]
         let displayName = (info["CFBundleDisplayName"] as? String)

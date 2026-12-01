@@ -59,6 +59,8 @@ final class MirrorVideoRenderer {
             if renderer.status == .failed { return false }
         }
         renderer.enqueue(sample)
+        // Perf lane: HEVC decodes in the layer; this marks the hand-off.
+        PixelHandPerf.event(.mirrorDisplay)
         return renderer.status != .failed
     }
 

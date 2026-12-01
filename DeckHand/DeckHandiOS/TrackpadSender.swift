@@ -152,6 +152,7 @@ actor TrackpadSender {
         lastMouseSentAt = CACurrentMediaTime()
 
         mouseSendCount &+= 1
+        PixelHandPerf.event(.pointerFlush)
         if mouseSendCount % 120 == 1 {
             DeckHandLog.input.info("📤 iPad mouseDelta stream alive (\(self.mouseSendCount) sent)")
         }
@@ -188,6 +189,7 @@ actor TrackpadSender {
         pendingScrollDX = 0
         pendingScrollDY = 0
         lastScrollSentAt = CACurrentMediaTime()
+        PixelHandPerf.event(.scrollFlush)
 
         // The first delta inside a gesture goes out with `.begin`; every
         // subsequent delta is `.changed` until the iPad surfaces a finger
@@ -239,6 +241,8 @@ actor TrackpadSender {
     }
 
     func sendShortcut(_ keys: [String]) async {
+        let perf = PixelHandPerf.begin(.inputSend)
+        defer { PixelHandPerf.end(perf) }
         await send(.input(.keyboardShortcut(keys: keys)))
     }
 
@@ -247,6 +251,8 @@ actor TrackpadSender {
     /// Types `text` on the Mac, in pieces the Mac accepts
     /// (`TextChunker`), in order.
     func typeText(_ text: String) async {
+        let perf = PixelHandPerf.begin(.inputSend)
+        defer { PixelHandPerf.end(perf) }
         for chunk in TextChunker.chunks(text) {
             await send(.input(.typeText(text: chunk)))
         }
@@ -254,6 +260,8 @@ actor TrackpadSender {
 
     /// Presses a special key (arrows, Return, Escape, …), with modifiers.
     func sendKey(_ key: RemoteKey, modifiers: [KeyModifier] = []) async {
+        let perf = PixelHandPerf.begin(.inputSend)
+        defer { PixelHandPerf.end(perf) }
         await send(.input(.keyboardShortcut(keys: key.chord(with: modifiers))))
     }
 
@@ -322,6 +330,8 @@ actor TrackpadSender {
 
     /// An anchored edit of the Mac's focused field.
     func sendTextEdit(_ edit: TextEditRequest) async {
+        // Perf lane: ends when the Mac's textEditResult arrives.
+        PixelHandPerf.beginKeyed(.liveSyncRoundTrip, key: UInt64(edit.request))
         await send(.input(.textEdit(edit: edit)))
     }
 

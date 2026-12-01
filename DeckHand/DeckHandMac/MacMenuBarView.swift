@@ -107,7 +107,8 @@ struct MacMenuBarView: View {
         }
         .frame(width: Self.width)
         .background(PixelHandTheme.elevated)
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+        // Perf lane: only while the panel is shown (MenuBarPanelPresence).
+        .onReceive(MenuBarPanelPresence.shared.ticks(every: 1)) { _ in
             let locked = MacLockMonitor.shared.state.isLocked
             if locked != isLocked { isLocked = locked }
         }
@@ -331,7 +332,7 @@ struct MacMenuBarView: View {
         .padding(.horizontal, PixelHandTheme.Space.lg)
         // TCC has no change notifications; polling is the only way.
         .onAppear { permissions.refresh() }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+        .onReceive(MenuBarPanelPresence.shared.ticks(every: 2)) { _ in
             permissions.refresh()
         }
     }

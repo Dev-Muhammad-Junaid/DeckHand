@@ -90,9 +90,11 @@ final class LockGate {
         let waiting = pendingAppLists
         pendingAppLists.removeAll()
         guard !waiting.isEmpty else { return }
-        let apps = InstalledAppScanner.shared.installedApps()
-        for handle in waiting.values {
-            Task { try? await handle.send(.apps(.appListResponse(apps: apps))) }
+        Task {
+            let apps = await InstalledAppScanner.shared.installedApps()
+            for handle in waiting.values {
+                try? await handle.send(.apps(.appListResponse(apps: apps)))
+            }
         }
     }
 
