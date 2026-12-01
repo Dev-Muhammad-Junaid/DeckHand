@@ -151,7 +151,7 @@ private struct WindowCell: View {
         VStack(spacing: 6) {
             icon
                 .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous))
 
             Text(window.appName)
                 .font(.caption.weight(.semibold))
@@ -178,7 +178,7 @@ private struct WindowCell: View {
         if let data = window.appIconData, let img = UIImage(data: data) {
             Image(uiImage: img).resizable().scaledToFit()
         } else {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                 .fill(PixelHandTheme.Brand.screenHigh)
                 .overlay(
                     PHGlyph(glyph: PixelGlyphs.screen, pitch: 2.6)

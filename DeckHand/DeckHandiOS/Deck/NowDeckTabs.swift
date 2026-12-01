@@ -79,14 +79,14 @@ struct DeckTabSwitch: View {
             }
             .foregroundStyle(isSelected ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
             .padding(.horizontal, PixelHandTheme.Space.md)
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: PixelHandTheme.ControlHeight.segment)
             .background(
                 Capsule().fill(isSelected ? PixelHandTheme.accent : Color.clear)
             )
-            .contentShape(Capsule())
+            .phHitTarget(height: PixelHandTheme.ControlHeight.segment) // 44 pt target (DA-046)
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: 16)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
         .accessibilityShowsLargeContentViewer {
             Text(item.title)
         }

@@ -314,11 +314,11 @@ struct ArrowJoystickOverlay: View {
             DotMatrixText(readout.label, pitch: 1.4, label: readout.spoken, glows: true, stepsWithType: false)
         }
         .foregroundStyle(PixelHandTheme.Brand.phosphor)
-        .padding(.horizontal, 8)
-        .frame(height: 22)
-        .background(PixelHandTheme.Brand.screen.opacity(0.92), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, PixelHandTheme.Space.sm)
+        .frame(minHeight: 22)
+        .background(PixelHandTheme.Brand.screen.opacity(0.92), in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                 .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
         )
         .environment(\.pixelOnNavy, true)

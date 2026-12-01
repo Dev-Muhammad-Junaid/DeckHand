@@ -268,7 +268,7 @@ struct DeckSurface: View {
                 .foregroundStyle(isPinned ? PixelHandTheme.accent : PixelHandTheme.ink2)
                 .frame(width: 36, height: 36)
                 .background(isPinned ? PixelHandTheme.accentTint : PixelHandTheme.fill2, in: Capsule())
-                .frame(width: 44, height: 44)
+                .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -453,7 +453,7 @@ struct DeckSurface: View {
                 .foregroundStyle(PixelHandTheme.ink)
                 .frame(width: 36, height: 36)
                 .background(PixelHandTheme.fill2, in: Circle())
-                .frame(width: 44, height: 44)
+                .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                 .contentShape(Rectangle())
         }
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
@@ -793,7 +793,7 @@ struct DeckSurface: View {
                 .foregroundStyle(PixelHandTheme.ink)
                 .frame(width: 36, height: 36)
                 .background(PixelHandTheme.fill2, in: Circle())
-                .frame(width: 44, height: 44)
+                .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                 .contentShape(Rectangle())
         }
         .menuOrder(.fixed)

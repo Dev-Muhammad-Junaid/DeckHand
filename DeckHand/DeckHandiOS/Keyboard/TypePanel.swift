@@ -496,7 +496,7 @@ struct TypePanel: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: 16)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
         .accessibilityLabel("Numpad")
         .accessibilityValue(isOn ? "Shown" : "Hidden")
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
@@ -1128,7 +1128,7 @@ private struct ModeSwitch: View {
                         .phHitTarget(height: 32) // 44 pt target (DA-046)
                 }
                 .buttonStyle(.plain)
-                .phosphorFocusable(cornerRadius: 16)
+                .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
                 .accessibilityLabel(item.title)
                 .accessibilityHint(item.spokenHint)
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
@@ -1166,7 +1166,7 @@ private struct CompactModeSwitch: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: 16)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
         .accessibilityLabel("Mode")
         .accessibilityValue(mode.title)
         .accessibilityHint(mode.compactToggleHint)

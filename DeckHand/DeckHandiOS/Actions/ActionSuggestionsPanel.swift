@@ -47,8 +47,8 @@ struct ActionSuggestionsPanel: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(PixelHandTheme.hairline))
+            .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous).strokeBorder(PixelHandTheme.hairline))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Actions for \(appName)")
             .accessibilityIdentifier("ph.actions.suggestions")

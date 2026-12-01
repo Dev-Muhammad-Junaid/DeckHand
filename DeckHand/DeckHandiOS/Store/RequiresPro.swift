@@ -98,11 +98,11 @@ struct ProLockBadge: View {
             .foregroundStyle(.white)
             .frame(width: side, height: side)
             .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                RoundedRectangle(cornerRadius: PixelHandTheme.Radius.badge, style: .continuous)
                     .fill(PixelHandTheme.Brand.tileGradient)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                RoundedRectangle(cornerRadius: PixelHandTheme.Radius.badge, style: .continuous)
                     .strokeBorder(.white.opacity(0.35), lineWidth: 0.5)
             )
             .shadow(color: PixelHandTheme.Brand.cobalt.opacity(0.5), radius: 3)

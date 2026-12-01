@@ -49,7 +49,7 @@ struct DeckKey: View {
                     if let icon {
                         icon.resizable().interpolation(.high).scaledToFit()
                             .frame(width: 30, height: 30)
-                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                     } else {
                         PHGlyph(glyph: glyph, pitch: PixelPitch.key)
                             .foregroundStyle(kind == .system ? PixelHandTheme.Brand.mist : (tint ?? PixelHandTheme.accent))
@@ -157,7 +157,7 @@ struct DeckKeyRow: View {
                 if let icon {
                     icon.resizable().interpolation(.high).scaledToFit()
                         .frame(width: 30, height: 30)
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 } else {
                     PHGlyph(glyph: glyph, pitch: PixelPitch.key)
                         .foregroundStyle(tint ?? PixelHandTheme.accent)

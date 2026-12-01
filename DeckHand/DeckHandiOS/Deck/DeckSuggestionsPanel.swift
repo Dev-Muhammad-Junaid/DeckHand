@@ -75,7 +75,7 @@ struct DeckSuggestionsPanel: View {
             }
             .padding(PixelHandTheme.Space.md)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
             .animation(PixelHandMotion.reduced(PixelHandMotion.standard, reduceMotion: reduceMotion), value: shown.map(\.id))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Suggestions")
@@ -113,13 +113,13 @@ struct DeckSuggestionsPanel: View {
                 PHGlyph(glyph: PixelGlyphs.close, pitch: PixelPitch.badge, accent: PixelHandTheme.accentInk.opacity(0.7))
                     .foregroundStyle(PixelHandTheme.accentInk.opacity(0.7))
                     .frame(width: 30, height: 30)
-                    .frame(width: 44, height: 44)
+                    .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                     .contentShape(Rectangle())
             }
                 .accessibilityIdentifier("ph.deck.suggestions.close")
             .buttonStyle(.plain)
             .accessibilityLabel("Close suggestions")
-            .phosphorFocusable(cornerRadius: 15)
+            .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.hit / 2)
             .padding(.trailing, -8)
         }
     }

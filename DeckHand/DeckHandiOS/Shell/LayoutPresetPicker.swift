@@ -53,7 +53,7 @@ struct LayoutPresetPicker: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: 20)
+        .phosphorFocusable(cornerRadius: 40 / 2) // the capsule is 40 tall (DA-014)
         .accessibilityLabel(preset.spokenTitle)
         .accessibilityIdentifier("ph.header.layout")
         .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)

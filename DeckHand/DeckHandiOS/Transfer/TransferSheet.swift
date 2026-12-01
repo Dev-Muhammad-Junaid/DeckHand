@@ -377,7 +377,7 @@ private struct SendInboxSwitch: View {
                     .phHitTarget(height: 32)
                 }
                 .buttonStyle(.plain)
-                .phosphorFocusable(cornerRadius: 16)
+                .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
                 .accessibilityLabel(item == .inbox && unseen > 0 ? "Inbox, \(unseen) new" : item.rawValue)
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("ph.send.tab.\(item.rawValue.lowercased())")

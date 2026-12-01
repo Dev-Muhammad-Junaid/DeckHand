@@ -192,6 +192,11 @@ enum PixelHandTheme {
         static let hit: CGFloat = 44
         /// The iPhone rail's glass circles (07 §4, DA-015).
         static let rail = CGFloat(CanvasPlan.railCircle)
+        /// A rail tab's height (`CanvasPlan.railTab`).
+        static let railTab = CGFloat(CanvasPlan.railTab)
+        /// A segment inside a mode switch's 36 pt capsule (07 §8). Its
+        /// target is 44 (`phHitTarget`); its focus ring is `segment / 2`.
+        static let segment: CGFloat = 32
     }
 
     /// Line widths.

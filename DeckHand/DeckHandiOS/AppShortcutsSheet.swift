@@ -323,7 +323,7 @@ struct AppShortcutsSheet: View {
         HStack(spacing: 14) {
             appIcon
                 .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -343,7 +343,7 @@ struct AppShortcutsSheet: View {
         if let data = app.iconData, let img = UIImage(data: data) {
             Image(uiImage: img).resizable().scaledToFit()
         } else {
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd)
                 .fill(PixelHandTheme.color(PaletteTokens.fill, for: colorScheme))
                 .overlay(Image(systemName: "app").foregroundStyle(PixelHandTheme.ink2))
         }
@@ -465,10 +465,10 @@ private struct ShortcutCard: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                     .fill(PixelHandTheme.color(PaletteTokens.fill, for: colorScheme))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                             .strokeBorder(PixelHandTheme.fill, lineWidth: 1)
                     )
             )
@@ -477,7 +477,7 @@ private struct ShortcutCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("ph.apps.shortcut")
-        .phosphorFocusable(cornerRadius: 12)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in isPressed = true }
