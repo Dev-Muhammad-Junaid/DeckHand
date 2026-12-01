@@ -370,21 +370,16 @@ private struct SendInboxSwitch: View {
                             DotMatrixText("\(min(unseen, 99))", pitch: 1.4, label: "\(unseen) new", stepsWithType: false)
                         }
                     }
-                    .foregroundStyle(isOn ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
-                    .padding(.horizontal, PixelHandTheme.Space.md)
-                    .frame(minHeight: 32)
-                    .background(Capsule().fill(isOn ? PixelHandTheme.accent : Color.clear))
-                    .phHitTarget(height: 32)
+                    .phSegmentLabel(isOn: isOn)
                 }
                 .buttonStyle(.plain)
-                .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
+                .phSegmentFocus()
                 .accessibilityLabel(item == .inbox && unseen > 0 ? "Inbox, \(unseen) new" : item.rawValue)
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("ph.send.tab.\(item.rawValue.lowercased())")
             }
         }
-        .padding(2)
-        .background(PixelHandTheme.fill, in: Capsule())
+        .phSegmentTrack()
         .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ph.transfer.tab")

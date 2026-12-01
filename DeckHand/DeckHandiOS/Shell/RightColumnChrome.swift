@@ -40,8 +40,7 @@ struct RightColumnSwitch: View {
                     segment(item)
                 }
             }
-            .padding(2)
-            .background(PixelHandTheme.fill, in: Capsule())
+            .phSegmentTrack()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ph.column.deck")
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,16 +83,10 @@ struct RightColumnSwitch: View {
                         .minimumScaleFactor(0.85)
                 }
             }
-            .foregroundStyle(isSelected ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
-            .padding(.horizontal, PixelHandTheme.Space.sm)
-            .frame(maxWidth: .infinity, minHeight: PixelHandTheme.ControlHeight.segment)
-            .background(
-                Capsule().fill(isSelected ? PixelHandTheme.accent : Color.clear)
-            )
-            .phHitTarget(height: PixelHandTheme.ControlHeight.segment) // 44 pt target (DA-046)
+            .phSegmentLabel(isOn: isSelected, horizontalPadding: PixelHandTheme.Space.sm, fillsWidth: true)
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
+        .phSegmentFocus()
         .accessibilityShowsLargeContentViewer {
             Text(item.title)
         }
