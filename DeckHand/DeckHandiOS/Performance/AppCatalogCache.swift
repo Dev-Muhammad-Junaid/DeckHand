@@ -22,9 +22,10 @@ import Foundation
 import PixelHandCore
 import UIKit
 
-@MainActor
+/// Not tied to the main actor: `NSCache` is thread-safe, and plain
+/// structs (`DeckKeyFace`) ask for icons from their initialisers.
 enum AppIconImages {
-    private static let cache: NSCache<NSString, UIImage> = {
+    nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 700 // the whole list and then some
         return cache
