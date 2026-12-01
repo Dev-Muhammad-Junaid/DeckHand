@@ -2,9 +2,9 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 34 queued (2026-11-30):** build 33 plus build33-fixes, b34-typepanel and b34-deck. All the build 33 walk bugs (B, C, D, E and the shell/Deck items) are addressed. Waiting on the Mac build loop, then the owner's real-iPad re-check, which includes secure entry at the lock screen and in System Settings. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
-1. Build 34 results → fix any P1/P2 → merge live-sync-web and live-sync-loupe (renumber the protocol if both bump it) → **build 35**. Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
-2. Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
+> **Build 35 queued (2026-12-01, `6c4c58c`; supersedes build 34, which the Mac never picked up):** build 34 plus live sync phase 2 (protocol 18) and phase 3 (protocol 19). Its Mac pass includes build 34's checks and the visual guide pass. perf and design-audit are running. **Waiting on the Mac build loop**, which has been idle since 2026-11-30 23:00 UTC (see Needs the owner). **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
+1. ~~Build 34 results →~~ merge live-sync-web and live-sync-loupe → **build 35** (done 2026-12-01; supersedes 34). Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
+2. (started 2026-12-01) Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
 3. Merge perf and design-audit, then fix lanes for the VG, DA and perf findings → **build 36**. Its "Mac should do" adds `BRIEF-performance.md` Part B (Instruments against the budgets) and a re-check of the VG P1/P2 findings.
 4. When build 36 is green with no P1/P2: the owner's final real-iPad testing, then release prep and the website update (not before).
 
@@ -44,7 +44,9 @@ weekly usage limit is close).
 
 
 
-| Build 35 pre-merged and green, held for build 34's Mac results | (coordinator) | local `claude/pixelhand-staging-35` at `17a4bcf` (not pushed) | after build 34's results (and any P1/P2 fixes), merge live-sync-web (`83fb96d`) then live-sync-loupe (`6f3944c`) into integration, reusing the resolutions below, and queue build 35 with the visual guide pass |
+
+| Perf pass Part A (code): signposts, PerfBudget, hot-path fixes, micro-benchmarks | session_01H5HwASeFegyxKPsq5ZASGG | claude/pixelhand-lane-perf | `LANE-perf.md` ends `Lane: READY TO MERGE` |
+| Design audit (code side of the visual guide): tokens, strings, IDs/hit areas, feature inventory | session_01H5HwAVcruFYzD3C8W7F2ZH | claude/pixelhand-lane-design-audit | `LANE-design-audit.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -358,3 +360,8 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - The web lane's version test now accepts ≥ 18. `TextRange` is qualified in `LiveSyncWebTests`.
   - Core 1798/1798 passes; the type check passes; the UI tests parse and balance.
 - 2026-12-01 17:00 UTC: still no build 34 results (about 18 h). Logged under Needs the owner. Build 35 is still green on local staging.
+- 2026-12-01 20:47 UTC: following the primary's change of plan (the Mac never picked up build 34):
+  - Merged live-sync-web and live-sync-loupe into integration from staging (`6c4c58c`), with protocol 18/19, the fixtures at v19 and `test60`/`test61`.
+  - Core 1798/1798 passes; the type check passes; the UI tests parse and balance.
+  - **Build 35 queued, superseding 34** (`1372435`). Its "Mac should do" has build 34's checks, live sync phases 2 and 3, and the visual guide pass.
+  - Started the perf (`BRIEF-lane-perf.md`) and design-audit (`BRIEF-lane-design-audit.md`) lanes.
