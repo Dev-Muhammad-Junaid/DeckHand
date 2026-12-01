@@ -43,7 +43,7 @@ final class DeckHandSettings: ObservableObject {
         static let autoSaveToPhotos = "settings.autoSaveToPhotos"
         static let appearance = "settings.appearance"
         static let hasCompletedOnboarding = "settings.hasCompletedOnboarding"
-        /// Owned by `StreamDeckGridView`; the key predates this store.
+        /// Written by the old Apps grid (removed, DA-029); the key predates this store.
         static let hiddenApps = "hiddenBundleIDs"
         // MARK: iOS interaction (lane)
         static let trackpadGestures = "settings.trackpadGestures"
@@ -268,9 +268,8 @@ final class DeckHandSettings: ObservableObject {
 
     // MARK: - Hidden apps
 
-    /// Bundle IDs hidden from the Apps grid. Owned by `StreamDeckGridView`
-    /// via `@AppStorage`; read here under the same key and format so hiding
-    /// isn't a one-way door — the grid offers no way back.
+    /// Bundle IDs hidden from the old Apps grid (removed, DA-029), read
+    /// under the same key and format so hiding isn't a one-way door.
     var hiddenAppBundleIDs: Set<String> {
         guard let data = defaults.data(forKey: Key.hiddenApps),
               let decoded = try? JSONDecoder().decode(Set<String>.self, from: data)

@@ -4,8 +4,8 @@
 //
 //  Bottom sheet that lists every shortcut bound to a specific macOS app,
 //  lets the user trigger one with a tap, and manage (add / edit / delete)
-//  custom bindings. Shown when the user taps any tile in StreamDeckGridView,
-//  and from the strip's "More…" chip (`08-Deck-Rethink.md` §2): every
+//  custom bindings. Shown from the dock's and the strip's "Shortcuts" items
+//  and the Deck's "More…" chip (`08-Deck-Rethink.md` §2): every
 //  shortcut grouped by menu, searchable, with short titles and category
 //  glyphs (§4). An import goes through the shelves and says how many keys
 //  went to the app and how many to More.
@@ -199,7 +199,7 @@ struct AppShortcutsSheet: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle.fill")
-                            .font(.system(size: 20))
+                            .font(.title3)
                     }
                     .accessibilityLabel("Shortcut options")
                 }
@@ -299,7 +299,7 @@ struct AppShortcutsSheet: View {
 
             if section.collapsible {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(PixelHandTheme.ink2)
                     .rotationEffect(.degrees(expanded ? 0 : -90))
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
@@ -352,49 +352,33 @@ struct AppShortcutsSheet: View {
     // MARK: - Empty state
 
     private var emptyState: some View {
-        DeckHandEmptyState(glyph: PixelArt.answer, title: "No shortcuts for \(app.displayName) yet.") {
-            HStack(spacing: 10) {
-                Button {
-                    isAdding = true
-                } label: {
-                    Label("Add", systemImage: "plus")
-                        .font(.system(.footnote, design: .rounded, weight: .medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(
-                            Capsule().fill(PixelHandTheme.fill)
-                                .overlay(Capsule().strokeBorder(PixelHandTheme.hairline, lineWidth: 1))
-                        )
-                }
-                Button {
-                    importFromApp()
-                } label: {
-                    Label("Import from app", systemImage: "square.and.arrow.down")
-                        .font(.system(.footnote, design: .rounded, weight: .medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(
-                            Capsule().fill(PixelHandTheme.accent.opacity(0.15))
-                                .overlay(Capsule().strokeBorder(PixelHandTheme.accent.opacity(0.3), lineWidth: 1))
-                        )
-                        .foregroundStyle(PixelHandTheme.accent)
-                }
-                .disabled(isImporting)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(PixelHandTheme.ink)
+        // The design system's empty state (DA-023), with the import as the
+        // second button. "Restore built-in shortcuts" sits under it only
+        // when the user hid some.
+        VStack(spacing: PixelHandTheme.Space.md) {
+            PHEmptyState(
+                glyph: PixelGlyphs.keyboard,
+                title: "No shortcuts yet",
+                message: "Add one, or import the menu commands from \(app.displayName).",
+                primaryTitle: "Add",
+                primaryAction: { isAdding = true },
+                secondaryTitle: isImporting ? nil : "Import from app",
+                secondaryAction: isImporting ? nil : { importFromApp() }
+            )
+            .accessibilityIdentifier("ph.apps.shortcuts.empty")
 
             if !CuratedShortcuts.bindings(for: app.bundleID).isEmpty,
                (store.hiddenCuratedIDs[app.bundleID]?.isEmpty == false) {
                 Button("Restore built-in shortcuts") {
                     store.restoreCurated(for: app.bundleID)
                 }
-                .font(.system(.caption, design: .rounded))
-                .foregroundStyle(PixelHandTheme.accent)
+                .buttonStyle(.ph(.secondary, size: .small))
+                .accessibilityIdentifier("ph.apps.shortcuts.restore")
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 48)
+        .padding(.horizontal, PixelHandTheme.Space.lg)
+        .padding(.vertical, PixelHandTheme.Space.xl)
     }
 
     // MARK: - Actions
@@ -562,32 +546,38 @@ struct ShortcutEditor: View {
         NavigationStack {
             Form {
                 Section("Shortcut") {
+                    // No "SF Symbol" field (DA-020): the card draws a pixel
+                    // glyph picked from the name and menu (`ShortcutLabel`),
+                    // shown in the preview below.
                     TextField("Name", text: $displayName)
                         .textInputAutocapitalization(.words)
-                    HStack {
-                        TextField("SF Symbol", text: $sfSymbol)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Image(systemName: sfSymbol.isEmpty ? "keyboard" : sfSymbol)
-                            .foregroundStyle(PixelHandTheme.ink2)
-                    }
                 }
 
-                Section("Keys") {
+                Section {
                     Toggle("⌘ Command", isOn: $cmd)
                     Toggle("⇧ Shift", isOn: $shift)
                     Toggle("⌥ Option", isOn: $option)
                     Toggle("⌃ Control", isOn: $ctrl)
                     Toggle("fn Function", isOn: $fn)
-                    TextField("Key (e.g. p, space, f5, up)", text: $keyLiteral)
+                    TextField("Key", text: $keyLiteral)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                } header: {
+                    Text("Keys")
+                } footer: {
+                    // The key inspector's wording (`ChordField`), not a
+                    // technical placeholder (DA-040).
+                    Text("A letter or digit, or space, return, tab, escape, delete, up, down, left, right, f1–f12.")
                 }
 
                 Section("Preview") {
                     HStack {
-                        Image(systemName: sfSymbol.isEmpty ? "keyboard" : sfSymbol)
-                            .foregroundStyle(PixelHandTheme.accent)
+                        PHGlyph(
+                            glyph: ShortcutLabel.make(displayName: previewBinding.displayName, menu: previewBinding.effectiveCategory, appName: nil).glyph,
+                            pitch: PixelPitch.chip
+                        )
+                        .foregroundStyle(PixelHandTheme.accent)
+                        .accessibilityHidden(true)
                         Text(previewBinding.displayName)
                             .font(.system(.body, design: .rounded))
                         Spacer()
