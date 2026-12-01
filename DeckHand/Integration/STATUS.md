@@ -3230,3 +3230,59 @@ If there are no P1 or P2 findings, the coordinator publishes the owner's
 review page.
 
 Status: READY FOR MAC BUILD (build 34)
+
+## Build 35 queued (2026-12-01): supersedes build 34
+
+**Skip build 34 and build 35 instead.** The Mac never picked up build 34
+(queued about 22 hours earlier), and build 35 contains everything in it. Built
+from `6c4c58c`.
+
+Build 35 is build 34 (build33-fixes, b34-typepanel, b34-deck) plus:
+1. **`LANE-live-sync-web.md`** (protocol **18**): live sync phase 2.
+   - Web and Electron text is off by default and allowed per app from the "can't read" card, with a one-time confirmation on the Mac.
+   - The Mac lists it under Settings › Privacy, "Show text from web apps", with Remove.
+   - Chromium browsers, terminals, auth prompts and System Settings can't be allowed.
+   - Secure fields stay secure.
+   - New walk `test60_WebTextAllowFlow` (`PH_QA_WEB_TEXT=1`).
+2. **`LANE-live-sync-loupe.md`** (protocol **19**, renumbered at merge from 18): live sync phase 3.
+   - Tap and drag in the Type panel's loupe click or drag at that point on the Mac, then put the pointer back (`input.pointAt`).
+   - Refused while locked, in secure fields and while Universal Control has the pointer.
+   - Walk renamed to `test61_LoupeTapAndDrag`.
+
+Merge notes:
+- Fixtures re-recorded at v19; 67 cases (64 + 2 + 1).
+- The `PROTOCOL.md` rows are 18 (web) and 19 (loupe).
+- The web lane's version test now accepts ≥ 18.
+- `TextRange` is qualified in `LiveSyncWebTests`.
+- A Mac on 34 or earlier and a device on 35 can't talk ("Please update"): install both.
+
+Linux: Core **1798 / 1798 pass** (330 suites); `linux-typecheck/run.sh`
+passes; the UI tests parse, balance and have unique names.
+
+Most likely compile risks:
+- `FocusTextObserver+Web.swift` (CF arrays, `AXUIElementCopyParameterizedAttributeValue`, `Self.element` inside statics with an `element` parameter).
+- `FocusLoupeView`'s larger body (split `content(size:)` if the type checker balks).
+- `LoupePointerHost` (CGEvent posting, `CGWarpMouseCursorPosition`).
+- From build 34: `TypePanel.fieldColumn`'s mode toggle, `AskSheet`'s two-argument `onChange`, `ContextStrip`'s `if case` closures, the scroll key's `DragGesture` + `@GestureState`.
+
+**Mac should do:**
+1. The build and all tests (Core, Loom, DeckHandTests); install on the Mac and the iPad.
+2. **Build 34's checks** (see "Build 34 queued" above):
+   - the walks that send nothing to the Mac, especially `test05`, `test16`, `test20`, `test22`, `test32`, `test35`, `test37`–`test41`, `test44`, `test47`–`test53` and `test56`–`test59`;
+   - with the Mac free: `test29`, `test30` (bug B, exact contents), `test43` and `test46`, with `test31` last.
+3. **Live sync phases 2 and 3:**
+   - `test60` with `PH_QA_WEB_TEXT=1`, then with deny;
+   - `test61`;
+   - the `LANE-live-sync-web.md` and `LANE-live-sync-loupe.md` re-check lists (Safari, Slack and Claude opt-in, the Mac confirmation and Remove, loupe tap and drag, pointer restored, refused while locked or in a secure field).
+4. **The visual guide pass**, per `BRIEF-visual-guide.md`:
+   - screenshots of every surface and flow as a new user (iPad first, at every size, orientation and multitasking size; then the iPhone and the Mac app; light and dark; AX3; Free and Pro);
+   - a private gallery Artifact, with mirror pictures of the Mac's screen blurred;
+   - findings with P1–P3 in `Integration/VISUAL-GUIDE-build35.md`.
+
+**Owner re-check on the real iPad:**
+- Build 31 bugs 1–11.
+- The deck rethink.
+- Secure entry at the lock screen and in the System Settings password box.
+- Web text opt-in in one app.
+
+Status: READY FOR MAC BUILD (build 35)
