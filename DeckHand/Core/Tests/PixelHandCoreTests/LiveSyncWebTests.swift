@@ -650,9 +650,9 @@ private let chrome = "com.google.Chrome"
         #expect(!DisplayWakePolicy.isPersonAction(.system(.textReadingAnswer(answer: TextReadingAnswer(app: claude, outcome: .asking)))))
     }
 
-    @Test("Protocol 18")
+    @Test("Protocol 18 or later (web text arrived in 18)")
     func version() {
-        #expect(PixelHandProtocol.version == 18)
+        #expect(PixelHandProtocol.version >= 18)
         #expect(PeerCompatibility(peerLoomVersion: 1, peerAppVersion: 17, localLoomVersion: 1) == .updatePeer)
         #expect(PeerCompatibility(peerLoomVersion: 1, peerAppVersion: 17, localLoomVersion: 1).updateMessage(thisDevice: "iPad", peer: "Mac") == "Please update Pixel Hand on your Mac")
     }
