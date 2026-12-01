@@ -327,8 +327,11 @@ struct ClickStrip: View {
         }
         .contextMenu {
             Button("Double-click", action: onDoubleClick)
+                .accessibilityIdentifier("ph.trackpad.menu.doubleClick")
             Button("Find the pointer", action: onLocate)
+                .accessibilityIdentifier("ph.trackpad.menu.findPointer")
             Toggle("One-finger scrolling", isOn: $scrollMode)
+                .accessibilityIdentifier("ph.trackpad.menu.oneFingerScroll")
         }
     }
 
