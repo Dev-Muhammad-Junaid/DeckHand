@@ -12,6 +12,8 @@
 
 ## Needs the owner
 
+- **Mac build loop idle (2026-12-01 17:00 UTC):** build 34 has been `READY FOR MAC BUILD` since 2026-11-30 23:00 UTC with no Mac activity. Please check that the "DeckHand MAC build loop" session on the Mac is running. Build 35 is already merged and green on Linux and waits behind it.
+
 - **Developer portal:** nothing needed. Automatic signing registered the App Group and the widget and share App IDs (builds 15 and 16).
 
 - **App Store Connect:** done 2026-11-20 (see
@@ -355,3 +357,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - UI tests: applied the loupe diff; the loupe walk renamed to `test61_LoupeTapAndDrag` (web keeps `test60`).
   - The web lane's version test now accepts ≥ 18. `TextRange` is qualified in `LiveSyncWebTests`.
   - Core 1798/1798 passes; the type check passes; the UI tests parse and balance.
+- 2026-12-01 17:00 UTC: still no build 34 results (about 18 h). Logged under Needs the owner. Build 35 is still green on local staging.
