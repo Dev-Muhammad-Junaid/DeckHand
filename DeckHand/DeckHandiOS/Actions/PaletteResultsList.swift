@@ -103,7 +103,7 @@ struct PaletteResultsList: View {
                     .font(.caption.monospaced().weight(.semibold))
                     .foregroundStyle(PixelHandTheme.ink2)
                     .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, PixelHandTheme.Space.xs)
                     .background(PixelHandTheme.fill, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
             }
         }

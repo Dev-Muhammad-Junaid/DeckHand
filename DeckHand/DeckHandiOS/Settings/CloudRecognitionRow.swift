@@ -18,7 +18,7 @@ struct CloudRecognitionRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: PixelHandTheme.Space.xs) {
             HStack(spacing: 8) {
                 Text("Recognize my own devices")
                     .foregroundStyle(status.isActive ? PixelHandTheme.ink : PixelHandTheme.ink2)
@@ -26,8 +26,8 @@ struct CloudRecognitionRow: View {
                 Text(status.badge)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(status.isActive ? PixelHandTheme.Brand.mint : PixelHandTheme.ink2)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, PixelHandTheme.Space.sm)
+                    .padding(.vertical, PixelHandTheme.Space.xs)
                     .background(
                         Capsule().fill((status.isActive ? PixelHandTheme.Brand.mint : PixelHandTheme.ink2).opacity(0.14))
                     )
@@ -36,7 +36,7 @@ struct CloudRecognitionRow: View {
                 .font(.footnote)
                 .foregroundStyle(PixelHandTheme.ink2)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, PixelHandTheme.Space.xs)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Recognize my own devices. \(status.badge). \(status.detail)")
         .task {

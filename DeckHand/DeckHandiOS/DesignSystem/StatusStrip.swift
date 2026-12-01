@@ -149,12 +149,12 @@ struct LinkBadge: View {
     @Environment(\.pixelOnNavy) private var onNavy
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: PixelHandTheme.Space.xs) {
             PHGlyph(glyph: kind.glyph, pitch: PixelPitch.badge, accent: foreground)
             DotMatrixText(kind.text, pitch: 1.4, glows: false)
         }
         .foregroundStyle(foreground)
-        .padding(.horizontal, 7)
+        .padding(.horizontal, PixelHandTheme.Space.sm)
         .frame(height: PixelHandTheme.ControlHeight.badge)
         .background(background, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.badge, style: .continuous))
         .accessibilityElement(children: .ignore)
@@ -188,7 +188,7 @@ struct DesktopDots: View {
     @Environment(\.pixelOnNavy) private var onNavy
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: PixelHandTheme.Space.xs) {
             ForEach(0..<max(count, 0), id: \.self) { index in
                 let shape = RoundedRectangle(cornerRadius: 1.6, style: .continuous)
                 Group {

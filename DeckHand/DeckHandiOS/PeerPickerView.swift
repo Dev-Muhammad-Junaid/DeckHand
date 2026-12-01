@@ -394,7 +394,7 @@ struct PeerPickerView: View {
                 .accessibilityIdentifier("ph.connect.retry")
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 40)
+        .padding(.horizontal, PixelHandTheme.Space.xxl)
         .padding(.top, PixelHandTheme.Space.md)
     }
 
@@ -555,7 +555,7 @@ private struct PeerCard: View {
                         if peer.isSameICloudDevice {
                             DotMatrixText("MY MAC", pitch: CGFloat(PixelPitch.badge), label: "My Mac", glows: false)
                                 .foregroundStyle(PixelHandTheme.Brand.mint)
-                                .padding(.horizontal, 7)
+                                .padding(.horizontal, PixelHandTheme.Space.sm)
                                 .frame(height: PixelHandTheme.ControlHeight.badge)
                                 .background(Capsule().fill(PixelHandTheme.Brand.mint.opacity(0.14)))
                         }
@@ -594,7 +594,7 @@ private struct PeerCard: View {
                 }
             }
             .padding(.horizontal, PixelHandTheme.Space.lg)
-            .padding(.vertical, 14)
+            .padding(.vertical, PixelHandTheme.Space.md)
             .frame(minHeight: 72)
             .background(
                 shape

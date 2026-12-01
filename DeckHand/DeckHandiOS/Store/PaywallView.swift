@@ -175,7 +175,7 @@ struct PaywallView: View {
     }
 
     private var featureList: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
             ForEach(Self.listedFeatures, id: \.self) { feature in
                 HStack(alignment: .top, spacing: PixelHandTheme.Space.md) {
                     GlyphTile(
@@ -215,7 +215,7 @@ struct PaywallView: View {
                 } label: {
                     HStack(alignment: .center, spacing: PixelHandTheme.Space.md) {
                         PlanRadio(isOn: isSelected)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: PixelHandTheme.Space.xs) {
                             Text(plan.title)
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.72))
@@ -232,7 +232,7 @@ struct PaywallView: View {
                         if plan == .yearly, let savingsPercent {
                             DotMatrixText("-\(savingsPercent)%", pitch: CGFloat(PixelPitch.badge), label: "Save \(savingsPercent) percent", glows: false)
                                 .foregroundStyle(PixelHandTheme.Brand.mint)
-                                .padding(.horizontal, 7)
+                                .padding(.horizontal, PixelHandTheme.Space.sm)
                                 .frame(height: PixelHandTheme.ControlHeight.badge)
                                 .background(Capsule().fill(PixelHandTheme.Brand.mint.opacity(0.16)))
                         }
@@ -324,7 +324,7 @@ struct PaywallView: View {
     /// with Restore purchases, Terms of Use and Privacy Policy. The links
     /// stack when they don't fit on one line.
     private var disclosure: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: PixelHandTheme.Space.md) {
             Text(SubscriptionCopy.disclosure(
                 monthlyPrice: store.products[.monthly]?.displayPrice,
                 yearlyPrice: store.products[.yearly]?.displayPrice,
@@ -336,7 +336,7 @@ struct PaywallView: View {
             .fixedSize(horizontal: false, vertical: true)
 
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 18) { disclosureLinks }
+                HStack(spacing: PixelHandTheme.Space.lg) { disclosureLinks }
                 VStack(spacing: PixelHandTheme.Space.md) { disclosureLinks }
             }
             .font(.footnote.weight(.medium))

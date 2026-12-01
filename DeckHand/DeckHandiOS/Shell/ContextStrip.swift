@@ -407,7 +407,7 @@ private struct FoldedDockChip: View {
                 PHChevron(direction: .up)
             }
             .padding(.leading, 6)
-            .padding(.trailing, 10)
+            .padding(.trailing, PixelHandTheme.Space.sm)
             .frame(minHeight: PixelHandTheme.ControlHeight.standard)
             .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous))
             .overlay(

@@ -1071,8 +1071,8 @@ private struct SendTargetCard: View {
             trailing
                 .frame(width: CGFloat(SendSheetLayout.cardTrailingWidth), alignment: .trailing)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
+        .padding(.horizontal, PixelHandTheme.Space.sm)
+        .padding(.vertical, PixelHandTheme.Space.sm)
         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
         .background(isOffline ? PixelHandTheme.fill : PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
         .overlay {
