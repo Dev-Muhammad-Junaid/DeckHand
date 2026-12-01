@@ -54,6 +54,8 @@ import Testing
         )))),
         ("input.textSelect", .input(.textSelect(selection: TextSelectRequest(field: FieldToken(0x5EED_CAFE), baseRevision: 43, range: TextRange(start: 1200, length: 5))))),
         ("input.caretMove", .input(.caretMove(move: CaretMove(direction: .left, unit: .word, count: 3, extend: true)))),
+        ("input.pointAt", .input(.pointAt(request: PointAtRequest(phase: .click, gesture: 7, displayID: 2, displayWidth: 1512, displayHeight: 982, x: 640.5, y: 212.25, restorePointer: true)))),
+        ("input.pointAt.down", .input(.pointAt(request: PointAtRequest(phase: .down, gesture: 8, displayID: 2, displayWidth: 1512, displayHeight: 982, x: 600, y: 210, restorePointer: true)))),
         // system
         ("system.run", .system(.run(action: .showDesktop))),
         ("system.switchSpace", .system(.switchSpace(direction: .next, displayID: nil))),
@@ -389,6 +391,7 @@ import Testing
             case .textEdit: "input.textEdit"
             case .textSelect: "input.textSelect"
             case .caretMove: "input.caretMove"
+            case .pointAt: "input.pointAt"
             }
         case let .system(m):
             switch m {
@@ -474,8 +477,8 @@ import Testing
         }
     }
 
-    /// Cases in protocol version 18. Bump with every added or removed case.
-    static let expectedCaseCount = 66
+    /// Cases in protocol version 19. Bump with every added or removed case.
+    static let expectedCaseCount = 67
 
     /// The current version, for the hand-written JSON below.
     static let v = PixelHandProtocol.version

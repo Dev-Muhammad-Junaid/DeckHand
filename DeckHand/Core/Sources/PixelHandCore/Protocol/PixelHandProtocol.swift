@@ -63,7 +63,9 @@ public enum PixelHandProtocol {
     ///   `TextReadability.webOff` gains `bundleID` and `denied`;
     ///   `FocusedTextState` gains `engine`; `system.allowTextReading(app:)`
     ///   and `system.textReadingAnswer(answer:)`.
-    public static let version = 18
+    /// - 19: live sync phase 3: `input.pointAt(request:)`, a click or drag
+    ///   at a display point (the Type panel's loupe), pointer restored.
+    public static let version = 19
 
     /// Bonjour TXT key carrying `version`. Short, because TXT keys should
     /// stay under 9 bytes.
