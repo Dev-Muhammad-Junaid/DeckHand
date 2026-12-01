@@ -55,7 +55,7 @@ struct DeckSurface: View {
     /// A Mac key from the header menu waiting for "Run" (Lock Screen…).
     @State private var macConfirm: PixelHandCore.DeckKey?
 
-    private var apps: [String: InstalledAppInfo] { InstalledAppInfo.byBundleID(session.installedApps) }
+    private var apps: [String: InstalledAppInfo] { InstalledAppsLookup.byBundleID(session.installedApps) }
     private var pages: [DeckPage] { store.document.orderedPages }
     private var isUnlocked: Bool { entitlements.allows(.decks) }
 
@@ -480,7 +480,7 @@ struct DeckSurface: View {
     @ViewBuilder
     private func pageContent(_ page: DeckPage, grid: DeckGrid, asRows: Bool) -> some View {
         let editing = model.isEditing && isUnlocked
-        let shelved = shelvedKeys(on: page, editing: editing)
+        let shelved = PixelHandPerf.measure(.deckRender) { shelvedKeys(on: page, editing: editing) }
         let keys = shelved.keys
         let target = suggestionTarget(page)
         if keys.isEmpty && !editing && target == nil {

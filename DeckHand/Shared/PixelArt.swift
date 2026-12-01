@@ -408,7 +408,11 @@ struct LivePixel: View {
             .fill(color)
             .frame(width: size, height: size)
 
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || appearedAt == nil)) { context in
+        // Perf lane: 20 fps for the calm breath (30 urgent), slower in Low
+        // Power Mode (`LivePixelBreath.frameInterval`). It runs whenever a
+        // Mac is connected.
+        let interval = LivePixelBreath.frameInterval(isUrgent: isUrgent, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        TimelineView(.animation(minimumInterval: interval, paused: reduceMotion || appearedAt == nil)) { context in
             let elapsed = appearedAt.map { context.date.timeIntervalSince($0) } ?? 0
             let frame = LivePixelBreath.frame(
                 elapsed: elapsed,

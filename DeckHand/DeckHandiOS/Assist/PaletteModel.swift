@@ -53,6 +53,47 @@ final class PaletteModel: ObservableObject {
         PaletteSearch.results(query: query, items: items, recents: recents.ids)
     }
 
+    // MARK: Prepared catalog (perf lane)
+
+    /// What the catalog is built from. Compared on every keystroke: the
+    /// deck and the app list are the same values until they change, so
+    /// this is cheap, while rebuilding and normalising ~300 rows per
+    /// letter typed was not.
+    private struct CatalogInputs: Equatable {
+        let document: DeckDocument
+        let frontBundleID: String?
+        let frontAppName: String?
+        let apps: [InstalledAppInfo]
+        let menu: [AppShortcutBinding]
+        /// Usage weights to two decimals: they decay continuously (a
+        /// 14-day half-life), so exact values would never compare equal.
+        let usage: [String: Int]
+    }
+
+    private var catalogInputs: CatalogInputs?
+    private var catalogIndex = PaletteSearch.Index(items: [])
+
+    /// The palette's rows for `query`, from a catalog and search index
+    /// rebuilt only when the deck, the front app, its menu commands, their
+    /// usage or the app list changed.
+    func results(query: String, document: DeckDocument, frontBundleID: String?, frontAppName: String?, apps: [InstalledAppInfo]) -> [PaletteResult] {
+        let perf = PixelHandPerf.begin(.paletteSearch)
+        defer { PixelHandPerf.end(perf) }
+        let inputs = CatalogInputs(
+            document: document,
+            frontBundleID: frontBundleID,
+            frontAppName: frontAppName,
+            apps: apps,
+            menu: frontBundleID.map { ShortcutStore.shared.bindings(for: $0) } ?? [],
+            usage: (frontBundleID.map { ShortcutStore.shared.usageWeights(for: $0) } ?? [:]).mapValues { $0.isFinite ? Int(max(-1e9, min(1e9, $0 * 100)).rounded()) : 0 }
+        )
+        if inputs != catalogInputs {
+            catalogInputs = inputs
+            catalogIndex = PaletteSearch.Index(items: items(document: document, frontBundleID: frontBundleID, frontAppName: frontAppName, apps: apps))
+        }
+        return PaletteSearch.results(query: query, index: catalogIndex, recents: recents.ids)
+    }
+
     /// Runs `item` (asking or confirming first where it must) and keeps
     /// it in Recent. A press counts for the ranking like a key press.
     func run(_ item: PaletteItem, asker: ActionQuestionAsking, sender: TrackpadSender, apps: [InstalledAppInfo], frontApp: String?) async -> ActionRunner.Outcome {

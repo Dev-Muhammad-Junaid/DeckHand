@@ -16,6 +16,7 @@
 //  trailing "…" (OR-12).
 //
 
+import Combine
 import Loom
 import LoomKit
 import SwiftUI
@@ -30,7 +31,8 @@ struct MacDevicesList: View {
 
     @EnvironmentObject private var authManager: DeviceAuthorizationManager
     @ObservedObject private var store = PairedDeviceStore.shared
-    private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    /// Perf lane: one shared clock, ticking only while the panel is shown.
+    private var ticker: AnyPublisher<Date, Never> { MenuBarPanelPresence.shared.ticks(every: 1) }
 
     var body: some View {
         let paired = Dictionary(store.devices.map { (Self.key($0.ref), $0) }, uniquingKeysWith: { first, _ in first })

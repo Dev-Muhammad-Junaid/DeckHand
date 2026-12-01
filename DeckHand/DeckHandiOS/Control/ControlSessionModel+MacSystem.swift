@@ -30,6 +30,7 @@ extension ControlSessionModel {
         case let .textState(state):
             liveText.receive(state)
         case let .textEditResult(result):
+            PixelHandPerf.endKeyed(.liveSyncRoundTrip, key: UInt64(result.request))
             liveText.receive(result)
         case let .textReadingAnswer(answer):
             // Protocol 18: the Mac's answer about an app's web text.

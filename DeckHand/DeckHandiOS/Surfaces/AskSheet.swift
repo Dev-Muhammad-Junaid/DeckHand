@@ -338,13 +338,14 @@ struct AskPanel: View {
     }
 
     private var paletteResults: [PaletteResult] {
-        let items = palette.items(
+        // Perf lane: the catalog is cached in the model, not rebuilt per keystroke.
+        palette.results(
+            query: model.request,
             document: deckStore.document,
             frontBundleID: session.activeBundleID,
             frontAppName: frontAppName,
             apps: session.installedApps
         )
-        return palette.results(query: model.request, items: items)
     }
 
     private func runPalette(_ item: PaletteItem) {

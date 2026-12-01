@@ -305,3 +305,35 @@ struct AppSearchPerfRegressionTests {
         #expect(AppSearchIndex.fuzzyScore("sfri", in: index.entries[0]) == AppSearchIndex.fuzzyScore(Array("sfri"), in: index.entries[0]))
     }
 }
+
+@Suite("Perf: the app icon cache key")
+struct AppIconCacheKeyTests {
+    @Test("The same icon gives the same key; another app, size or ending another")
+    func keys() {
+        let png = Data((0..<4_000).map { UInt8($0 % 251) })
+        let key = AppIconCacheKey.make(bundleID: "com.apple.Safari", data: png)
+        #expect(key == AppIconCacheKey.make(bundleID: "com.apple.Safari", data: png))
+        #expect(key != AppIconCacheKey.make(bundleID: "com.apple.Notes", data: png))
+        #expect(key != AppIconCacheKey.make(bundleID: "com.apple.Safari", data: png + Data([1])))
+        var changedEnd = png
+        changedEnd[changedEnd.count - 1] ^= 0xFF
+        #expect(key != AppIconCacheKey.make(bundleID: "com.apple.Safari", data: changedEnd))
+        var changedStart = png
+        changedStart[3] ^= 0xFF
+        #expect(key != AppIconCacheKey.make(bundleID: "com.apple.Safari", data: changedStart))
+    }
+
+    @Test("Small and empty icons work, and the key starts with the bundle ID")
+    func small() {
+        #expect(AppIconCacheKey.make(bundleID: "a", data: Data()).hasPrefix("a|0|"))
+        #expect(AppIconCacheKey.make(bundleID: "a", data: Data([1, 2, 3])) != AppIconCacheKey.make(bundleID: "a", data: Data([1, 2, 4])))
+    }
+
+    @Test("A key for a 500-app list costs microseconds, not a hash of every byte")
+    func cheap() {
+        let icons = (0..<500).map { i in Data(repeating: UInt8(i % 256), count: 6_000) }
+        Bench.check("appIcon.keys500", limit: 50_000, iterations: 3) {
+            for (i, icon) in icons.enumerated() { _ = AppIconCacheKey.make(bundleID: "app\(i)", data: icon) }
+        }
+    }
+}

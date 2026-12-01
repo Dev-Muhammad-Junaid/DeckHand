@@ -44,7 +44,7 @@ struct AppContextPill: View {
 
     @ViewBuilder
     private var icon: some View {
-        if let data = app.iconData, let uiImage = UIImage(data: data) {
+        if let uiImage = AppIconImages.image(for: app) {
             // The icon's own shape: it comes with transparency (OT-1).
             Image(uiImage: uiImage)
                 .resizable()

@@ -21,7 +21,26 @@ let NX_KEYTYPE_PREVIOUS: Int32 = 18
 final class InputInjector {
     static let shared = InputInjector()
 
-    private init() {}
+    private init() {
+        // Perf lane: the display union is re-read when displays change.
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { InputInjector.unionMaxY.invalidate() }
+        }
+    }
+
+    private var screenObserver: NSObjectProtocol?
+
+    /// Perf lane: `AXIsProcessTrusted()` is a call into the system's
+    /// privacy service, and every pointer move, scroll and click asked it
+    /// (up to 120 a second). The answer only changes when the person
+    /// flips the Settings toggle, so it is reused for a second.
+    private var accessibilityTrust = TimedCache<Bool>(lifetime: 1)
+    /// The top of all displays (AppKit coordinates), for flipping the
+    /// pointer's position; re-read at most once a second and at once when
+    /// displays change.
+    private static var unionMaxY = TimedCache<CGFloat>(lifetime: 1)
 
     // MARK: - Diagnostics
     //
@@ -60,7 +79,7 @@ final class InputInjector {
     // MARK: - Accessibility
 
     var isAccessibilityGranted: Bool {
-        AXIsProcessTrusted()
+        accessibilityTrust.value(now: ProcessInfo.processInfo.systemUptime) { AXIsProcessTrusted() }
     }
 
     nonisolated func requestAccessibility() {
@@ -516,9 +535,11 @@ final class InputInjector {
     private static func flipNSPointToCG(_ point: CGPoint) -> CGPoint {
         // Use the union of all displays so the conversion stays correct
         // regardless of which screen the cursor happens to be on.
-        let unionMaxY = NSScreen.screens
-            .map(\.frame.maxY)
-            .max() ?? (NSScreen.main?.frame.maxY ?? 900)
+        let unionMaxY = Self.unionMaxY.value(now: ProcessInfo.processInfo.systemUptime) {
+            NSScreen.screens
+                .map(\.frame.maxY)
+                .max() ?? (NSScreen.main?.frame.maxY ?? 900)
+        }
         return CGPoint(x: point.x, y: unionMaxY - point.y)
     }
 

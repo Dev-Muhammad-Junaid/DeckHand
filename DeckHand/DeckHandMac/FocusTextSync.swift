@@ -237,7 +237,12 @@ final class FocusTextSync {
     // MARK: Edits from a remote
 
     func edit(_ request: TextEditRequest, from connection: LoomConnectionHandle) {
-        enqueue { [weak self] in await self?.applyEdit(request, from: connection) }
+        // Perf lane: received to applied and answered, waits included.
+        let perf = PixelHandPerf.begin(.macLiveSyncApply, id: UInt64(request.request))
+        enqueue { [weak self] in
+            await self?.applyEdit(request, from: connection)
+            PixelHandPerf.end(perf)
+        }
     }
 
     func select(_ request: TextSelectRequest, from connection: LoomConnectionHandle) {

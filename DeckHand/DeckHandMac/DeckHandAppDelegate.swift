@@ -39,6 +39,10 @@ final class DeckHandAppDelegate: NSObject, NSApplicationDelegate {
     private var liveConnections = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Perf lane: until the status item and panel are up and the run
+        // loop turns (Points of Interest).
+        let launchPerf = PixelHandPerf.begin(.launchToInteractive)
+        defer { DispatchQueue.main.async { PixelHandPerf.end(launchPerf) } }
         // Accessory = menu-bar utility, no Dock icon, doesn't steal focus.
         NSApp.setActivationPolicy(.accessory)
 
@@ -92,6 +96,8 @@ final class DeckHandAppDelegate: NSObject, NSApplicationDelegate {
 
         let popover = NSPopover()
         popover.behavior = .transient // closes when you click away, like a menu-bar panel
+        // Perf lane: the panel's clocks run only while it is shown.
+        popover.delegate = self
         // Size from the SwiftUI content. MacMenuBarView fixes its width but not
         // its height, so a hard-coded contentSize leaves Auto Layout with an
         // ambiguous vertical dimension.
@@ -144,5 +150,17 @@ final class DeckHandAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+}
+
+// MARK: - Panel presence (perf lane)
+
+extension DeckHandAppDelegate: NSPopoverDelegate {
+    func popoverWillShow(_ notification: Notification) {
+        MenuBarPanelPresence.shared.setShown(true)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        MenuBarPanelPresence.shared.setShown(false)
     }
 }

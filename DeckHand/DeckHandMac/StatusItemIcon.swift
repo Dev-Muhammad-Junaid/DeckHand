@@ -53,6 +53,8 @@ final class StatusItemIconController {
     private var frame = 0
     private var shown: (MenuBarHandState, Int)?
     private var tickTask: Task<Void, Never>?
+    /// The inputs of the last refresh, for the next tick's wait.
+    private var lastInputs = MenuBarHandState.Inputs(isRunning: false)
 
     /// Whether the app is up: `running` once Loom has started, `failed`
     /// after a fatal start error. Unset reads as running.
@@ -78,7 +80,7 @@ final class StatusItemIconController {
         let now = Date()
         let readiness = self.readiness?() ?? (running: true, failed: false)
         let activity = MenuBarActivity.shared
-        let next = MenuBarHandState.resolve(.init(
+        let inputs = MenuBarHandState.Inputs(
             isRunning: readiness.running,
             failedToStart: readiness.failed,
             pendingRequests: pendingRequests,
@@ -86,21 +88,28 @@ final class StatusItemIconController {
             isLocked: MacLockMonitor.shared.state.isLocked,
             secondsSinceInput: activity.lastInput.map { now.timeIntervalSince($0) },
             secondsSinceReceive: activity.lastReceive.map { now.timeIntervalSince($0) }
-        ))
+        )
+        lastInputs = inputs
+        let next = MenuBarHandState.resolve(inputs)
         if next != state {
             state = next
             frame = 0
+            // A new state may want a shorter wait (a blink after a long idle one).
+            restartTickingIfRunning()
         }
         render()
     }
 
     /// One loop for the blink, the beam, the lock state and the holds
-    /// running out: 10 Hz while the beam runs, 2 Hz otherwise.
+    /// running out. Perf lane (idle): it waits as long as the state allows
+    /// (Core's `MenuBarHandState.nextTick`): 10 Hz for the beam, 2 Hz for
+    /// the blink, once a second while connected, every 5 s when idle. It
+    /// used to wake twice a second for ever.
     private func startTicking() {
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
-                let fast = self?.state == .receiving
-                try? await Task.sleep(for: .milliseconds(fast ? 100 : 500))
+                guard let wait = self?.nextWait() else { return }
+                try? await Task.sleep(for: .milliseconds(Int((wait * 1000).rounded())))
                 guard let self, !Task.isCancelled else { return }
                 if self.state.animates, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                     self.frame &+= 1
@@ -110,6 +119,20 @@ final class StatusItemIconController {
                 self.refresh()
             }
         }
+    }
+
+    private func nextWait() -> Double {
+        MenuBarHandState.nextTick(
+            for: state,
+            inputs: lastInputs,
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
+    }
+
+    private func restartTickingIfRunning() {
+        guard tickTask != nil else { return }
+        tickTask?.cancel()
+        startTicking()
     }
 
     private func render() {

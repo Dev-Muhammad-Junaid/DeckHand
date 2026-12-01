@@ -191,6 +191,8 @@ final class MacSwitcher {
         // The heartbeat and the connection can both report the same drop.
         guard reconnectingDeviceID != deviceID else { return }
         left(deviceID)
+        // Perf lane: the drop until a connection is adopted again.
+        if !isVerdict { PixelHandPerf.beginKeyed(.reconnect, key: 0) }
         scheduleRedial(deviceID, attempt: 0, isVerdict: isVerdict)
     }
 
@@ -361,6 +363,8 @@ final class MacSwitcher {
         }
         DeckHandLog.connection.info("📡 Switching to \(peer.name, privacy: .public) id=\(peer.deviceID, privacy: .public)")
         Task { @MainActor in
+            let perf = PixelHandPerf.begin(.connect)
+            defer { PixelHandPerf.end(perf) }
             do {
                 let newHandle = try await RemoteConnect.connect(peer, using: context)
                 switch machine.dialSucceeded(target, attempt: attempt) {
@@ -395,6 +399,7 @@ final class MacSwitcher {
     }
 
     private func adopt(_ newHandle: LoomConnectionHandle, deviceID: UUID, name: String, releasing release: UUID?) {
+        PixelHandPerf.endKeyed(.reconnect, key: 0)
         let previous = release
         if let previous { left(previous) }
         let direction = MacRoster.direction(from: previous, to: deviceID, in: listings)

@@ -46,8 +46,13 @@ final class PermissionsMonitor: ObservableObject {
     /// previous build of this bundle. Status here is the Settings toggle
     /// (`CGPreflightScreenCaptureAccess`) plus `AXIsProcessTrusted`.
     func refresh() {
-        accessibility = AXIsProcessTrusted() ? .granted : .denied
-        screenRecording = CGPreflightScreenCaptureAccess() ? .granted : .denied
+        // Perf lane: assign only on a change. Each `@Published` write tells
+        // the panel to redraw, even with the same value, and this runs
+        // every 2 s while the panel is open.
+        let accessibility: Status = AXIsProcessTrusted() ? .granted : .denied
+        if accessibility != self.accessibility { self.accessibility = accessibility }
+        let screenRecording: Status = CGPreflightScreenCaptureAccess() ? .granted : .denied
+        if screenRecording != self.screenRecording { self.screenRecording = screenRecording }
 
         // `@Sendable` is load-bearing: UserNotifications calls this back on
         // its own internal queue (UNUserNotificationServiceConnection
@@ -62,7 +67,7 @@ final class PermissionsMonitor: ObservableObject {
             default: .unknown
             }
             Task { @MainActor in
-                self.notifications = status
+                if self.notifications != status { self.notifications = status }
             }
         }
     }

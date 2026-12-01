@@ -94,6 +94,12 @@ final class ControlReceiver {
         ActiveAppMonitor.shared.removeConnection(id: key)
         RunningAppMonitor.shared.removeConnection(id: key)
         ContextObserver.shared.removeConnection(id: key)
+        if connectionHandles.isEmpty {
+            // Perf lane (idle): nothing left to sweep; the next connection
+            // starts it again.
+            livenessSweepTask?.cancel()
+            livenessSweepTask = nil
+        }
     }
 
     /// Periodic check: any heartbeat-capable connection that has gone
@@ -134,6 +140,9 @@ final class ControlReceiver {
             // Honors cancelConsumption: stop dispatching the moment the
             // connection is revoked or timed out, even with a backlog.
             if Task.isCancelled { return }
+            // Perf lane: decode to handled, per message (Points of Interest).
+            let perf = PixelHandPerf.begin(.macMessage)
+            defer { PixelHandPerf.end(perf) }
             let decoded: ControlMessage
             do {
                 decoded = try ControlMessageCoding.decode(data, maxBytes: ProtocolLimits.maxRemoteMessageBytes)

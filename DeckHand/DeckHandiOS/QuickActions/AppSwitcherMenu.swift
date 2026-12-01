@@ -25,7 +25,7 @@ struct AppSwitcherMenu: View {
                 Button {
                     onSelect(app)
                 } label: {
-                    if let data = app.iconData, let ui = UIImage(data: data) {
+                    if let ui = AppIconImages.image(for: app) {
                         Label {
                             Text(app.displayName)
                         } icon: {

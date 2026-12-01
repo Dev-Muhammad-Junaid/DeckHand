@@ -83,7 +83,8 @@ struct MirrorStreamReceiver: Sendable {
                 for await _ in wakeups {
                     while let frame = mailbox.take() {
                         let started = CACurrentMediaTime()
-                        guard let image = UIImage(data: frame.jpeg)?.preparingForDisplay() else { continue }
+                        let image = PixelHandPerf.measure(.mirrorDecode) { UIImage(data: frame.jpeg)?.preparingForDisplay() }
+                        guard let image else { continue }
                         let seconds = CACurrentMediaTime() - started
                         stats.update {
                             $0.noteWork(seconds: seconds)

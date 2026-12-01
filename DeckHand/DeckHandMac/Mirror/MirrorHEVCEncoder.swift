@@ -165,6 +165,8 @@ final class MirrorHEVCEncoder: @unchecked Sendable {
         let started = now
         let frameWidth = bufferWidth
         let frameHeight = bufferHeight
+        // Perf lane: handed to VideoToolbox until its bytes come back.
+        let perf = PixelHandPerf.begin(.macMirrorEncode)
         let status = VTCompressionSessionEncodeFrame(
             session,
             imageBuffer: pixelBuffer,
@@ -173,6 +175,7 @@ final class MirrorHEVCEncoder: @unchecked Sendable {
             frameProperties: properties,
             infoFlagsOut: nil
         ) { [weak self] status, flags, sampleBuffer in
+            PixelHandPerf.end(perf)
             self?.didEncode(status: status, flags: flags, sampleBuffer: sampleBuffer, started: started, width: frameWidth, height: frameHeight)
         }
         if status != noErr {
