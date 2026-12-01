@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 35 queued (2026-12-01, `6c4c58c`; supersedes build 34, which the Mac never picked up):** build 34 plus live sync phase 2 (protocol 18) and phase 3 (protocol 19). Its Mac pass includes build 34's checks and the visual guide pass. perf and design-audit are running. **Waiting on the Mac build loop**, which has been idle since 2026-11-30 23:00 UTC (see Needs the owner). **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
+> **Build 36 queued (2026-12-01; supersedes 34 and 35, never built):** build 35 plus design-audit, perf (Part A) and da-fixes. One Mac pass covers build 34/35's checks, the visual guide (`VISUAL-GUIDE-build36.md`) and perf Part B (Instruments against `PerfBudget`). No lanes are running. **Waiting on the Mac build loop**, idle since 2026-11-30 23:00 UTC (see Needs the owner). Next: VG and perf findings → fix lanes → build 37 → the owner's final testing. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
 1. ~~Build 34 results →~~ merge live-sync-web and live-sync-loupe → **build 35** (done 2026-12-01; supersedes 34). Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
 2. (started 2026-12-01) Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
 3. Merge perf and design-audit, then fix lanes for the VG, DA and perf findings → **build 36**. Its "Mac should do" adds `BRIEF-performance.md` Part B (Instruments against the budgets) and a re-check of the VG P1/P2 findings.
@@ -45,9 +45,7 @@ weekly usage limit is close).
 
 
 
-| Perf pass Part A (code): signposts, PerfBudget, hot-path fixes, micro-benchmarks | session_01H5HwASeFegyxKPsq5ZASGG | claude/pixelhand-lane-perf | `LANE-perf.md` ends `Lane: READY TO MERGE` |
 
-| Design-audit fixes (the proposed DA findings, P2 then P3; terminology decisions in the brief) | session_01H5HwAUuu3fTwwVrdicK7b7 | claude/pixelhand-lane-da-fixes | `LANE-da-fixes.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -370,3 +368,9 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Core 1801/1801 passes; the type check passes.
   - Its ~22 proposed P2 and 24 P3 findings went to a new `da-fixes` lane (brief `f703c90`). It settles the terminology: Screen, pointer, Forget, "Deck and Actions".
   - Running: perf and da-fixes. Build 35 is still waiting on the Mac.
+- 2026-12-01 22:10 UTC: perf (`3675aab`) and da-fixes (`4f12eba`) are READY and merged.
+  - The only conflict: perf had edited four classic-layout files that da-fixes deleted (DA-029). The deletion stands; no references remain.
+  - Core 1858/1858 passes; the type check passes; the UI tests parse and balance.
+  - The Mac still hadn't built 35, so **build 36 is queued, superseding 34 and 35**. Its Mac pass has the walks, the visual guide and perf Part B.
+  - That folds plan steps 3–4 together: the VG and perf findings → fix lanes → build 37.
+  - No lanes are running.

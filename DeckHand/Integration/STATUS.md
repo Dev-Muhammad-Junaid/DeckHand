@@ -3296,4 +3296,61 @@ Core passes **1801 / 1801**, and the type check passes. Its proposed
 should cross-reference `LANE-design-audit.md` (its feature inventory feeds
 the reachability matrix).
 
-Status: READY FOR MAC BUILD (build 35)
+Status: SUPERSEDED (build 35) — not built; see build 36
+
+## Build 36 queued (2026-12-01): supersedes builds 34 and 35
+
+**Skip 34 and 35 and build 36.** The Mac never picked up 34 or 35, and 36
+contains everything in both. It is build 35 (with design-audit) plus:
+1. **`LANE-perf.md`** (Part A of `BRIEF-performance.md`):
+   - The `PixelHandPerf` signposts (Points of Interest) and `PerfBudget.all` in Core.
+   - Hot-path fixes: icon and catalog caching (`AppIconImages`, `AppCatalogCache`), fewer invalidations, the Mac panel ticks only while open, and `ContextObserver` releasing AX when idle.
+   - Core micro-benchmarks.
+   - What's left needs Mac measurement (Part B).
+2. **`LANE-da-fixes.md`:** 33 DA findings fixed, a few partly.
+   - **Wording:** "Screen", "pointer", "Forget", "Shortcuts app", "Deck and Actions".
+   - **Tokens:** one motion table that honours Reduce Motion; colours and glyphs use the tokens.
+   - **Controls:** a shared segment look (`PHSegment`) and 44 pt hit areas.
+   - **AX3:** layouts adapt at the largest text sizes.
+   - **Removed:** the debug-only classic layout (`StreamDeckGridView`, `QuickActionsBar`, `QuickActions/*`, the classic `TrackpadView`), after a build-graph check.
+
+Merge notes:
+- perf had edited four classic files that da-fixes deleted (icon-cache swaps only); the deletion stands, and nothing references them.
+- Protocol 19, unchanged.
+
+Linux: Core **1858 / 1858 pass** (345 suites); `linux-typecheck/run.sh`
+passes; the UI tests parse, balance and have unique names.
+
+Most likely compile risks:
+- `Shared/PixelHandPerf.swift` (`OSSignposter.emitEvent` with an interpolated message, `OSAllocatedUnfairLock`).
+- The `MenuBarPanelPresence.ticks` Combine chain.
+- `PHEmptyState`'s optional closure in a ternary (`as (() -> Void)?` if needed).
+- `PixelHandMotion.forSystem` isolation.
+- The deleted classic files: remove any stale references from `project.yml` or the Xcode project if xcodegen doesn't.
+- Then build 35's list above (`FocusTextObserver+Web`, `FocusLoupeView`, `LoupePointerHost`, …).
+
+**Mac should do:**
+1. The build and all tests; install on the Mac and the iPad (protocol 19 on both).
+2. **Build 34 and 35's checks** (see "Build 35 queued" above):
+   - the walks that send nothing to the Mac;
+   - with the Mac free: `test29`, `test30`, `test43`, `test46`, `test60` (`PH_QA_WEB_TEXT=1`), `test61`, with `test31` last;
+   - the live-sync web and loupe re-check lists.
+3. **The visual guide pass** (`BRIEF-visual-guide.md`):
+   - screenshots as a new user, iPad first at every size;
+   - a private gallery Artifact;
+   - findings in `VISUAL-GUIDE-build36.md`, cross-referenced with `LANE-design-audit.md` and `LANE-da-fixes.md`.
+4. **Performance Part B** (`BRIEF-performance.md`):
+   - Instruments (Points of Interest for `PixelHandPerf`, Time Profiler, SwiftUI, App Launch, Energy, Leaks) against `PerfBudget.all`;
+   - a "Performance (build 36)" table with the verdict for each budget;
+   - the P-16/P-17/P-18/P-20 items `LANE-perf.md` left for measurement.
+
+**Owner re-check on the real iPad:**
+- Build 31 bugs 1–11.
+- The deck rethink.
+- Secure entry at the lock screen and in the System Settings password box.
+- Web text opt-in in one app.
+
+The visual guide and perf findings go to fix lanes, then build 37 → the owner's
+final testing.
+
+Status: READY FOR MAC BUILD (build 36)
