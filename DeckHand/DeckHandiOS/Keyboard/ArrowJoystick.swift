@@ -308,7 +308,7 @@ struct ArrowJoystickOverlay: View {
         HStack(spacing: 6) {
             if !readout.chordGlyphs.isEmpty {
                 Text(readout.chordGlyphs)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded, weight: .semibold)) // scales with Dynamic Type (DA-009)
             }
             PHGlyph(glyph: glyph(readout.key), pitch: 1.3)
             DotMatrixText(readout.label, pitch: 1.4, label: readout.spoken, glows: true, stepsWithType: false)

@@ -590,10 +590,7 @@ private struct PeerCard: View {
                     DotWave(pitch: 3, label: "Connecting")
                         .transition(.opacity)
                 } else {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.36))
-                        .accessibilityHidden(true)
+                    PHChevron(direction: .right, color: Color.white.opacity(0.36))
                 }
             }
             .padding(.horizontal, PixelHandTheme.Space.lg)

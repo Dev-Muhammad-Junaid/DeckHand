@@ -72,7 +72,7 @@ struct ActionLibrarySheet: View {
                                     Text(app.displayName)
                                         .foregroundStyle(PixelHandTheme.ink)
                                     Spacer()
-                                    Image(systemName: "plus.circle.fill")
+                                    PHGlyph(glyph: PixelGlyphs.add, pitch: PixelPitch.chip, accent: PixelHandTheme.accent)
                                         .foregroundStyle(PixelHandTheme.accent)
                                         .accessibilityHidden(true)
                                 }

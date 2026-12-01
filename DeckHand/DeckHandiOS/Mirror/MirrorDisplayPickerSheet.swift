@@ -80,9 +80,7 @@ struct MirrorDisplayPickerSheet: View {
                                         .foregroundStyle(.phInk2)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.phInk3)
+                                PHChevron(direction: .right, color: PixelHandTheme.ink3)
                             }
                             .padding(.vertical, PixelHandTheme.Space.md)
                             .padding(.horizontal, PixelHandTheme.Space.lg)

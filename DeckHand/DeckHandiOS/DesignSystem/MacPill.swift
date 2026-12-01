@@ -58,10 +58,7 @@ struct MacPill: View {
                 }
             }
             if action != nil && showsChevron {
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(PixelHandTheme.ink2)
-                    .accessibilityHidden(true)
+                PHChevron(direction: .down)
             }
         }
         .padding(.leading, PixelHandTheme.Space.sm)

@@ -69,10 +69,9 @@ struct ActionSuggestionsPanel: View {
                 set.append(bundleID)
                 closedApps = set.joined(separator: ",")
             } label: {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
+                PHGlyph(glyph: PixelGlyphs.close, pitch: PixelPitch.badge, accent: PixelHandTheme.ink3)
                     .foregroundStyle(PixelHandTheme.ink3)
-                    .frame(width: 44, height: 44)
+                    .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                     .contentShape(Rectangle())
             }
                 .accessibilityIdentifier("ph.actions.suggestions.close")

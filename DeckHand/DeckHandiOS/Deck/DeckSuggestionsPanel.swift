@@ -110,8 +110,7 @@ struct DeckSuggestionsPanel: View {
             Button {
                 suggestions.close(bundleID)
             } label: {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
+                PHGlyph(glyph: PixelGlyphs.close, pitch: PixelPitch.badge, accent: PixelHandTheme.accentInk.opacity(0.7))
                     .foregroundStyle(PixelHandTheme.accentInk.opacity(0.7))
                     .frame(width: 30, height: 30)
                     .frame(width: 44, height: 44)

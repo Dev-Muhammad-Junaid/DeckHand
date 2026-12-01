@@ -271,8 +271,7 @@ struct AskPanel: View {
                 .font(.body)
                 .foregroundStyle(PixelHandTheme.ink)
             Button(action: plan) {
-                Image(systemName: "arrow.up")
-                    .font(.body.weight(.semibold))
+                PHGlyph(glyph: PixelGlyphs.send, pitch: PixelPitch.chip, accent: PixelHandTheme.onAccent)
                     .foregroundStyle(PixelHandTheme.onAccent)
                     .frame(width: PixelHandTheme.ControlHeight.secondary, height: PixelHandTheme.ControlHeight.secondary)
                     .background(canSubmit ? PixelHandTheme.accent : PixelHandTheme.ink3, in: Circle())

@@ -116,8 +116,8 @@ struct MirrorCursorLayer: View {
                         .position(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2)
                 } else {
                     // The shape hasn't arrived yet: a plain arrow at the tip.
-                    Image(systemName: "cursorarrow")
-                        .font(.system(size: 13, weight: .semibold))
+                    // The pixel pointer (DA-018), not a fixed-size symbol (DA-009).
+                    PHGlyph(glyph: PixelGlyphs.pointer, pitch: PixelPitch.badge, accent: .white)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 1)
                         .position(
