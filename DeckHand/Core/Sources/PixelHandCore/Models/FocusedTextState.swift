@@ -63,8 +63,13 @@ public enum TextReadability: Codable, Sendable, Hashable {
     /// prompt, `sudo` in Terminal). Keys still go; nothing is read, and
     /// edits and selections are refused.
     case secure
-    /// Web or Electron content (Phase 2 makes this a per-app opt-in).
-    case webOff(app: String)
+    /// Web or Electron content in an app that isn't on the Mac's allow
+    /// list (protocol 18, Phase 2: off by default, allowed per app).
+    /// `bundleID` is what the remote names in `system.allowTextReading`
+    /// (`nil` when the Mac knows none: nothing can be asked). `denied`:
+    /// someone clicked Don't Allow on the Mac and it's remembered, so the
+    /// remote doesn't offer Allow again (Mac › Settings › Privacy changes it).
+    case webOff(app: String, bundleID: String?, denied: Bool)
     /// An app that doesn't share its text (Chromium browsers).
     case unsupported(app: String)
     /// A terminal: keys only, never its scrollback.
@@ -76,19 +81,42 @@ public enum TextReadability: Codable, Sendable, Hashable {
 
     public var isReadable: Bool { self == .yes }
 
+    /// The app a `webOff` remote may ask the Mac about (`allowTextReading`):
+    /// its bundle ID, unless the Mac has none or remembers a Don't Allow.
+    public var allowableApp: (name: String, bundleID: String)? {
+        guard case let .webOff(app, bundleID?, false) = self, !bundleID.isEmpty else { return nil }
+        return (app, bundleID)
+    }
+
     /// The dim line the iPad's field shows when it can't sync, in plain
     /// words. `nil` when readable.
     public var reasonLine: String? {
         switch self {
         case .yes: nil
         case .secure: "Password field: the text stays on the Mac"
-        case let .webOff(app): "Web text is off for \(app)"
+        case let .webOff(app, _, _): "Web text is off for \(app)"
         case let .unsupported(app): "\(app) doesn't share its text"
         case .terminal: "Terminal: keys only"
         case .noField: "No text field"
         case .locked: "Mac is locked"
         }
     }
+}
+
+/// Which engine the Mac read a field's text from (protocol 18). Native
+/// fields are Phase 1; web and Electron text are read only for apps the
+/// person allowed (`WebTextPolicy`). The remote uses it to say plainly
+/// what that engine can't do (`TextEngineLimits`).
+public enum TextEngine: String, Codable, Sendable, Hashable, CaseIterable {
+    /// AppKit and other native text (`AXValue`, `AXSelectedTextRange`).
+    case native
+    /// WebKit: Safari, Mail's message body, any `WKWebView`.
+    case webKit
+    /// Electron (Chromium inside an app): Claude, Slack, VS Code, Discord,
+    /// Notion. Read after `AXManualAccessibility`.
+    case electron
+
+    public var isWeb: Bool { self != .native }
 }
 
 /// The text the Mac sends: a window of the field around the caret.
@@ -123,8 +151,13 @@ public struct FocusedTextState: Codable, Sendable, Hashable {
     public var selection: TextRange
     /// Accessibility can set the selection (else the Mac uses arrow keys).
     public var canSetSelection: Bool
-    /// The Mac takes `textEdit` for this field.
+    /// The Mac takes `textEdit` for this field. A readable field with
+    /// `canEdit == false` is mirrored read-only: typing on the remote goes
+    /// as keys at the Mac's caret (`TextSyncReconciler`, "at the caret"),
+    /// for engines whose caret can't be placed reliably (protocol 18).
     public var canEdit: Bool
+    /// Where the text came from (protocol 18).
+    public var engine: TextEngine
 
     public init(
         field: FieldToken,
@@ -134,7 +167,8 @@ public struct FocusedTextState: Codable, Sendable, Hashable {
         length: Int,
         selection: TextRange,
         canSetSelection: Bool,
-        canEdit: Bool
+        canEdit: Bool,
+        engine: TextEngine = .native
     ) {
         self.field = field
         self.revision = revision
@@ -144,7 +178,12 @@ public struct FocusedTextState: Codable, Sendable, Hashable {
         self.selection = selection
         self.canSetSelection = canSetSelection
         self.canEdit = canEdit
+        self.engine = engine
     }
+
+    /// Readable, but typing goes as keys at the Mac's caret (the engine
+    /// can't place it reliably): no `textEdit`, no `textSelect`.
+    public var typesAtCaret: Bool { readable.isReadable && window != nil && !canEdit }
 
     /// A state with no text: `readable` says why.
     public static func unreadable(_ reason: TextReadability, field: FieldToken = .none, revision: UInt32 = 0) -> FocusedTextState {

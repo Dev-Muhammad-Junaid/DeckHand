@@ -34,6 +34,8 @@ struct MacMenuBarView: View {
     @ObservedObject private var permissions = PermissionsMonitor.shared
     @ObservedObject private var updater = AppUpdater.shared
     @ObservedObject private var transfers = MacTransferService.shared
+    /// Protocol 18: an iPad asking to show an app's web text.
+    @ObservedObject private var webText = WebTextAccess.shared
 
     /// Devices or Transfers (OR-13).
     @State private var tab: MacPanelTabs.Tab = .devices
@@ -57,6 +59,10 @@ struct MacMenuBarView: View {
             focusSink
 
             header(connected: authorizedConnections.count)
+
+            if let prompt = webText.prompt {
+                WebTextRequestRow(prompt: prompt)
+            }
 
             if let refusal = authManager.recentRefusal,
                authManager.pendingConnections.isEmpty,
@@ -363,6 +369,14 @@ struct MacMenuBarView: View {
                         .accessibilityLabel("Check for updates")
                         .accessibilityIdentifier("ph.mac.checkForUpdates")
                 }
+                // Settings › Privacy: apps allowed to show web text.
+                SettingsLink {
+                    Text("Settings")
+                }
+                .buttonStyle(.macSecondary)
+                .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
+                .help("Pixel Hand's settings: which apps may show their web text on the iPad")
+                .accessibilityIdentifier("ph.mac.settings")
                 Button("Quit") { NSApplication.shared.terminate(nil) }
                     .buttonStyle(.macSecondary)
                     .keyboardShortcut("q")

@@ -86,7 +86,8 @@ final class DeviceAuthorizationManager: NSObject, ObservableObject, UNUserNotifi
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        // Protocol 18: web text confirmations ride the same delegate.
+        UNUserNotificationCenter.current().setNotificationCategories([category, WebTextPrompter.category])
 
         UNUserNotificationCenter.current().getNotificationSettings { @Sendable settings in
             guard settings.authorizationStatus == .notDetermined else { return }
@@ -630,7 +631,16 @@ final class DeviceAuthorizationManager: NSObject, ObservableObject, UNUserNotifi
         let actionIdentifier = response.actionIdentifier
         let idString = response.notification.request.content.userInfo["connectionID"] as? String
         let peerIDString = response.notification.request.content.userInfo["peerID"] as? String
-        
+        if response.notification.request.content.categoryIdentifier == WebTextPrompter.categoryID {
+            // Protocol 18: Allow / Don't Allow for an app's web text.
+            let bundleID = response.notification.request.content.userInfo[WebTextPrompter.bundleKey] as? String
+            Task { @MainActor in
+                WebTextPrompter.shared.handle(actionIdentifier: actionIdentifier, userInfo: bundleID.map { [WebTextPrompter.bundleKey: $0] } ?? [:])
+            }
+            completionHandler()
+            return
+        }
+
         Task { @MainActor in
             if let idString = idString, let connectionID = UUID(uuidString: idString) {
                 // Find the pending connection; if the notification is stale

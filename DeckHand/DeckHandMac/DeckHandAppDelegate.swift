@@ -33,7 +33,9 @@ final class DeckHandAppDelegate: NSObject, NSApplicationDelegate {
     private var popover: NSPopover?
     private var iconController: StatusItemIconController?
     private var pendingRequestsObserver: AnyCancellable?
+    private var webTextPromptObserver: AnyCancellable?
     private var pendingRequests = 0
+    private var webTextPrompts = 0
     private var liveConnections = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -69,6 +71,19 @@ final class DeckHandAppDelegate: NSObject, NSApplicationDelegate {
                     self?.refreshIcon()
                 }
             }
+        // Protocol 18: an iPad asking to show an app's web text counts as a
+        // waiting request, like a pairing request.
+        webTextPromptObserver = WebTextAccess.shared.$prompt
+            .receive(on: RunLoop.main)
+            .sink { [weak self] prompt in
+                MainActor.assumeIsolated {
+                    self?.webTextPrompts = prompt == nil ? 0 : 1
+                    self?.refreshIcon()
+                }
+            }
+        WebTextPrompter.shared.start()
+        // AXManualAccessibility a crashed run left on in Electron apps.
+        ManualAccessibility.shared.resetLeftovers()
         daemon.receiver.onLiveConnectionsChanged = { [weak self] count in
             self?.liveConnections = count
             AppUpdater.shared.liveConnections = count
@@ -90,7 +105,7 @@ final class DeckHandAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshIcon() {
-        iconController?.update(pendingRequests: pendingRequests, liveConnections: liveConnections)
+        iconController?.update(pendingRequests: pendingRequests + webTextPrompts, liveConnections: liveConnections)
     }
 
     /// Keep the process alive even with no visible windows — it's a resident

@@ -7,8 +7,9 @@
 //  kept pure so they're tested here:
 //
 //  - which fields may be read at all (`readability`): never while locked,
-//    never a password field or under secure event input, never web or
-//    Electron content (Phase 2 opt-in), never a terminal's scrollback;
+//    never a password field or under secure event input, web or Electron
+//    content only for apps on the allow list (Phase 2, `WebTextPolicy`),
+//    never a terminal's scrollback;
 //  - the window of text around the caret (`window`), which stays put
 //    until the caret comes within `slideMargin` of an edge;
 //  - pacing observer notifications to 30 a second (`TextSyncPacer`:
@@ -75,6 +76,15 @@ public enum TextSyncPolicy {
     /// Whether the focused element's text may be read, and if not why.
     /// Checked before any value is read. Secure input and every other
     /// `SecureFieldPolicy` rule win over everything but the lock.
+    ///
+    /// Protocol 18 (Phase 2): web and Electron content is read only when
+    /// `webText` is `.allowed` (the Mac's allow list); else `webOff`, with
+    /// the bundle ID the remote can ask about and whether a Don't Allow is
+    /// remembered. An Electron app (`isElectron`) that isn't allowed reads
+    /// `webOff` even with no focused element (its tree may not be built).
+    /// Inside an allowed app, a web element counts as a field when it's a
+    /// text role, or `isEditable` (a `contenteditable` root). Chromium
+    /// browsers stay `unsupported` whatever the list says.
     public static func readability(
         lock: MacLockState,
         secureInput: Bool,
@@ -89,7 +99,10 @@ public enum TextSyncPolicy {
         ownerBundleID: String? = nil,
         ownerName: String? = nil,
         axRoleDescription: String? = nil,
-        labels: [String] = []
+        labels: [String] = [],
+        webText: WebTextPermission = .off,
+        isElectron: Bool = false,
+        isEditable: Bool = false
     ) -> TextReadability {
         // Locked: `.locked`, which the remote treats as secure entry too
         // (`SecureEntryPolicy`), with its own reason line.
@@ -105,14 +118,28 @@ public enum TextSyncPolicy {
             axRoleDescription: axRoleDescription, labels: labels
         )
         if SecureFieldPolicy.isSecure(facts) { return .secure }
+        let app = appName ?? "this app"
+        let isChromium = bundleID.map { chromiumBundleIDs.contains($0) } ?? false
+        let allowable = WebTextPolicy.canAllow(bundleID: bundleID)
+        func webOff() -> TextReadability {
+            .webOff(app: app, bundleID: allowable ? bundleID : nil, denied: webText == .denied)
+        }
+        if isElectron, !isChromium, webText != .allowed || !allowable {
+            return webOff()
+        }
         guard hasFocus else { return .noField }
         if FocusReading.isSecure(axRole: axRole, axSubrole: axSubrole) { return .secure }
         if let bundleID, terminalBundleIDs.contains(bundleID) { return .terminal }
         let role = FocusReading.role(axRole: axRole, axSubrole: axSubrole)
-        let app = appName ?? "this app"
-        if inWebContent || role == .webArea {
-            if let bundleID, chromiumBundleIDs.contains(bundleID) { return .unsupported(app: app) }
-            return .webOff(app: app)
+        if inWebContent || role == .webArea || isElectron {
+            if isChromium { return .unsupported(app: app) }
+            guard webText == .allowed, allowable else { return webOff() }
+            switch role {
+            case .textField, .comboBox, .textArea:
+                return .yes
+            case .webArea, .other:
+                return isEditable ? .yes : .noField
+            }
         }
         switch role {
         case .textField, .comboBox:
@@ -260,14 +287,16 @@ public struct TextRevisionTracker: Sendable, Equatable {
         public var selection: TextRange
         public var canSetSelection: Bool
         public var canEdit: Bool
+        public var engine: TextEngine
 
-        public init(readable: TextReadability, window: TextWindow?, length: Int, selection: TextRange, canSetSelection: Bool, canEdit: Bool) {
+        public init(readable: TextReadability, window: TextWindow?, length: Int, selection: TextRange, canSetSelection: Bool, canEdit: Bool, engine: TextEngine = .native) {
             self.readable = readable
             self.window = window
             self.length = length
             self.selection = selection
             self.canSetSelection = canSetSelection
             self.canEdit = canEdit
+            self.engine = engine
         }
     }
 
@@ -305,7 +334,8 @@ public struct TextRevisionTracker: Sendable, Equatable {
             length: reading.length,
             selection: reading.selection,
             canSetSelection: reading.canSetSelection,
-            canEdit: reading.canEdit
+            canEdit: reading.canEdit,
+            engine: reading.engine
         )
         return (state, changed)
     }
@@ -334,7 +364,7 @@ public struct TextRevisionTracker: Sendable, Equatable {
 /// only (`TextSyncLogTests` checks every message kind).
 public enum TextSyncLog {
     public static func describe(_ state: FocusedTextState) -> String {
-        "textState field \(state.field.id) rev \(state.revision) \(reason(state.readable)) len \(state.length) window \(state.window.map { "\($0.start)+\($0.length)" } ?? "none") sel \(state.selection.start)+\(state.selection.length)"
+        "textState field \(state.field.id) rev \(state.revision) \(reason(state.readable)) \(state.engine.rawValue)\(state.canEdit ? "" : " atCaret") len \(state.length) window \(state.window.map { "\($0.start)+\($0.length)" } ?? "none") sel \(state.selection.start)+\(state.selection.length)"
     }
 
     public static func describe(_ edit: TextEditRequest) -> String {
@@ -347,6 +377,26 @@ public enum TextSyncLog {
 
     public static func describe(_ result: TextEditResult) -> String {
         "textEditResult #\(result.request) field \(result.field.id) \(outcome(result.outcome)) rev \(result.revision)"
+    }
+
+    /// An `allowTextReading` answer: the outcome only. The app's bundle ID
+    /// is left out (which web apps someone reads isn't for a log).
+    public static func describe(_ answer: TextReadingAnswer) -> String {
+        "textReadingAnswer \(outcome(answer.outcome))"
+    }
+
+    static func outcome(_ outcome: TextReadingOutcome) -> String {
+        switch outcome {
+        case .asking: "asking"
+        case .allowed: "allowed"
+        case .denied: "denied"
+        case let .refused(reason): "refused(\(reason.rawValue))"
+        }
+    }
+
+    /// A web reading on the Mac: the path and sizes, never the text.
+    public static func describeWebRead(engine: TextEngine, path: WebTextPolicy.ReadPath, length: Int, window: TextRange?, caretKnown: Bool) -> String {
+        "web read \(engine.rawValue) \(path.rawValue) len \(length) window \(window.map { "\($0.start)+\($0.length)" } ?? "none") caret \(caretKnown ? "known" : "unknown")"
     }
 
     /// The reason's name; an app name is left out (it isn't text, but it
