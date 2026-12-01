@@ -96,11 +96,11 @@ struct ActionSuggestionsPanel: View {
                         Text(recipe.title)
                             .font(.subheadline)
                             .foregroundStyle(PixelHandTheme.ink)
-                            .lineLimit(1)
+                            .phLineLimit(1)
                         Text(recipe.stepsLine { apps[$0]?.displayName })
                             .font(.caption.monospaced())
                             .foregroundStyle(PixelHandTheme.ink3)
-                            .lineLimit(1)
+                            .phLineLimit(1)
                             .truncationMode(.tail)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

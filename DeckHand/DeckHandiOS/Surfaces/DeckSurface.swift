@@ -814,7 +814,14 @@ struct DeckSurface: View {
     @ViewBuilder
     private var pageDots: some View {
         if pages.count > 1 {
-            HStack(spacing: 6) {
+            // DA-046: each dot is 20 (12) × 28 pt, under the 44 pt minimum.
+            // The row is one 44 pt-tall target: a tap anywhere along it, gaps
+            // included, picks the dot's slot, and a finger can scrub across
+            // (`HitTargetPlan.pageIndex`). The dots keep their size and the
+            // row its 28 pt of layout.
+            let dotWidth: CGFloat = pages.count > 8 ? 12 : 20
+            let dotGap: CGFloat = 6
+            HStack(spacing: dotGap) {
                 ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
                     Button {
                         model.select(pageID: page.id)
@@ -822,7 +829,7 @@ struct DeckSurface: View {
                         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                             .fill(index == shownIndex ? PixelHandTheme.accent : PixelHandTheme.ink3)
                             .frame(width: 6, height: 6)
-                            .frame(width: pages.count > 8 ? 12 : 20, height: 28)
+                            .frame(width: dotWidth, height: 28)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -831,6 +838,24 @@ struct DeckSurface: View {
                     .accessibilityIdentifier("ph.deck.pageDot")
                 }
             }
+            .padding(.horizontal, dotGap / 2)
+            .frame(height: PixelHandTheme.ControlHeight.hit)
+            .background {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard let index = HitTargetPlan.pageIndex(
+                                    atX: Double(value.location.x),
+                                    slotWidth: Double(dotWidth + dotGap),
+                                    count: pages.count
+                                ), index != shownIndex else { return }
+                                model.select(pageID: pages[index].id)
+                            }
+                    )
+            }
+            .padding(.vertical, -(PixelHandTheme.ControlHeight.hit - 28) / 2)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Pages")
             .padding(.bottom, PixelHandTheme.Space.xs)

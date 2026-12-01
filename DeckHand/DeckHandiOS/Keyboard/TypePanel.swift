@@ -1125,7 +1125,7 @@ private struct ModeSwitch: View {
                         .padding(.horizontal, PixelHandTheme.Space.sm + 2)
                         .frame(minHeight: 32)
                         .background(Capsule().fill(isOn ? PixelHandTheme.accent : Color.clear))
-                        .contentShape(Capsule())
+                        .phHitTarget(height: 32) // 44 pt target (DA-046)
                 }
                 .buttonStyle(.plain)
                 .phosphorFocusable(cornerRadius: 16)

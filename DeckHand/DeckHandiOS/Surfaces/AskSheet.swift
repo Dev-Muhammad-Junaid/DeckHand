@@ -274,8 +274,11 @@ struct AskPanel: View {
                 Image(systemName: "arrow.up")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(PixelHandTheme.onAccent)
-                    .frame(width: 36, height: 36)
+                    .frame(width: PixelHandTheme.ControlHeight.secondary, height: PixelHandTheme.ControlHeight.secondary)
                     .background(canSubmit ? PixelHandTheme.accent : PixelHandTheme.ink3, in: Circle())
+                    // 36 pt circle, 44 pt target (07 §8, DA-046).
+                    .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Circle())
             }
             .disabled(!canSubmit)
             .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
@@ -503,14 +506,20 @@ struct AskPanel: View {
             }
             if isEditing {
                 Button { model.edit { $0.move(from: index, by: -1) } } label: { Image(systemName: "chevron.up") }
+                    .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("ph.ask.step.moveUp")
                     .disabled(index == 0)
                     .accessibilityLabel("Move up")
                 Button { model.edit { $0.move(from: index, by: 1) } } label: { Image(systemName: "chevron.down") }
+                    .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("ph.ask.step.moveDown")
                     .disabled(index == plan.steps.count - 1)
                     .accessibilityLabel("Move down")
                 Button(role: .destructive) { model.edit { $0.remove(at: index) } } label: { Image(systemName: "minus.circle.fill") }
+                    .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("ph.ask.step.remove")
                     .foregroundStyle(PixelHandTheme.danger)
                     .accessibilityLabel("Remove step")
@@ -757,8 +766,9 @@ private struct FlowChips: View {
                         .font(.subheadline)
                         .foregroundStyle(PixelHandTheme.ink)
                         .padding(.horizontal, PixelHandTheme.Space.md)
-                        .frame(minHeight: 36)
+                        .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
                         .background(PixelHandTheme.fill, in: Capsule())
+                        .phHitTarget(height: PixelHandTheme.ControlHeight.secondary, gap: PixelHandTheme.Space.sm)
                 }
                 .buttonStyle(.plain)
                 .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)

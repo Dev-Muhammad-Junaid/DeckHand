@@ -374,7 +374,7 @@ private struct SendInboxSwitch: View {
                     .padding(.horizontal, PixelHandTheme.Space.md)
                     .frame(minHeight: 32)
                     .background(Capsule().fill(isOn ? PixelHandTheme.accent : Color.clear))
-                    .contentShape(Capsule())
+                    .phHitTarget(height: 32)
                 }
                 .buttonStyle(.plain)
                 .phosphorFocusable(cornerRadius: 16)
@@ -597,7 +597,7 @@ private struct SendPanel: View {
 
     private var tray: some View {
         VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
-            SendSectionLabel("To send · tap a Mac below, or drag an item onto it")
+            SendSectionLabel(TransferCopy.trayLabel(isAccessibilitySize: typeSize.isAccessibilitySize))
             ForEach(staged) { item in
                 HStack(spacing: PixelHandTheme.Space.md) {
                     PHGlyph(glyph: item.glyph, pitch: PixelPitch.chip)

@@ -101,7 +101,7 @@ struct DeckSuggestionsPanel: View {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(PixelHandTheme.accentInk.opacity(0.75))
-                        .lineLimit(1)
+                        .phLineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

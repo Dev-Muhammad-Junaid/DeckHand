@@ -156,7 +156,7 @@ private struct WindowCell: View {
             Text(window.appName)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.white)
-                .lineLimit(1)
+                .phLineLimit(1)
 
             Text(window.title.isEmpty ? " " : window.title)
                 .font(.caption2)

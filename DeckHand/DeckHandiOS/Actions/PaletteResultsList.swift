@@ -91,11 +91,11 @@ struct PaletteResultsList: View {
                 Text(title)
                     .font(.subheadline.weight(isTop ? .semibold : .regular))
                     .foregroundStyle(isTop ? PixelHandTheme.accentInk : PixelHandTheme.ink)
-                    .lineLimit(1)
+                    .phLineLimit(1)
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(isTop ? PixelHandTheme.accentInk.opacity(0.75) : PixelHandTheme.ink3)
-                    .lineLimit(1)
+                    .phLineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let chord {

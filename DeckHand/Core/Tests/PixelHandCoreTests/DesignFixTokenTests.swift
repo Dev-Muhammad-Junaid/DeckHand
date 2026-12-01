@@ -122,3 +122,53 @@ struct DesignFixTokenTests {
         #expect(DeckPage(id: "p", title: "", kind: .shortcuts, keys: []).displayTitle() == "Mac shortcuts")
     }
 }
+
+@Suite("Hit targets (DA-046)")
+struct HitTargetPlanTests {
+    @Test("Small visuals grow to 44 pt; large ones don't")
+    func outset() {
+        #expect(HitTargetPlan.outset(forVisual: 36) == 4)
+        #expect(HitTargetPlan.outset(forVisual: 32) == 6)
+        #expect(HitTargetPlan.outset(forVisual: 28) == 8)
+        #expect(HitTargetPlan.outset(forVisual: 44) == 0)
+        #expect(HitTargetPlan.outset(forVisual: 60) == 0)
+        #expect(36 + 2 * HitTargetPlan.outset(forVisual: 36) == HitTargetPlan.minimum)
+    }
+
+    @Test("Neighbours never overlap: the outset stops at half the gap")
+    func gap() {
+        #expect(HitTargetPlan.outset(forVisual: 36, gap: 8) == 4)
+        #expect(HitTargetPlan.outset(forVisual: 32, gap: 8) == 4)
+        #expect(HitTargetPlan.outset(forVisual: 32, gap: 0) == 0)
+    }
+
+    @Test("A tap along the page dots picks the slot under it, gaps included")
+    func pageDots() {
+        // 20 pt dots with a 6 pt gap: 26 pt slots.
+        #expect(HitTargetPlan.pageIndex(atX: 0, slotWidth: 26, count: 4) == 0)
+        #expect(HitTargetPlan.pageIndex(atX: 25.9, slotWidth: 26, count: 4) == 0)
+        #expect(HitTargetPlan.pageIndex(atX: 26, slotWidth: 26, count: 4) == 1)
+        #expect(HitTargetPlan.pageIndex(atX: 500, slotWidth: 26, count: 4) == 3)
+        #expect(HitTargetPlan.pageIndex(atX: -10, slotWidth: 26, count: 4) == 0)
+        #expect(HitTargetPlan.pageIndex(atX: 10, slotWidth: 26, count: 0) == nil)
+    }
+}
+
+@Suite("Adaptive line limit (DA-041)")
+struct AdaptiveLineLimitTests {
+    @Test("One line becomes two at the accessibility sizes; nothing changes below them")
+    func lines() {
+        #expect(AdaptiveLineLimit.lines(1, isAccessibilitySize: false) == 1)
+        #expect(AdaptiveLineLimit.lines(1, isAccessibilitySize: true) == 2)
+        #expect(AdaptiveLineLimit.lines(2, isAccessibilitySize: true) == 4)
+    }
+}
+
+@Suite("Send tray label (DA-042)")
+struct SendTrayLabelTests {
+    @Test("The drag hint drops out at the accessibility sizes")
+    func trayLabel() {
+        #expect(TransferCopy.trayLabel(isAccessibilitySize: true) == "To send")
+        #expect(TransferCopy.trayLabel(isAccessibilitySize: false).hasPrefix("To send · "))
+    }
+}

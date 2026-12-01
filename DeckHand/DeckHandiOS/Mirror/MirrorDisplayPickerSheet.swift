@@ -200,7 +200,7 @@ struct MirrorDisplayPickerSheet: View {
                     Text(display.name)
                         .font(.body.weight(selected ? .semibold : .regular))
                         .foregroundStyle(.phInk)
-                        .lineLimit(1)
+                        .phLineLimit(1)
                     Text(MirrorPaneChrome.displaySubtitle(number: display.number, spaceCount: display.spaceCount))
                         .font(.footnote)
                         .foregroundStyle(.phInk2)
