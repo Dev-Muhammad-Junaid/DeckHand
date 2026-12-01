@@ -83,7 +83,7 @@ struct MirrorToolButton: View {
             .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
             .background {
                 if isOn {
-                    Capsule().fill(Color.white.opacity(0.18))
+                    Capsule().fill(PixelHandTheme.Brand.plateLit)
                 }
             }
             .contentShape(Capsule())
@@ -161,7 +161,7 @@ struct MirrorNoticeLabel: View {
         .background(PixelHandTheme.Brand.screen.opacity(0.84), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: PixelHandTheme.Stroke.hairline)
+                .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
         )
         .pixelOnNavy()
         .accessibilityElement(children: .ignore)

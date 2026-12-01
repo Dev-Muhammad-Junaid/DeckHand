@@ -53,7 +53,7 @@ struct MirrorPicturePointerLayer: View {
         // as on the Pointer surface's pad.
         .accessibilityElement()
         .accessibilityLabel("Trackpad on the screen of \(macName)")
-        .accessibilityHint("Touch directly to move the pointer. Pinch to zoom the picture. Actions has clicks.")
+        .accessibilityHint("Touch directly to move the pointer. Pinch to zoom the picture. Swipe up or down for clicks.")
         .accessibilityAddTraits(.allowsDirectInteraction)
         .accessibilityIdentifier("ph.mirror.pointerSurface")
         .accessibilityAction(named: "Click") { click(.left) }

@@ -31,7 +31,7 @@ final class DeckStore: ObservableObject {
     enum LegacyKey {
         static let customShortcuts = "customShortcuts.v1"
         static let hiddenCurated = "hiddenCuratedShortcuts.v1"
-        /// `StreamDeckGridView`'s `@AppStorage` keys.
+        /// The old Apps grid's `@AppStorage` keys (the grid was removed, DA-029).
         static let pinnedApps = "pinnedBundleIDs"
         static let hiddenApps = "hiddenBundleIDs"
     }

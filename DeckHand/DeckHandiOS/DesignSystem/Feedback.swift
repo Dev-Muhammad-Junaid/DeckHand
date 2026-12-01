@@ -59,7 +59,7 @@ struct StatusPill: View {
                 }
             }
         }
-        .padding(.leading, 14)
+        .padding(.leading, PixelHandTheme.Space.md)
         .padding(.trailing, PixelHandTheme.Space.md)
         .padding(.vertical, PixelHandTheme.Space.xs)
         .frame(minHeight: PixelHandTheme.ControlHeight.standard)
@@ -171,7 +171,7 @@ struct PHToast: View {
                 .fixedSize(horizontal: false, vertical: lineLimit == nil)
         }
         .padding(.leading, PixelHandTheme.Space.md)
-        .padding(.trailing, 14)
+        .padding(.trailing, PixelHandTheme.Space.md)
         .padding(.vertical, lineLimit == nil ? PixelHandTheme.Space.sm : 0)
         .frame(minHeight: 40)
     }

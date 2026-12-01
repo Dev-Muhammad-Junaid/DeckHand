@@ -144,7 +144,7 @@ struct PointerSurface: View {
         .accessibilityElement()
         .accessibilityLabel("Trackpad")
         .accessibilityValue(caption.spoken)
-        .accessibilityHint("Touch directly to move the pointer. Actions has clicks, scrolling and Mac gestures.")
+        .accessibilityHint("Touch directly to move the pointer. Swipe up or down for clicks, scrolling and Mac gestures.")
         .accessibilityAddTraits(.allowsDirectInteraction)
         .accessibilityIdentifier("ph.trackpad")
         .accessibilityAction(named: "Click") { click(.left) }
@@ -291,7 +291,7 @@ struct PointerCaptionPill: View {
         .padding(.horizontal, PixelHandTheme.Space.sm)
         .frame(minHeight: PixelHandTheme.ControlHeight.strip)
         .background(shape.fill(Color.white.opacity(caption.isActive ? 0.1 : 0.06)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: PixelHandTheme.Stroke.hairline))
+        .overlay(shape.strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline))
         .contentTransition(.identity)
     }
 }
@@ -327,8 +327,11 @@ struct ClickStrip: View {
         }
         .contextMenu {
             Button("Double-click", action: onDoubleClick)
+                .accessibilityIdentifier("ph.trackpad.menu.doubleClick")
             Button("Find the pointer", action: onLocate)
+                .accessibilityIdentifier("ph.trackpad.menu.findPointer")
             Toggle("One-finger scrolling", isOn: $scrollMode)
+                .accessibilityIdentifier("ph.trackpad.menu.oneFingerScroll")
         }
     }
 

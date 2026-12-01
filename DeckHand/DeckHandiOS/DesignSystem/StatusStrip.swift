@@ -23,7 +23,7 @@ struct StatusPixel: View {
         let color: Color = switch state {
         case .live: PixelHandTheme.Brand.mint
         case .needsYou: PixelHandTheme.Brand.amber
-        case .off: Color(red: 0.29, green: 0.32, blue: 0.44)
+        case .off: PixelHandTheme.Brand.statusOff
         }
         RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
             .fill(color)
@@ -89,7 +89,7 @@ struct StatusStrip: View {
         .background(PixelHandTheme.Brand.screen.opacity(0.84), in: RoundedRectangle(cornerRadius: pitch < 1.5 ? 6 : 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: pitch < 1.5 ? 6 : 8, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: PixelHandTheme.Stroke.hairline)
+                .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
         )
         .fixedSize()
         .pixelOnNavy()
@@ -149,12 +149,12 @@ struct LinkBadge: View {
     @Environment(\.pixelOnNavy) private var onNavy
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: PixelHandTheme.Space.xs) {
             PHGlyph(glyph: kind.glyph, pitch: PixelPitch.badge, accent: foreground)
             DotMatrixText(kind.text, pitch: 1.4, glows: false)
         }
         .foregroundStyle(foreground)
-        .padding(.horizontal, 7)
+        .padding(.horizontal, PixelHandTheme.Space.sm)
         .frame(height: PixelHandTheme.ControlHeight.badge)
         .background(background, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.badge, style: .continuous))
         .accessibilityElement(children: .ignore)
@@ -188,17 +188,17 @@ struct DesktopDots: View {
     @Environment(\.pixelOnNavy) private var onNavy
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: PixelHandTheme.Space.xs) {
             ForEach(0..<max(count, 0), id: \.self) { index in
                 let shape = RoundedRectangle(cornerRadius: 1.6, style: .continuous)
                 Group {
                     if fullScreen.contains(index) && index != current {
-                        shape.strokeBorder(onNavy ? Color(red: 0.53, green: 0.63, blue: 1).opacity(0.6) : PixelHandTheme.ink3, lineWidth: 1.2)
+                        shape.strokeBorder(onNavy ? PixelHandTheme.Brand.spaceDot.opacity(PaletteTokens.Brand.spaceDotRingOpacity) : PixelHandTheme.ink3, lineWidth: 1.2)
                     } else if index == current {
                         shape.fill(onNavy ? PixelHandTheme.Brand.phosphor : PixelHandTheme.accent)
                             .shadow(color: onNavy ? PixelHandTheme.Brand.glow : .clear, radius: 3)
                     } else {
-                        shape.fill(onNavy ? Color(red: 0.53, green: 0.63, blue: 1).opacity(0.32) : PixelHandTheme.fill2)
+                        shape.fill(onNavy ? PixelHandTheme.Brand.spaceDot.opacity(PaletteTokens.Brand.spaceDotFillOpacity) : PixelHandTheme.fill2)
                     }
                 }
                 .frame(width: 6, height: 6)

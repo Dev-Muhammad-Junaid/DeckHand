@@ -180,11 +180,11 @@ struct AnnotationToolbar: View {
             GestureHaptic.selection.trigger()
             ink = option
         } label: {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                 .fill(option.color)
                 .frame(width: 26, height: 26)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.25), lineWidth: PixelHandTheme.Stroke.hairline)
                 )
                 .padding(3)

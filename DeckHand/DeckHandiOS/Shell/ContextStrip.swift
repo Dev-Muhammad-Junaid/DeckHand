@@ -404,13 +404,10 @@ private struct FoldedDockChip: View {
                     StatusPixel(state: .off, size: 8)
                         .frame(width: 28, height: 28)
                 }
-                Image(systemName: "chevron.up")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(PixelHandTheme.ink2)
-                    .accessibilityHidden(true)
+                PHChevron(direction: .up)
             }
             .padding(.leading, 6)
-            .padding(.trailing, 10)
+            .padding(.trailing, PixelHandTheme.Space.sm)
             .frame(minHeight: PixelHandTheme.ControlHeight.standard)
             .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous))
             .overlay(

@@ -116,8 +116,8 @@ struct MirrorCursorLayer: View {
                         .position(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2)
                 } else {
                     // The shape hasn't arrived yet: a plain arrow at the tip.
-                    Image(systemName: "cursorarrow")
-                        .font(.system(size: 13, weight: .semibold))
+                    // The pixel pointer (DA-018), not a fixed-size symbol (DA-009).
+                    PHGlyph(glyph: PixelGlyphs.pointer, pitch: PixelPitch.badge, accent: .white)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 1)
                         .position(
@@ -184,7 +184,7 @@ struct MirrorDisplayPicker: View {
                 }
                 if session.mirrorDisplays.count > 1, !windowActive {
                     Toggle(isOn: $settings.mirrorFollowsCursor) {
-                        Label("Follow cursor", systemImage: "cursorarrow.motionlines")
+                        Label("Follow pointer", systemImage: "cursorarrow.motionlines")
                     }
                 }
             } label: {
@@ -203,7 +203,7 @@ struct MirrorDisplayPicker: View {
             }
             .padding(6)
             .accessibilityIdentifier("ph.mirror.displayPicker")
-            .accessibilityLabel(window.map { "Mirrored window: \($0.longLabel)" } ?? "Mirrored display: \(selectedLabel)")
+            .accessibilityLabel(window.map { "Showing window: \($0.longLabel)" } ?? "Showing display: \(selectedLabel)")
         }
     }
 

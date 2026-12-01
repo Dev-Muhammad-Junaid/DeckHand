@@ -84,7 +84,7 @@ struct FocusLoupeView: View {
 
     /// What VoiceOver says for the loupe: what it shows, by state.
     private var loupeDescription: String {
-        if !session.isMirrorActive { return "Zoom to the input. The mirror is off." }
+        if !session.isMirrorActive { return "Zoom to the input. The Screen is off." }
         guard let field = session.focusedField else { return "Zoom to the input. Looking for the text field." }
         if field.source == FocusedFieldSnapshot.Source.none { return "Zoom to the input. No text field in focus on the Mac." }
         if crop?.mode == .pointer { return "Zoom to the input, around the pointer in \(field.app ?? "the Mac app")." }
@@ -105,11 +105,11 @@ struct FocusLoupeView: View {
         } else if !session.isMirrorActive {
             message(
                 "The loupe cuts from the Mac's picture.",
-                detail: "Start the mirror to see the text field up close.",
-                action: ("Start the mirror", { session.toggleMirror(settings: settings) })
+                detail: "Show the Screen to see the text field up close.",
+                action: ("Show screen", { session.toggleMirror(settings: settings) })
             )
         } else if session.mirrorWindowSelection.window != nil {
-            message("The loupe needs the whole display mirrored.", detail: "Mirror a display, not a window, to zoom to the input.", action: nil)
+            message("The loupe needs a whole display on the Screen.", detail: "Show a display, not a window, to zoom to the input.", action: nil)
         } else if let crop = displayed, hasFrame {
             ZStack(alignment: .bottomLeading) {
                 picture(crop: crop, size: size)
@@ -125,7 +125,7 @@ struct FocusLoupeView: View {
         } else if session.focusedField?.source == FocusedFieldSnapshot.Source.none {
             message("No text field in focus on the Mac.", detail: "Click into one there, or start typing.", action: nil)
         } else if session.focusedField != nil, crop == nil {
-            message("The text field is on another display.", detail: "Mirror that display to zoom to it.", action: nil)
+            message("The text field is on another display.", detail: "Show that display on the Screen to zoom to it.", action: nil)
         } else {
             message("Looking for the text field…", detail: nil, action: nil)
         }
@@ -246,7 +246,7 @@ struct FocusLoupeView: View {
             + Text(readout.suggestion == nil ? readout.after : ""))
             .font(.system(.footnote, design: .monospaced))
             .foregroundStyle(Color.white)
-            .lineLimit(1)
+            .phLineLimit(1)
             .truncationMode(.head)
             .padding(.horizontal, PixelHandTheme.Space.sm)
             .padding(.vertical, PixelHandTheme.Space.xs)
@@ -262,7 +262,7 @@ struct FocusLoupeView: View {
         Text(text)
             .font(.system(.caption2, design: .rounded))
             .foregroundStyle(Color.white.opacity(0.85))
-            .lineLimit(1)
+            .phLineLimit(1)
             .padding(.horizontal, PixelHandTheme.Space.sm)
             .padding(.vertical, PixelHandTheme.Space.xs)
             .background(Capsule().fill(Color.black.opacity(0.55)))

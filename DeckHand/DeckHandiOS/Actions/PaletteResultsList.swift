@@ -91,20 +91,15 @@ struct PaletteResultsList: View {
                 Text(title)
                     .font(.subheadline.weight(isTop ? .semibold : .regular))
                     .foregroundStyle(isTop ? PixelHandTheme.accentInk : PixelHandTheme.ink)
-                    .lineLimit(1)
+                    .phLineLimit(1)
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(isTop ? PixelHandTheme.accentInk.opacity(0.75) : PixelHandTheme.ink3)
-                    .lineLimit(1)
+                    .phLineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let chord {
-                Text(chord)
-                    .font(.caption.monospaced().weight(.semibold))
-                    .foregroundStyle(PixelHandTheme.ink2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(PixelHandTheme.fill, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
+                PHKbd(text: chord)
             }
         }
         .padding(.horizontal, PixelHandTheme.Space.sm)

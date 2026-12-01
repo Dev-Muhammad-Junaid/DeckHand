@@ -22,7 +22,7 @@ struct SettingsConnectionSection: View {
                 LabeledContent {
                     Label(link.displayName, systemImage: link.systemImage)
                         .labelStyle(.titleAndIcon)
-                        .foregroundStyle(link == .wired ? AnyShapeStyle(PixelHandTheme.accent) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(link == .wired ? AnyShapeStyle(PixelHandTheme.accent) : AnyShapeStyle(PixelHandTheme.ink2))
                 } label: {
                     Text("Link")
                 }
@@ -59,10 +59,10 @@ struct SettingsConnectionSection: View {
         case .wired:
             return "Connected by USB cable: no Wi-Fi in the way, and no keep-alive traffic needed.\n\n" + CloudRecognitionStatus.footer
         case .tunnel:
-            return "Connected over a VPN to a paired Mac. The mirror uses fewer frames and a smaller picture so it stays responsive.\n\n" + CloudRecognitionStatus.footer
+            return "Connected over a VPN to a paired Mac. The Screen uses fewer frames and a smaller picture so it stays responsive.\n\n" + CloudRecognitionStatus.footer
         default:
             if isAway {
-                return "The link is slow, so the mirror uses fewer frames and a smaller picture.\n\n" + CloudRecognitionStatus.footer
+                return "The link is slow, so the Screen uses fewer frames and a smaller picture.\n\n" + CloudRecognitionStatus.footer
             }
             return CloudRecognitionStatus.footer
         }
@@ -100,7 +100,7 @@ struct RemoteAccessMacView: View {
             Section {
                 if hosts.isEmpty {
                     Text("No saved addresses")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PixelHandTheme.ink2)
                 } else {
                     ForEach(hosts) { saved in
                         hostRow(saved)
@@ -132,7 +132,7 @@ struct RemoteAccessMacView: View {
                 SettingsSectionHeader("Add an address", glyph: PixelGlyphs.add)
             } footer: {
                 Text(draftError ?? "A Tailscale IP or MagicDNS name, or the Mac’s address on another VPN. Host only: no http://, port or path.")
-                    .foregroundStyle(draftError == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(PixelHandTheme.danger))
+                    .foregroundStyle(draftError == nil ? AnyShapeStyle(PixelHandTheme.ink2) : AnyShapeStyle(PixelHandTheme.danger))
             }
 
             Section {
@@ -170,11 +170,11 @@ struct RemoteAccessMacView: View {
                 }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(PixelHandTheme.ink2)
             if let verdict = results[saved.host.value], verdict != .reachable {
                 Text(verdict.message)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
             }
         }
         .accessibilityElement(children: .combine)

@@ -39,7 +39,7 @@ struct PixelGlyphEditor: View {
                     PHGlyph(glyph: glyph.bitmap(), pitch: PixelPitch.key)
                         .foregroundStyle(PixelHandTheme.accent)
                         .frame(width: 44, height: 44)
-                        .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous))
                     DotMatrixText(String(format: "%02d", glyph.litCount), pitch: 1.6, label: "\(glyph.litCount) dots lit")
                         .foregroundStyle(PixelHandTheme.ink2)
                     Spacer(minLength: 0)

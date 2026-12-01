@@ -264,7 +264,7 @@ public enum MirrorWindowCopy {
         case .closed: return "\(window) closed. \(tail)"
         case .minimized: return "\(window) was minimised. \(tail)"
         case .hidden: return "\(window) is no longer on screen. \(tail)"
-        case .locked: return "The Mac is locked, so the window can't be mirrored. \(tail)"
+        case .locked: return "The Mac is locked, so the window can't be shown. \(tail)"
         case .captureFailed: return "\(window) couldn't be captured. \(tail)"
         }
     }

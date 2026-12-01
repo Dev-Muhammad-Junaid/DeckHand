@@ -67,7 +67,6 @@ struct PixelHandShell: View {
     /// The approval state the root view shows, after timeout mapping.
     let authStatus: String
     let onSettings: () -> Void
-    let onClassicLayout: () -> Void
     let onDisconnect: () -> Void
 
     @EnvironmentObject private var settings: DeckHandSettings
@@ -188,6 +187,17 @@ struct PixelHandShell: View {
         // The shell lays out under the on-screen keyboard; the Type panel
         // rides on top of it (OT-2).
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        // DA-047: ⌃⌘1–3 surfaces, ⌘, Settings, ⇧⌘S Send, ⌥⌘C capture, ⌘T keyboard.
+        .background {
+            ShellKeyCommandsView(
+                isKeyboardShown: typePanel.isShown,
+                onSurface: { selection.wrappedValue = $0 },
+                onSettings: onSettings,
+                onSend: { TransferSheetPresenter.shared.open() },
+                onCapture: { session.capture.beginDefaultCapture(settings: settings) },
+                onKeyboard: { typePanel.toggle() }
+            )
+        }
         .environment(\.typePanel, typePanel)
         // Build 31 bug 11: shortcut hints only with a hardware keyboard.
         .environment(\.showsShortcutHints, ShortcutHints.shows(hardwareKeyboard: typePanel.hardwareKeyboardAttached))
@@ -1064,7 +1074,6 @@ struct PixelHandShell: View {
                 }
             },
             onSettings: onSettings,
-            onClassicLayout: onClassicLayout,
             onDisconnect: onDisconnect,
             presets: presets,
             onAsk: onAsk,

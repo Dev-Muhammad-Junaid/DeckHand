@@ -72,7 +72,7 @@ struct MirrorPane: View {
                     .accessibilityActions {
                         // Live Text on the JPEG stream; the HEVC layer has no still to read.
                         if !session.mirrorShowsVideo, let image = session.mirrorImage {
-                            Button("Read text on screen") {
+                            Button("Read text") {
                                 Task {
                                     let result = await TextReader.read(image)
                                     AccessibilityNotification.Announcement(result.text ?? "No text found").post()
@@ -125,7 +125,7 @@ struct MirrorPane: View {
             .contentShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.2), lineWidth: PixelHandTheme.Stroke.hairline)
+                    .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
             )
             .overlay(alignment: .top) { topChrome(wide: wide) }
             .overlay(alignment: .bottom) { bottomChrome }
@@ -390,7 +390,7 @@ struct MirrorPane: View {
                         mirroredDisplayID: session.selectedMirrorDisplayID,
                         mirroringWindow: windowActive
                     ),
-                    label: windowActive ? "Mirrored window. Choose a display or window" : "Choose a display",
+                    label: windowActive ? "Showing a window. Choose a display or window" : "Choose a display",
                     isOn: settings.mirrorFollowsCursor && !windowActive,
                     action: { isPickerPresented = true }
                 )

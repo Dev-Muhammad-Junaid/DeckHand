@@ -35,8 +35,16 @@ struct PageDots: View {
 /// A navy tile with a pixel glyph: 30 pt for bullets, larger for header
 /// buttons. The glyph's accent dot glows cyan.
 struct GlyphTile: View {
+    /// The tile sizes, one per context (DA-028): 30 pt for bullets and
+    /// Settings rows (07 §7), 36 pt for list rows that open something
+    /// (the action library). Every glyph tile reads one of these.
+    enum Size {
+        static let row: CGFloat = 30
+        static let listRow: CGFloat = 36
+    }
+
     let glyph: GlyphBitmap
-    var side: CGFloat = 30
+    var side: CGFloat = Size.row
     var pitch: CGFloat = 2
     var tint: Color = PixelHandTheme.Brand.mist
 

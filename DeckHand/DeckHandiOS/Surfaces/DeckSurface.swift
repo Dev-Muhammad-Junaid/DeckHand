@@ -158,6 +158,7 @@ struct DeckSurface: View {
                 guard let id = shownPage?.id else { return }
                 model.edit { $0.renamePage(id: id, to: renameText) }
             }
+            .accessibilityIdentifier("ph.deck.page.renameConfirm")
             Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $moreApp) { app in
@@ -176,6 +177,7 @@ struct DeckSurface: View {
         }
         .confirmationDialog("Delete “\(shownTitle)”?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete page", role: .destructive) { model.deleteShownPage() }
+                .accessibilityIdentifier("ph.deck.page.deleteConfirm")
         } message: {
             Text("Its keys go too. You can undo this while editing.")
         }
@@ -268,7 +270,7 @@ struct DeckSurface: View {
                 .foregroundStyle(isPinned ? PixelHandTheme.accent : PixelHandTheme.ink2)
                 .frame(width: 36, height: 36)
                 .background(isPinned ? PixelHandTheme.accentTint : PixelHandTheme.fill2, in: Capsule())
-                .frame(width: 44, height: 44)
+                .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -399,6 +401,7 @@ struct DeckSurface: View {
             } label: {
                 Label("Redo", systemImage: "arrow.uturn.forward")
             }
+            .accessibilityIdentifier("ph.deck.page.redo")
             .disabled(!model.history.canRedo)
             Section("Pages") {
                 Button {
@@ -406,12 +409,14 @@ struct DeckSurface: View {
                 } label: {
                     Label("New page", systemImage: "plus.rectangle.on.rectangle")
                 }
+                .accessibilityIdentifier("ph.deck.page.new")
                 if let front = session.activeBundleID, store.document.appPage(for: front) == nil {
                     Button {
                         model.addPage(title: apps[front]?.displayName ?? "", kind: .app(bundleID: front))
                     } label: {
                         Label("Page for \(apps[front]?.displayName ?? "this app")", systemImage: "app.badge")
                     }
+                    .accessibilityIdentifier("ph.deck.page.forApp")
                 }
                 if !store.document.pages.contains(where: { $0.kind == .context }) {
                     Button {
@@ -419,13 +424,15 @@ struct DeckSurface: View {
                     } label: {
                         Label("Context page", systemImage: "rectangle.on.rectangle")
                     }
+                    .accessibilityIdentifier("ph.deck.page.context")
                 }
                 if !store.document.pages.contains(where: { $0.kind == .shortcuts }) {
                     Button {
-                        model.addPage(title: "Shortcuts", kind: .shortcuts)
+                        model.addPage(title: "Mac shortcuts", kind: .shortcuts)
                     } label: {
-                        Label("Shortcuts page", systemImage: "square.stack.3d.up")
+                        Label("Mac shortcuts page", systemImage: "square.stack.3d.up")
                     }
+                    .accessibilityIdentifier("ph.deck.page.macShortcuts")
                 }
             }
             macSection
@@ -436,15 +443,18 @@ struct DeckSurface: View {
                 } label: {
                     Label("Rename page", systemImage: "pencil")
                 }
+                .accessibilityIdentifier("ph.deck.page.rename")
                 Toggle(isOn: Binding(get: { store.document.followFrontApp }, set: { model.setFollowsFrontApp($0) })) {
                     Label("Follow front app", systemImage: "arrow.triangle.2.circlepath")
                 }
+                .accessibilityIdentifier("ph.deck.page.followFrontApp")
                 if shownPage?.isDeletable == true {
                     Button(role: .destructive) {
                         isConfirmingDelete = true
                     } label: {
                         Label("Delete page", systemImage: "trash")
                     }
+                    .accessibilityIdentifier("ph.deck.page.delete")
                 }
             }
         } label: {
@@ -453,7 +463,7 @@ struct DeckSurface: View {
                 .foregroundStyle(PixelHandTheme.ink)
                 .frame(width: 36, height: 36)
                 .background(PixelHandTheme.fill2, in: Circle())
-                .frame(width: 44, height: 44)
+                .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                 .contentShape(Rectangle())
         }
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
@@ -600,6 +610,7 @@ struct DeckSurface: View {
         } label: {
             Label("Edit key", systemImage: "slider.horizontal.3")
         }
+        .accessibilityIdentifier("ph.deck.key.edit")
         // A key that types always asks first (OT-8): no switch to offer.
         if shown.key.asksFirstLockReason == nil {
             Button {
@@ -609,6 +620,7 @@ struct DeckSurface: View {
             } label: {
                 Label(shown.key.confirm ? "Run without asking" : "Ask before running", systemImage: shown.key.confirm ? "checkmark.circle" : "questionmark.circle")
             }
+            .accessibilityIdentifier("ph.deck.key.confirm")
         }
         Button {
             var key = shown.key
@@ -617,16 +629,19 @@ struct DeckSurface: View {
         } label: {
             Label(shown.key.pinnedToFirstRow ? "Unpin from first row" : "Pin to first row", systemImage: "pin")
         }
+        .accessibilityIdentifier("ph.deck.key.pinFirstRow")
         Button {
             model.edit { _ = $0.duplicateKey(id: shown.id, onPage: page.id, frontBundleID: session.activeBundleID) }
         } label: {
             Label("Duplicate", systemImage: "plus.square.on.square")
         }
+        .accessibilityIdentifier("ph.deck.key.duplicate")
         Button(role: .destructive) {
             model.edit { $0.removeKey(id: shown.id, fromPage: page.id) }
         } label: {
             Label(shown.source == .curated ? "Hide" : "Remove", systemImage: "minus.circle")
         }
+        .accessibilityIdentifier("ph.deck.key.remove")
     }
 
     private func inspect(_ shown: DeckShownKey, page: DeckPage) {
@@ -678,7 +693,7 @@ struct DeckSurface: View {
     private func emptyPage(_ page: DeckPage) -> some View {
         let appName = page.appBundleID.flatMap { apps[$0]?.displayName }
         let message: String = switch page.kind {
-        case .shortcuts: "Add a key that runs one of the Mac’s Shortcuts."
+        case .shortcuts: "Add a key that runs a Mac shortcut from the Shortcuts app."
         case .context: "Keys for the app in front show here."
         default: appName.map { "Add keys for \($0) from the action library." } ?? "Add keys from the action library."
         }
@@ -793,7 +808,7 @@ struct DeckSurface: View {
                 .foregroundStyle(PixelHandTheme.ink)
                 .frame(width: 36, height: 36)
                 .background(PixelHandTheme.fill2, in: Circle())
-                .frame(width: 44, height: 44)
+                .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
                 .contentShape(Rectangle())
         }
         .menuOrder(.fixed)
@@ -814,7 +829,14 @@ struct DeckSurface: View {
     @ViewBuilder
     private var pageDots: some View {
         if pages.count > 1 {
-            HStack(spacing: 6) {
+            // DA-046: each dot is 20 (12) × 28 pt, under the 44 pt minimum.
+            // The row is one 44 pt-tall target: a tap anywhere along it, gaps
+            // included, picks the dot's slot, and a finger can scrub across
+            // (`HitTargetPlan.pageIndex`). The dots keep their size and the
+            // row its 28 pt of layout.
+            let dotWidth: CGFloat = pages.count > 8 ? 12 : 20
+            let dotGap: CGFloat = 6
+            HStack(spacing: dotGap) {
                 ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
                     Button {
                         model.select(pageID: page.id)
@@ -822,7 +844,7 @@ struct DeckSurface: View {
                         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                             .fill(index == shownIndex ? PixelHandTheme.accent : PixelHandTheme.ink3)
                             .frame(width: 6, height: 6)
-                            .frame(width: pages.count > 8 ? 12 : 20, height: 28)
+                            .frame(width: dotWidth, height: 28)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -831,6 +853,24 @@ struct DeckSurface: View {
                     .accessibilityIdentifier("ph.deck.pageDot")
                 }
             }
+            .padding(.horizontal, dotGap / 2)
+            .frame(height: PixelHandTheme.ControlHeight.hit)
+            .background {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard let index = HitTargetPlan.pageIndex(
+                                    atX: Double(value.location.x),
+                                    slotWidth: Double(dotWidth + dotGap),
+                                    count: pages.count
+                                ), index != shownIndex else { return }
+                                model.select(pageID: pages[index].id)
+                            }
+                    )
+            }
+            .padding(.vertical, -(PixelHandTheme.ControlHeight.hit - 28) / 2)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Pages")
             .padding(.bottom, PixelHandTheme.Space.xs)

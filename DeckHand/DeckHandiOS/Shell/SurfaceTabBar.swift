@@ -64,8 +64,8 @@ struct SurfaceTabBar: View {
             }
         }
         .padding(PixelHandTheme.Space.xs)
-        .frame(height: axis == .horizontal ? 62 : nil)
-        .frame(width: axis == .vertical ? 62 : nil)
+        .frame(height: axis == .horizontal ? PixelHandTheme.ControlHeight.rail : nil)
+        .frame(width: axis == .vertical ? PixelHandTheme.ControlHeight.rail : nil)
         // Build 33 (`test05`, `test16`, `test38`…): plain glass here, not
         // interactive. Interactive glass on the capsule around the tabs
         // took the hit point for itself, so UI tests read every tab as
@@ -107,7 +107,7 @@ struct SurfaceTabBar: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: 27)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.railTab / 2)
         .accessibilityLabel(surface.title)
         .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
         .accessibilityIdentifier("ph.tab.\(surface.rawValue)")
@@ -120,13 +120,13 @@ struct SurfaceTabBar: View {
         Button(action: onAsk) {
             PHGlyph(glyph: PixelGlyphs.ask, pitch: PixelPitch.tabBar)
                 .foregroundStyle(PixelHandTheme.ink)
-                .frame(width: 62, height: 62)
+                .frame(width: PixelHandTheme.ControlHeight.rail, height: PixelHandTheme.ControlHeight.rail)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .phGlass(in: Circle(), interactive: true)
         .keyboardShortcut(KeyEquivalent(HeaderAskButton.key), modifiers: .command)
-        .phosphorFocusable(cornerRadius: 31)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.rail / 2)
         .accessibilityLabel("Ask")
         .accessibilityIdentifier("ph.tab.ask")
         .accessibilityHint("Type what you want your Mac to do")
@@ -152,7 +152,7 @@ struct RailKeyboardButton: View {
         } label: {
             PHGlyph(glyph: PixelGlyphs.keyboard, pitch: PixelPitch.tabBar)
                 .foregroundStyle(state.isShown ? PixelHandTheme.accent : PixelHandTheme.ink)
-                .frame(width: 62, height: 62)
+                .frame(width: PixelHandTheme.ControlHeight.rail, height: PixelHandTheme.ControlHeight.rail)
                 .background {
                     if state.isShown { Circle().fill(PixelHandTheme.accentTint) }
                 }
@@ -160,9 +160,9 @@ struct RailKeyboardButton: View {
         }
         .buttonStyle(.plain)
         .phGlass(in: Circle(), interactive: true)
-        .frame(width: 62, height: 62)
+        .frame(width: PixelHandTheme.ControlHeight.rail, height: PixelHandTheme.ControlHeight.rail)
         .contentShape(Circle())
-        .phosphorFocusable(cornerRadius: 31)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.rail / 2)
         .accessibilityLabel(state.isShown ? "Hide keyboard" : "Show keyboard")
         .accessibilityAddTraits(state.isShown ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("ph.rail.keyboard")

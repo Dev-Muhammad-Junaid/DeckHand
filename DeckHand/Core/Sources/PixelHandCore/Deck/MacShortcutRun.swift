@@ -41,7 +41,7 @@ public enum MacShortcutRun {
         case .timedOut:
             .failed(reason: "The shortcut “\(name)” took longer than \(Int(timeout)) seconds and was stopped.")
         case .couldNotStart:
-            .failed(reason: "Shortcuts isn't available on this Mac.")
+            .failed(reason: "The Shortcuts app isn't available on this Mac.")
         }
     }
 }

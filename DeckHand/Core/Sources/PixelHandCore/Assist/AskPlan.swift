@@ -314,7 +314,7 @@ public enum AskSafety {
             case .locks: "locks the Mac"
             case .logsOut: "logs out"
             case .forceQuit: "opens Force Quit"
-            case .runsShortcut: "runs a Shortcut"
+            case .runsShortcut: "runs a Mac shortcut"
             }
         }
     }

@@ -72,7 +72,7 @@ struct ActionLibrarySheet: View {
                                     Text(app.displayName)
                                         .foregroundStyle(PixelHandTheme.ink)
                                     Spacer()
-                                    Image(systemName: "plus.circle.fill")
+                                    PHGlyph(glyph: PixelGlyphs.add, pitch: PixelPitch.chip, accent: PixelHandTheme.accent)
                                         .foregroundStyle(PixelHandTheme.accent)
                                         .accessibilityHidden(true)
                                 }
@@ -156,8 +156,8 @@ struct ActionLibrarySheet: View {
             HStack(spacing: PixelHandTheme.Space.md) {
                 PHGlyph(glyph: glyph, pitch: PixelPitch.chip)
                     .foregroundStyle(PixelHandTheme.accent)
-                    .frame(width: 36, height: 36)
-                    .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(width: GlyphTile.Size.listRow, height: GlyphTile.Size.listRow)
+                    .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.body.weight(.medium))
@@ -183,12 +183,12 @@ struct ActionLibrarySheet: View {
         if let icon = DeckAppIcons.image(for: app.bundleID, in: appsByID) {
             icon.resizable().interpolation(.high).scaledToFit()
                 .frame(width: 36, height: 36)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
         } else {
             PHGlyph(glyph: PixelGlyphs.mac, pitch: PixelPitch.chip)
                 .foregroundStyle(PixelHandTheme.ink2)
                 .frame(width: 36, height: 36)
-                .background(PixelHandTheme.fill2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .background(PixelHandTheme.fill2, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
         }
     }
 }

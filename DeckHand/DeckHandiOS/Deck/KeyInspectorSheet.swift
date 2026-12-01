@@ -237,10 +237,10 @@ struct KeyInspectorSheet: View {
                             PHGlyph(glyph: glyph, pitch: PixelPitch.chip)
                                 .foregroundStyle(isOn ? PixelHandTheme.accent : PixelHandTheme.ink)
                                 .frame(width: 44, height: 44)
-                                .background(isOn ? PixelHandTheme.accentTint : PixelHandTheme.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .background(isOn ? PixelHandTheme.accentTint : PixelHandTheme.fill, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                                 .overlay {
                                     if isOn {
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
                                             .strokeBorder(PixelHandTheme.accent, lineWidth: PixelHandTheme.Stroke.selection)
                                     }
                                 }
@@ -248,7 +248,7 @@ struct KeyInspectorSheet: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(glyph.label)
                         .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
-                        .phosphorFocusable(cornerRadius: 10)
+                        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.kbd)
                     }
                 }
                 .padding(.vertical, PixelHandTheme.Space.xs)
@@ -287,7 +287,7 @@ struct KeyInspectorSheet: View {
                             .frame(width: 28, height: 28)
                             .padding(3)
                             .overlay {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                                     .strokeBorder(isOn ? tint.swatch : .clear, lineWidth: 2)
                             }
                             .frame(width: 44, height: 44)
@@ -296,7 +296,7 @@ struct KeyInspectorSheet: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(tint.title)
                     .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
-                    .phosphorFocusable(cornerRadius: 11)
+                    .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
                 }
             }
         }
@@ -347,7 +347,7 @@ struct ActionFields: View {
                 ForEach(MediaKey.allCases, id: \.self) { Text($0.title).tag($0) }
             }
         case let .macShortcut(name):
-            TextField("Shortcut name", text: Binding(get: { name }, set: { action = .macShortcut(name: $0) }))
+            TextField("Mac shortcut name", text: Binding(get: { name }, set: { action = .macShortcut(name: $0) }))
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
         case let .typeText(text):
@@ -413,7 +413,7 @@ private struct ChordField: View {
                 } label: {
                     Text(modifier.glyph)
                         .font(.system(.title3, design: .rounded).weight(.semibold))
-                        .foregroundStyle(isOn ? .white : PixelHandTheme.ink)
+                        .foregroundStyle(isOn ? PixelHandTheme.onAccent : PixelHandTheme.ink)
                         .frame(width: 44, height: 40)
                         .background(isOn ? PixelHandTheme.accent : PixelHandTheme.fill2, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 }

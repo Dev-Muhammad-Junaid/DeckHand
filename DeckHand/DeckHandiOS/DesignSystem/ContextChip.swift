@@ -42,8 +42,8 @@ struct ContextChip: View {
     var body: some View {
         Button(action: action) {
             label
-                .padding(.horizontal, 13)
-                .padding(.vertical, 5)
+                .padding(.horizontal, PixelHandTheme.Space.md)
+                .padding(.vertical, PixelHandTheme.Space.xs)
                 .frame(minHeight: PixelHandTheme.ControlHeight.standard)
                 .background(background)
                 .overlay(border)

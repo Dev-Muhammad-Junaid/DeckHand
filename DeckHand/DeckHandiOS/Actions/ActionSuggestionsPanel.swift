@@ -45,10 +45,7 @@ struct ActionSuggestionsPanel: View {
                         .accessibilityIdentifier("ph.actions.showAll")
                 }
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(PixelHandTheme.hairline))
+            .phSuggestionsCard(tinted: false)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Actions for \(appName)")
             .accessibilityIdentifier("ph.actions.suggestions")
@@ -64,21 +61,12 @@ struct ActionSuggestionsPanel: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(PixelHandTheme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
+            PHCardCloseButton(label: "Close Actions") {
                 var set = closedApps.split(separator: ",").map(String.init)
                 set.append(bundleID)
                 closedApps = set.joined(separator: ",")
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(PixelHandTheme.ink3)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-                .accessibilityIdentifier("ph.actions.suggestions.close")
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close Actions")
-            .padding(.trailing, -8)
+            .accessibilityIdentifier("ph.actions.suggestions.close")
         }
     }
 
@@ -96,11 +84,11 @@ struct ActionSuggestionsPanel: View {
                         Text(recipe.title)
                             .font(.subheadline)
                             .foregroundStyle(PixelHandTheme.ink)
-                            .lineLimit(1)
+                            .phLineLimit(1)
                         Text(recipe.stepsLine { apps[$0]?.displayName })
                             .font(.caption.monospaced())
                             .foregroundStyle(PixelHandTheme.ink3)
-                            .lineLimit(1)
+                            .phLineLimit(1)
                             .truncationMode(.tail)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

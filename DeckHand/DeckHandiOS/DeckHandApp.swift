@@ -92,8 +92,10 @@ private struct StartupFailureView: View {
     let message: String?
 
     var body: some View {
-        DeckHandEmptyState(
-            glyph: PixelArt.cross,
+        // The design system's empty state (DA-023), with no buttons: there
+        // is nothing to retry in-process.
+        PHEmptyState(
+            glyph: PixelGlyphs.close,
             title: "Pixel Hand couldn't start",
             message: [
                 message,

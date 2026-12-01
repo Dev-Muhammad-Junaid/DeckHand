@@ -56,8 +56,7 @@ struct DeckTabSwitch: View {
                 segment(item)
             }
         }
-        .padding(2)
-        .background(PixelHandTheme.fill, in: Capsule())
+        .phSegmentTrack()
         .frame(maxWidth: 280)
         .frame(maxWidth: .infinity)
     }
@@ -77,16 +76,10 @@ struct DeckTabSwitch: View {
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(isSelected ? Color.white : PixelHandTheme.ink2)
-            .padding(.horizontal, PixelHandTheme.Space.md)
-            .frame(maxWidth: .infinity, minHeight: 32)
-            .background(
-                Capsule().fill(isSelected ? PixelHandTheme.accent : Color.clear)
-            )
-            .contentShape(Capsule())
+            .phSegmentLabel(isOn: isSelected, horizontalPadding: PixelHandTheme.Space.md, fillsWidth: true)
         }
         .buttonStyle(.plain)
-        .phosphorFocusable(cornerRadius: 16)
+        .phSegmentFocus()
         .accessibilityShowsLargeContentViewer {
             Text(item.title)
         }

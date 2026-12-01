@@ -166,7 +166,7 @@ extension DeckKey {
         case let .menuCommand(_, path):
             title = path.last?.trimmingCharacters(in: .whitespaces) ?? "Menu Item"
         case let .macShortcut(name):
-            title = name.isEmpty ? "Shortcut" : name
+            title = name.isEmpty ? "Mac shortcut" : name
         case .sequence:
             title = "Macro"
         case let .typeText(text):

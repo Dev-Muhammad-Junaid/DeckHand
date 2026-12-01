@@ -103,12 +103,12 @@ struct WebTextSettingsView: View {
             Section {
                 Text(WebTextPromptCopy.settingsDetail)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 if access.list.allowed.isEmpty {
                     Text(WebTextPromptCopy.settingsEmpty)
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PixelHandTheme.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(access.list.allowed) { entry in

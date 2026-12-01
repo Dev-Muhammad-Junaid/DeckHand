@@ -48,7 +48,7 @@ enum IntentRunOutcome: Sendable, Equatable {
     private static func proMessage(_ feature: ProFeature) -> String {
         switch feature {
         case .decks: "Running deck keys is part of Pixel Hand Pro."
-        case .mirror: "The live mirror is part of Pixel Hand Pro."
+        case .mirror: "The Screen is part of Pixel Hand Pro."
         case .capture: "Screenshots are part of Pixel Hand Pro."
         case .multipleMacs: "Controlling more than one Mac is part of Pixel Hand Pro."
         case .sharing: "Clipboard sharing is part of Pixel Hand Pro."
@@ -256,11 +256,11 @@ struct TakeMacScreenshotIntent: AppIntent {
 // MARK: - Mirror (Pro)
 
 struct SetMirrorIntent: AppIntent {
-    static let title: LocalizedStringResource = "Start or Stop Mirror"
+    static let title: LocalizedStringResource = "Show or Hide Screen"
     static let description = IntentDescription("Starts or stops the live picture of your Mac's screen.")
     static let openAppWhenRun = true
 
-    @Parameter(title: "Mirror", default: .start)
+    @Parameter(title: "Screen", default: .start)
     var mode: MirrorModeOption
 
     init() {}
@@ -270,7 +270,7 @@ struct SetMirrorIntent: AppIntent {
     }
 
     static var parameterSummary: some ParameterSummary {
-        Summary("\(\.$mode) the mirror")
+        Summary("\(\.$mode) the Screen")
     }
 
     @MainActor

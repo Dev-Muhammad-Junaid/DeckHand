@@ -271,11 +271,13 @@ struct AskPanel: View {
                 .font(.body)
                 .foregroundStyle(PixelHandTheme.ink)
             Button(action: plan) {
-                Image(systemName: "arrow.up")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
+                PHGlyph(glyph: PixelGlyphs.send, pitch: PixelPitch.chip, accent: PixelHandTheme.onAccent)
+                    .foregroundStyle(PixelHandTheme.onAccent)
+                    .frame(width: PixelHandTheme.ControlHeight.secondary, height: PixelHandTheme.ControlHeight.secondary)
                     .background(canSubmit ? PixelHandTheme.accent : PixelHandTheme.ink3, in: Circle())
+                    // 36 pt circle, 44 pt target (07 §8, DA-046).
+                    .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Circle())
             }
             .disabled(!canSubmit)
             .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
@@ -493,25 +495,26 @@ struct AskPanel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let chord = step.chord {
-                Text(ChordText.glyphs(chord))
-                    .font(.caption.monospaced().weight(.semibold))
-                    .foregroundStyle(PixelHandTheme.ink2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(PixelHandTheme.fill, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
+                PHKbd(text: ChordText.glyphs(chord))
             } else if case .action(.menuCommand) = step {
                 kbdLabel("menu")
             }
             if isEditing {
                 Button { model.edit { $0.move(from: index, by: -1) } } label: { Image(systemName: "chevron.up") }
+                    .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("ph.ask.step.moveUp")
                     .disabled(index == 0)
                     .accessibilityLabel("Move up")
                 Button { model.edit { $0.move(from: index, by: 1) } } label: { Image(systemName: "chevron.down") }
+                    .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("ph.ask.step.moveDown")
                     .disabled(index == plan.steps.count - 1)
                     .accessibilityLabel("Move down")
                 Button(role: .destructive) { model.edit { $0.remove(at: index) } } label: { Image(systemName: "minus.circle.fill") }
+                    .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("ph.ask.step.remove")
                     .foregroundStyle(PixelHandTheme.danger)
                     .accessibilityLabel("Remove step")
@@ -532,18 +535,13 @@ struct AskPanel: View {
         let isCurrent = model.phase == .running(index: index)
         return Text("\(index + 1)")
             .font(.caption.weight(.bold).monospacedDigit())
-            .foregroundStyle(isCurrent ? .white : PixelHandTheme.ink2)
+            .foregroundStyle(isCurrent ? PixelHandTheme.onAccent : PixelHandTheme.ink2)
             .frame(width: 24, height: 24)
             .background(isCurrent ? PixelHandTheme.accent : PixelHandTheme.fill, in: Circle())
     }
 
     private func kbdLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(PixelHandTheme.ink2)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(PixelHandTheme.fill, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
+        PHKbd(text: text, monospaced: false)
     }
 
     @ViewBuilder
@@ -758,8 +756,9 @@ private struct FlowChips: View {
                         .font(.subheadline)
                         .foregroundStyle(PixelHandTheme.ink)
                         .padding(.horizontal, PixelHandTheme.Space.md)
-                        .frame(minHeight: 36)
+                        .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
                         .background(PixelHandTheme.fill, in: Capsule())
+                        .phHitTarget(height: PixelHandTheme.ControlHeight.secondary, gap: PixelHandTheme.Space.sm)
                 }
                 .buttonStyle(.plain)
                 .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)

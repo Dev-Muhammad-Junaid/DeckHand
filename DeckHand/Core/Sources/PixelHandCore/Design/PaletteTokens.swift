@@ -138,7 +138,24 @@ public enum PaletteTokens {
         /// "Needs you" text on navy (`#FFD699`): the status strip and the
         /// mirror's chrome.
         public static let amberInk = RGBColor(hex: 0xFFD699)
+        /// The status pixel when no Mac is talking (`#4A5270`). Decorative:
+        /// the strip's text carries the state (DA-003).
+        public static let statusOff = RGBColor(hex: 0x4A5270)
+        /// The desktop dots on navy (`#87A1FF`): the outline of a
+        /// full-screen desktop and the fill of an unselected one, each at
+        /// its own opacity (`spaceDotRing`, `spaceDotFill`). DA-003.
+        public static let spaceDot = RGBColor(hex: 0x87A1FF)
+        public static let spaceDotRingOpacity = 0.6
+        public static let spaceDotFillOpacity = 0.32
+        /// Every hairline on navy: white at 9 % (`tileStroke`, DA-004).
+        public static let hairlineOnNavyOpacity = 0.09
+        /// A lit toolbar plate on navy: white at 18 % (DA-004).
+        public static let plateLitOpacity = 0.18
     }
+
+    /// Text and glyphs on an `accent` fill, such as the selected segment of
+    /// a mode switch (DA-005). One place for Increase Contrast to tune.
+    public static let onAccent = ColorToken("onAccent", light: Swatch(0xFFFFFF), dark: Swatch(0xFFFFFF))
 
     private static let inkLight: UInt32 = 0x121522
     private static let inkDark: UInt32 = 0xF4F6FF

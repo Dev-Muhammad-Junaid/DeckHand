@@ -168,10 +168,15 @@ uses the Large Content Viewer on long-press.
 | `standard` | 240 ms | `.smooth(duration: 0.24)` | Show/hide chips, strip changes |
 | `spring` | 0.4 s, bounce 0.15 | `.spring(duration: 0.4, bounce: 0.15)` | Arrangement changes, docks, sheets (the site's `--ease-spring`) |
 | `hero` | 0.8 s, no bounce | `.spring(duration: 0.8, bounce: 0)` | Onboarding, pairing success (the site's `--ease-hero`) |
+| `panelFade` | 180 ms ease-in-out | `.easeInOut(duration: 0.18)` | Panels and status rows fading in and out (150–200 ms) |
+| `ambient` | 2.4 s loop | `.easeInOut(duration: 2.4).repeatForever` | One live indicator per screen; stops under Reduce Motion |
+
+The numbers live in Core (`MotionToken`, tested); `PixelHandMotion`
+(`Shared/PixelHandMotion.swift`) is the only SwiftUI table.
 
 Every animation reads `@Environment(\.accessibilityReduceMotion)`; when on,
 replace movement with a 160 ms cross-fade and freeze dot effects (as
-`DeckHandMotion.swift` already does). Haptics follow the Off / Light / Full
+`PixelHandMotion.reduced` and `.phAnimation(_:value:)` do). Haptics follow the Off / Light / Full
 setting and never carry information alone.
 
 ## 6. The dot-matrix language

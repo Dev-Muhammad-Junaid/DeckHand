@@ -33,7 +33,7 @@ struct PixelSurface<Content: View>: View {
                 }
                 .clipShape(shape)
             }
-            .overlay(shape.strokeBorder(Color.white.opacity(0.08), lineWidth: PixelHandTheme.Stroke.hairline))
+            .overlay(shape.strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline))
             .pixelOnNavy()
     }
 }

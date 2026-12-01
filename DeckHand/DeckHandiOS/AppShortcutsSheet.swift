@@ -4,8 +4,8 @@
 //
 //  Bottom sheet that lists every shortcut bound to a specific macOS app,
 //  lets the user trigger one with a tap, and manage (add / edit / delete)
-//  custom bindings. Shown when the user taps any tile in StreamDeckGridView,
-//  and from the strip's "More…" chip (`08-Deck-Rethink.md` §2): every
+//  custom bindings. Shown from the dock's and the strip's "Shortcuts" items
+//  and the Deck's "More…" chip (`08-Deck-Rethink.md` §2): every
 //  shortcut grouped by menu, searchable, with short titles and category
 //  glyphs (§4). An import goes through the shelves and says how many keys
 //  went to the app and how many to More.
@@ -121,7 +121,7 @@ struct AppShortcutsSheet: View {
     }
 
     private func toggle(_ section: Section) {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
             expandedOverrides[section.id] = !isExpanded(section)
         }
     }
@@ -199,7 +199,7 @@ struct AppShortcutsSheet: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle.fill")
-                            .font(.system(size: 20))
+                            .font(.title3)
                     }
                     .accessibilityLabel("Shortcut options")
                 }
@@ -226,12 +226,12 @@ struct AppShortcutsSheet: View {
             )
             let total = (note.userInfo?["total"] as? Int) ?? 0
             isImporting = false
-            withAnimation(.easeInOut(duration: 0.25)) {
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.standard)) {
                 importBanner = ShortcutImportCopy.banner(result, found: total, appName: app.displayName)
             }
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
-                withAnimation(.easeInOut(duration: 0.25)) { importBanner = nil }
+                withAnimation(PixelHandMotion.forSystem(PixelHandMotion.standard)) { importBanner = nil }
             }
         }
         .sheet(isPresented: $isAdding) {
@@ -283,26 +283,26 @@ struct AppShortcutsSheet: View {
         HStack(spacing: 8) {
             Text(section.title.uppercased())
                 .font(.system(.caption2, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color.secondary.opacity(0.85))
+                .foregroundStyle(PixelHandTheme.ink2)
                 .tracking(0.5)
 
             Text("\(section.bindings.count)")
                 .font(.system(.caption2, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(PixelHandTheme.ink2)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(
-                    Capsule().fill(Color.primary.opacity(0.07))
+                    Capsule().fill(PixelHandTheme.fill)
                 )
 
             Spacer()
 
             if section.collapsible {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(PixelHandTheme.ink2)
                     .rotationEffect(.degrees(expanded ? 0 : -90))
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
+                    .animation(PixelHandMotion.resolved(PixelHandMotion.panelFade, reduceMotion: reduceMotion), value: expanded)
             }
         }
         .contentShape(Rectangle())
@@ -323,16 +323,16 @@ struct AppShortcutsSheet: View {
         HStack(spacing: 14) {
             appIcon
                 .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(app.displayName)
                     .font(.system(.headline, design: .rounded))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(PixelHandTheme.ink)
                 Text(allBindings.isEmpty ? "No shortcuts yet" : "\(allBindings.count) shortcut\(allBindings.count == 1 ? "" : "s")")
                     .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
             }
             Spacer()
         }
@@ -343,58 +343,42 @@ struct AppShortcutsSheet: View {
         if let img = AppIconImages.image(for: app) {
             Image(uiImage: img).resizable().scaledToFit()
         } else {
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd)
                 .fill(PixelHandTheme.color(PaletteTokens.fill, for: colorScheme))
-                .overlay(Image(systemName: "app").foregroundStyle(.secondary))
+                .overlay(Image(systemName: "app").foregroundStyle(PixelHandTheme.ink2))
         }
     }
 
     // MARK: - Empty state
 
     private var emptyState: some View {
-        DeckHandEmptyState(glyph: PixelArt.answer, title: "No shortcuts for \(app.displayName) yet.") {
-            HStack(spacing: 10) {
-                Button {
-                    isAdding = true
-                } label: {
-                    Label("Add", systemImage: "plus")
-                        .font(.system(.footnote, design: .rounded, weight: .medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(
-                            Capsule().fill(Color.primary.opacity(0.08))
-                                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-                        )
-                }
-                Button {
-                    importFromApp()
-                } label: {
-                    Label("Import from app", systemImage: "square.and.arrow.down")
-                        .font(.system(.footnote, design: .rounded, weight: .medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(
-                            Capsule().fill(PixelHandTheme.accent.opacity(0.15))
-                                .overlay(Capsule().strokeBorder(PixelHandTheme.accent.opacity(0.3), lineWidth: 1))
-                        )
-                        .foregroundStyle(PixelHandTheme.accent)
-                }
-                .disabled(isImporting)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.primary)
+        // The design system's empty state (DA-023), with the import as the
+        // second button. "Restore built-in shortcuts" sits under it only
+        // when the user hid some.
+        VStack(spacing: PixelHandTheme.Space.md) {
+            PHEmptyState(
+                glyph: PixelGlyphs.keyboard,
+                title: "No shortcuts yet",
+                message: "Add one, or import the menu commands from \(app.displayName).",
+                primaryTitle: "Add",
+                primaryAction: { isAdding = true },
+                secondaryTitle: isImporting ? nil : "Import from app",
+                secondaryAction: isImporting ? nil : { importFromApp() }
+            )
+            .accessibilityIdentifier("ph.apps.shortcuts.empty")
 
             if !CuratedShortcuts.bindings(for: app.bundleID).isEmpty,
                (store.hiddenCuratedIDs[app.bundleID]?.isEmpty == false) {
                 Button("Restore built-in shortcuts") {
                     store.restoreCurated(for: app.bundleID)
                 }
-                .font(.system(.caption, design: .rounded))
-                .foregroundStyle(PixelHandTheme.accent)
+                .buttonStyle(.ph(.secondary, size: .small))
+                .accessibilityIdentifier("ph.apps.shortcuts.restore")
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 48)
+        .padding(.horizontal, PixelHandTheme.Space.lg)
+        .padding(.vertical, PixelHandTheme.Space.xl)
     }
 
     // MARK: - Actions
@@ -407,7 +391,7 @@ struct AppShortcutsSheet: View {
     }
 
     private func delete(_ binding: AppShortcutBinding) {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) {
             store.delete(binding)
         }
         GestureHaptic.success.trigger()
@@ -416,7 +400,7 @@ struct AppShortcutsSheet: View {
     private func importFromApp() {
         GestureHaptic.medium.trigger()
         isImporting = true
-        withAnimation(.easeInOut(duration: 0.25)) {
+        withAnimation(PixelHandMotion.forSystem(PixelHandMotion.standard)) {
             importBanner = "Reading \(app.displayName)'s menu bar…"
         }
         Task { await sender.requestMenuShortcuts(bundleID: app.bundleID) }
@@ -461,39 +445,39 @@ private struct ShortcutCard: View {
 
                 Text(label)
                     .font(.system(.footnote, design: .rounded, weight: .medium))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(PixelHandTheme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(binding.keyGlyphs)
                     .font(.system(.caption, design: .rounded, weight: .semibold))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
                     .lineLimit(1)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.primary.opacity(0.06))
+                            .fill(PixelHandTheme.fill)
                     )
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                     .fill(PixelHandTheme.color(PaletteTokens.fill, for: colorScheme))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
+                            .strokeBorder(PixelHandTheme.fill, lineWidth: 1)
                     )
             )
             .scaleEffect(isPressed && !reduceMotion ? 0.96 : 1.0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: isPressed)
+            .phAnimation(PixelHandMotion.quick, value: isPressed)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("ph.apps.shortcut")
-        .phosphorFocusable(cornerRadius: 12)
+        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in isPressed = true }
@@ -562,38 +546,44 @@ struct ShortcutEditor: View {
         NavigationStack {
             Form {
                 Section("Shortcut") {
+                    // No "SF Symbol" field (DA-020): the card draws a pixel
+                    // glyph picked from the name and menu (`ShortcutLabel`),
+                    // shown in the preview below.
                     TextField("Name", text: $displayName)
                         .textInputAutocapitalization(.words)
-                    HStack {
-                        TextField("SF Symbol", text: $sfSymbol)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Image(systemName: sfSymbol.isEmpty ? "keyboard" : sfSymbol)
-                            .foregroundStyle(.secondary)
-                    }
                 }
 
-                Section("Keys") {
+                Section {
                     Toggle("⌘ Command", isOn: $cmd)
                     Toggle("⇧ Shift", isOn: $shift)
                     Toggle("⌥ Option", isOn: $option)
                     Toggle("⌃ Control", isOn: $ctrl)
                     Toggle("fn Function", isOn: $fn)
-                    TextField("Key (e.g. p, space, f5, up)", text: $keyLiteral)
+                    TextField("Key", text: $keyLiteral)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                } header: {
+                    Text("Keys")
+                } footer: {
+                    // The key inspector's wording (`ChordField`), not a
+                    // technical placeholder (DA-040).
+                    Text("A letter or digit, or space, return, tab, escape, delete, up, down, left, right, f1–f12.")
                 }
 
                 Section("Preview") {
                     HStack {
-                        Image(systemName: sfSymbol.isEmpty ? "keyboard" : sfSymbol)
-                            .foregroundStyle(PixelHandTheme.accent)
+                        PHGlyph(
+                            glyph: ShortcutLabel.make(displayName: previewBinding.displayName, menu: previewBinding.effectiveCategory, appName: nil).glyph,
+                            pitch: PixelPitch.chip
+                        )
+                        .foregroundStyle(PixelHandTheme.accent)
+                        .accessibilityHidden(true)
                         Text(previewBinding.displayName)
                             .font(.system(.body, design: .rounded))
                         Spacer()
                         Text(previewBinding.keyGlyphs)
                             .font(.system(.body, design: .rounded).weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PixelHandTheme.ink2)
                     }
                 }
             }

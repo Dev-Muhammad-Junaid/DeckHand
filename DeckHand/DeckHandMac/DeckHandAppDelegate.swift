@@ -133,7 +133,7 @@ final class DeckHandAppDelegate: NSObject, NSApplicationDelegate {
                     .font(.headline)
                 Text(daemon.fatalStartupError ?? "Unknown error")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
                     .textSelection(.enabled)
             }
             .padding(16)

@@ -85,9 +85,11 @@ struct ActionStepsEditor: View {
                     Button {
                         test(index)
                     } label: {
-                        Image(systemName: "play.fill")
-                            .font(.footnote)
+                        PHGlyph(glyph: PixelGlyphs.run, pitch: PixelPitch.chip)
                             .frame(width: 32, height: 32)
+                            // 32 pt visual, 44 pt target (DA-046).
+                            .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .disabled(testing != nil)

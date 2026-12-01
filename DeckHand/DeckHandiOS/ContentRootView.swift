@@ -392,7 +392,7 @@ struct ContentRootView: View {
         }
         // A grant brightens the controls on the slower reveal timing, in
         // step with the check forming.
-        withAnimation(isNewGrant ? DeckHandMotion.reveal : .easeInOut(duration: 0.22)) {
+        withAnimation(PixelHandMotion.reduced(isNewGrant ? PixelHandMotion.hero : PixelHandMotion.standard, reduceMotion: reduceMotion)) {
             authStatus = status
         }
         // The heartbeat gave up on the Mac: quick reconnect.

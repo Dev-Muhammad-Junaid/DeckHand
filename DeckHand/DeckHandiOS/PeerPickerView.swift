@@ -223,7 +223,7 @@ struct PeerPickerView: View {
                 .ignoresSafeArea()
             }
             .opacity(showsBackdrop ? 1 : 0)
-            .animation(.easeOut(duration: 0.15), value: showsBackdrop)
+            .phAnimation(PixelHandMotion.quick, value: showsBackdrop)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -394,7 +394,7 @@ struct PeerPickerView: View {
                 .accessibilityIdentifier("ph.connect.retry")
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 40)
+        .padding(.horizontal, PixelHandTheme.Space.xxl)
         .padding(.top, PixelHandTheme.Space.md)
     }
 
@@ -555,7 +555,7 @@ private struct PeerCard: View {
                         if peer.isSameICloudDevice {
                             DotMatrixText("MY MAC", pitch: CGFloat(PixelPitch.badge), label: "My Mac", glows: false)
                                 .foregroundStyle(PixelHandTheme.Brand.mint)
-                                .padding(.horizontal, 7)
+                                .padding(.horizontal, PixelHandTheme.Space.sm)
                                 .frame(height: PixelHandTheme.ControlHeight.badge)
                                 .background(Capsule().fill(PixelHandTheme.Brand.mint.opacity(0.14)))
                         }
@@ -590,14 +590,11 @@ private struct PeerCard: View {
                     DotWave(pitch: 3, label: "Connecting")
                         .transition(.opacity)
                 } else {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.36))
-                        .accessibilityHidden(true)
+                    PHChevron(direction: .right, color: Color.white.opacity(0.36))
                 }
             }
             .padding(.horizontal, PixelHandTheme.Space.lg)
-            .padding(.vertical, 14)
+            .padding(.vertical, PixelHandTheme.Space.md)
             .frame(minHeight: 72)
             .background(
                 shape
@@ -621,8 +618,8 @@ private struct PeerCard: View {
         .accessibilityIdentifier("ph.connect.macRow")
         .opacity(isDimmed ? 0.4 : 1)
         .disabled(isConnecting || isDimmed)
-        .animation(.easeOut(duration: 0.22), value: isConnecting)
-        .animation(.easeOut(duration: 0.22), value: isDimmed)
+        .phAnimation(PixelHandMotion.panelFade, value: isConnecting)
+        .phAnimation(PixelHandMotion.panelFade, value: isDimmed)
     }
 
     private var statusLine: String {

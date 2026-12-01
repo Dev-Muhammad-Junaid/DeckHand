@@ -29,7 +29,7 @@ public struct LivePixelFrame: Equatable, Sendable {
 }
 
 public enum LivePixelBreath {
-    /// One full breath, `DeckHandMotion.ambient`'s 2.4 s.
+    /// One full breath, `MotionToken.ambient`'s 2.4 s.
     public static let period = 2.4
     /// Twice as fast for transient states such as reconnecting.
     public static let urgentPeriod = 1.2

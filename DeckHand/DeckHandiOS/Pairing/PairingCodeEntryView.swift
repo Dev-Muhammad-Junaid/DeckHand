@@ -222,7 +222,7 @@ struct PairingCodeEntryView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.never)
-        .animation(.easeOut(duration: 0.2), value: isKeypadUp)
+        .phAnimation(PixelHandMotion.panelFade, value: isKeypadUp)
         // VQ-100: the footer ran under the number pad after its first line.
         // Keep its last line above the pad when the pad comes up and when
         // the line changes.
@@ -235,11 +235,11 @@ struct PairingCodeEntryView: View {
             }
         }
         .onChange(of: footerScrollTick) {
-            withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(Self.footerID, anchor: .bottom) }
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { scroller.scrollTo(Self.footerID, anchor: .bottom) }
         }
         .onChange(of: footerLine.text) {
             guard PairingSheetLayout.keepsFooterVisible(isKeypadUp: isKeypadUp, band: typeSize.typeBand) else { return }
-            withAnimation(.easeOut(duration: 0.2)) { scroller.scrollTo(Self.footerID, anchor: .bottom) }
+            withAnimation(PixelHandMotion.forSystem(PixelHandMotion.panelFade)) { scroller.scrollTo(Self.footerID, anchor: .bottom) }
         }
     }
 

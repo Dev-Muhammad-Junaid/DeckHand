@@ -68,7 +68,7 @@ struct InboxPanel: View {
                     ForEach(arriving) { activity in
                         VStack(alignment: .leading, spacing: PixelHandTheme.Space.xs) {
                             HStack {
-                                Text(activity.name).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                                Text(activity.name).font(.subheadline.weight(.medium)).phLineLimit(1).truncationMode(.middle)
                                 Spacer()
                                 Button("Cancel", role: .destructive) { center.cancel(activity.id) }
                                     .buttonStyle(.ph(.destructive, size: .small))
@@ -195,12 +195,12 @@ private struct InboxRow: View {
             PHGlyph(glyph: glyph, pitch: PixelPitch.chip)
                 .foregroundStyle(PixelHandTheme.accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Text(item.title).font(.subheadline.weight(.medium)).phLineLimit(1).truncationMode(.middle)
                 // "seen … ago" words from Core, the same as the Mac cards.
                 Text("From \(item.senderName) · \(MacGlanceCopy.age(from: item.receivedAt, to: Date()))\(item.kind.isInline ? "" : " · " + TransferProgressMeter.size(item.byteCount))")
                     .font(.caption)
                     .foregroundStyle(PixelHandTheme.ink2)
-                    .lineLimit(1)
+                    .phLineLimit(1)
             }
         }
         .frame(minHeight: PixelHandTheme.ControlHeight.standard)

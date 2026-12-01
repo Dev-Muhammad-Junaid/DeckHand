@@ -138,7 +138,7 @@ public enum AskPlanResolver {
             return .success([.delay(milliseconds: min(max(0, ms), ActionLimits.maxDelayMilliseconds))])
         case "runshortcut", "macshortcut", "shortcutsapp":
             guard let name = (draft.text ?? draft.app).flatMap(AskCommandParser.cleanName) else {
-                return .failure(Note(message: "Left out a Shortcut with no valid name."))
+                return .failure(Note(message: "Left out a Mac shortcut with no valid name."))
             }
             return .success([.action(.macShortcut(name: name))])
         default:

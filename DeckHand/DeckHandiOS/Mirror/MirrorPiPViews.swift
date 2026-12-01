@@ -117,7 +117,7 @@ struct MirrorPiPToolButton: View {
                     .accessibilityIdentifier("ph.mirror.pip.once")
                 Button("Not now", role: .cancel) {}
             } message: {
-                Text("The Mac’s screen keeps playing in a small window over other apps, with its sound. Pixel Hand stays connected while it shows. Turn it on to start it whenever you leave the app; change it in Settings › Live mirror.")
+                Text("The Mac’s screen keeps playing in a small window over other apps, with its sound. Pixel Hand stays connected while it shows. Turn it on to start it whenever you leave the app; change it in Settings › Screen.")
             }
         }
     }

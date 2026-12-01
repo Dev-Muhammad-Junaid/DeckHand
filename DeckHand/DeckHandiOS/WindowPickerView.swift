@@ -64,7 +64,7 @@ struct WindowPickerView: View {
 
     private var strip: CaptureStrip {
         let verb = purpose == .mirror ? "MIRROR" : "CAPTURE"
-        let spokenVerb = purpose == .mirror ? "Mirror a window" : "Capture a window"
+        let spokenVerb = purpose == .mirror ? "Show a window" : "Capture a window"
         if isLoading && windows.isEmpty {
             return CaptureStrip(items: [verb, "READING WINDOWS"], spoken: "\(spokenVerb), reading windows")
         }
@@ -130,7 +130,7 @@ struct WindowPickerView: View {
                     }
                     .buttonStyle(WindowCellButtonStyle())
                     .accessibilityLabel(window.title.isEmpty ? window.appName : "\(window.appName), \(window.title)")
-                    .accessibilityHint(purpose == .mirror ? "Mirrors this window." : "Captures this window.")
+                    .accessibilityHint(purpose == .mirror ? "Shows this window on the Screen." : "Captures this window.")
                     .accessibilityIdentifier("ph.capture.window")
                     .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
                 }
@@ -151,12 +151,12 @@ private struct WindowCell: View {
         VStack(spacing: 6) {
             icon
                 .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous))
 
             Text(window.appName)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.white)
-                .lineLimit(1)
+                .phLineLimit(1)
 
             Text(window.title.isEmpty ? " " : window.title)
                 .font(.caption2)
@@ -178,7 +178,7 @@ private struct WindowCell: View {
         if let data = window.appIconData, let img = UIImage(data: data) {
             Image(uiImage: img).resizable().scaledToFit()
         } else {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous)
                 .fill(PixelHandTheme.Brand.screenHigh)
                 .overlay(
                     PHGlyph(glyph: PixelGlyphs.screen, pitch: 2.6)

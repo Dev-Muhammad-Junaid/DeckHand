@@ -10,6 +10,13 @@
 import Foundation
 
 public enum TransferCopy {
+    /// The label over the items waiting to send. At the accessibility
+    /// sizes the drag hint is dropped so the label stays one short line
+    /// above the device cards (DA-042).
+    public static func trayLabel(isAccessibilitySize: Bool) -> String {
+        isAccessibilitySize ? "To send" : "To send · tap a Mac below, or drag an item onto it"
+    }
+
     /// The sender's line for a refusal. `receiver` is the other device's
     /// name.
     public static func refused(_ reason: TransferRefusal, receiver: String) -> String {

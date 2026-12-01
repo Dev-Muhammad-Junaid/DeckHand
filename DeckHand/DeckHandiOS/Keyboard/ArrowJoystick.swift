@@ -308,18 +308,18 @@ struct ArrowJoystickOverlay: View {
         HStack(spacing: 6) {
             if !readout.chordGlyphs.isEmpty {
                 Text(readout.chordGlyphs)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded, weight: .semibold)) // scales with Dynamic Type (DA-009)
             }
             PHGlyph(glyph: glyph(readout.key), pitch: 1.3)
             DotMatrixText(readout.label, pitch: 1.4, label: readout.spoken, glows: true, stepsWithType: false)
         }
         .foregroundStyle(PixelHandTheme.Brand.phosphor)
-        .padding(.horizontal, 8)
-        .frame(height: 22)
-        .background(PixelHandTheme.Brand.screen.opacity(0.92), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, PixelHandTheme.Space.sm)
+        .frame(minHeight: 22)
+        .background(PixelHandTheme.Brand.screen.opacity(0.92), in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.18), lineWidth: PixelHandTheme.Stroke.hairline)
+            RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
+                .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
         )
         .environment(\.pixelOnNavy, true)
     }
@@ -362,7 +362,7 @@ struct CaretStepperElement: View {
             .accessibilityElement()
             .accessibilityLabel("Move the caret")
             .accessibilityValue(CaretStepper.spokenValue(unit: unit, held: held()))
-            .accessibilityHint("Swipe up to move forward, down to move back. Actions choose what a step moves by.")
+            .accessibilityHint("Swipe up to move forward, down to move back. Use the rotor to choose what a step moves by.")
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: send(CaretStepper.step(unit: unit, increment: true, held: held()))

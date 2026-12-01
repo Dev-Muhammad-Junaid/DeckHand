@@ -58,10 +58,7 @@ struct MacPill: View {
                 }
             }
             if action != nil && showsChevron {
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(PixelHandTheme.ink2)
-                    .accessibilityHidden(true)
+                PHChevron(direction: .down)
             }
         }
         .padding(.leading, PixelHandTheme.Space.sm)
@@ -99,7 +96,7 @@ struct MacPill: View {
             .background(PixelHandTheme.Brand.screenGradient, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: PixelHandTheme.Stroke.hairline)
+                    .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
             )
             // The live light on the tile's top-trailing corner, in the
             // header's badge layer above the glass (OT-14).
