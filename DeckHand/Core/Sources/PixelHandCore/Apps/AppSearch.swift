@@ -46,6 +46,12 @@ public struct AppSearchIndex: Sendable {
         let starts: Set<Int>
         /// The bundle ID, lowercased.
         let bundleID: String
+        /// `name` as characters, split once here rather than for every
+        /// entry on every keystroke (perf lane: the fuzzy pass split all
+        /// ~500 names again per query).
+        let characters: [Character]
+        /// The display name's length, for the tie-break.
+        let displayLength: Int
     }
 
     let entries: [Entry]
@@ -87,7 +93,9 @@ public struct AppSearchIndex: Sendable {
                 words: words,
                 initials: String(words.compactMap(\.first)),
                 starts: Self.wordStartOffsets(name: folded, words: words),
-                bundleID: app.bundleID.lowercased()
+                bundleID: app.bundleID.lowercased(),
+                characters: Array(folded),
+                displayLength: app.displayName.count
             ))
         }
         self.entries = entries
@@ -104,32 +112,36 @@ public struct AppSearchIndex: Sendable {
         // Spaces in the query match word breaks: compare without them for
         // initials and fuzzy, keep them for prefix and contains.
         let compact = q.filter { !$0.isWhitespace }
-        var matches: [Match] = []
+        let queryCharacters = Array(compact)
+        var found: [(match: Match, length: Int)] = []
         for entry in entries {
-            if let match = Self.match(entry, query: q, compact: compact) {
-                matches.append(match)
+            if let match = Self.match(entry, query: q, compact: compact, compactCharacters: queryCharacters) {
+                found.append((match, entry.displayLength))
             }
         }
-        matches.sort { a, b in
+        found.sort { lhs, rhs in
+            let a = lhs.match, b = rhs.match
             if a.kind != b.kind { return a.kind > b.kind }
             if a.score != b.score { return a.score > b.score }
             let ra = recency[a.app.bundleID] ?? Int.max
             let rb = recency[b.app.bundleID] ?? Int.max
             if ra != rb { return ra < rb }
-            if a.app.displayName.count != b.app.displayName.count {
-                return a.app.displayName.count < b.app.displayName.count
-            }
+            if lhs.length != rhs.length { return lhs.length < rhs.length }
             return a.app.displayName.localizedStandardCompare(b.app.displayName) == .orderedAscending
         }
-        if let limit, matches.count > limit {
-            return Array(matches.prefix(limit))
+        if let limit, found.count > limit {
+            return found.prefix(limit).map(\.match)
         }
-        return matches
+        return found.map(\.match)
     }
 
     // MARK: Matching
 
     static func match(_ entry: Entry, query q: String, compact: String) -> Match? {
+        match(entry, query: q, compact: compact, compactCharacters: Array(compact))
+    }
+
+    static func match(_ entry: Entry, query q: String, compact: String, compactCharacters: [Character]) -> Match? {
         let app = entry.app
         if entry.name == q { return Match(app: app, kind: .exact, score: 0) }
         if entry.name.hasPrefix(q) { return Match(app: app, kind: .prefix, score: 0) }
@@ -137,16 +149,16 @@ public struct AppSearchIndex: Sendable {
             // An earlier word ranks higher.
             return Match(app: app, kind: .wordStart, score: -index)
         }
-        if compact.count >= 2, entry.initials.hasPrefix(compact) {
+        if compactCharacters.count >= 2, entry.initials.hasPrefix(compact) {
             return Match(app: app, kind: .initials, score: 0)
         }
         if entry.name.contains(q) {
             return Match(app: app, kind: .contains, score: 0)
         }
-        if compact.count >= 2, let score = fuzzyScore(compact, in: entry) {
+        if compactCharacters.count >= 2, let score = fuzzyScore(compactCharacters, in: entry) {
             return Match(app: app, kind: .fuzzy, score: score)
         }
-        if compact.count >= 3, entry.bundleID.contains(compact) {
+        if compactCharacters.count >= 3, entry.bundleID.contains(compact) {
             return Match(app: app, kind: .bundleID, score: 0)
         }
         return nil
@@ -157,7 +169,11 @@ public struct AppSearchIndex: Sendable {
     /// right after the previous match, −1 per skipped character, +4 when
     /// the first letter is the name's first.
     static func fuzzyScore(_ query: String, in entry: Entry) -> Int? {
-        let name = Array(entry.name)
+        fuzzyScore(Array(query), in: entry)
+    }
+
+    static func fuzzyScore(_ query: [Character], in entry: Entry) -> Int? {
+        let name = entry.characters
         let starts = entry.starts
         var score = 0
         var position = 0

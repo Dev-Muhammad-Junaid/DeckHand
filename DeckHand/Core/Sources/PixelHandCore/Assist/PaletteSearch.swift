@@ -115,16 +115,58 @@ public enum PaletteSearch {
         recents: [String] = [],
         limit: Int = maxResults
     ) -> [PaletteResult] {
+        results(query: query, index: Index(items: items), recents: recents, limit: limit)
+    }
+
+    /// The items with their titles, subtitles and keywords normalised once
+    /// (perf lane). Build it when the catalog changes, not per keystroke:
+    /// normalising every row's text again for every letter typed was most
+    /// of a query's cost.
+    public struct Index: Sendable {
+        struct Entry: Sendable {
+            let item: PaletteItem
+            let title: String
+            let words: [String]
+            /// The title's words and the keywords' and subtitle's words.
+            let allWords: [String]
+        }
+
+        let entries: [Entry]
+        let byID: [String: PaletteItem]
+
+        public init(items: [PaletteItem]) {
+            entries = items.map { item in
+                let title = PaletteSearch.normalize(item.title)
+                let words = title.split(whereSeparator: PaletteSearch.isSeparator).map(String.init)
+                let extra = item.keywords.map(PaletteSearch.normalize) + [PaletteSearch.normalize(item.subtitle)]
+                let extraWords = extra.flatMap { $0.split(whereSeparator: PaletteSearch.isSeparator).map(String.init) }
+                return Entry(item: item, title: title, words: words, allWords: words + extraWords)
+            }
+            byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+
+        public var count: Int { entries.count }
+        public var items: [PaletteItem] { entries.map(\.item) }
+    }
+
+    /// `results(query:items:recents:limit:)` over a prepared `Index`.
+    public static func results(
+        query: String,
+        index: Index,
+        recents: [String] = [],
+        limit: Int = maxResults
+    ) -> [PaletteResult] {
         let q = normalize(query)
         let limit = max(1, limit)
         if q.isEmpty {
-            let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            return Array(recents.compactMap { byID[$0] }.prefix(limit)).map(PaletteResult.item)
+            return Array(recents.compactMap { index.byID[$0] }.prefix(limit)).map(PaletteResult.item)
         }
         let recentSet = Set(recents)
+        let prepared = PreparedQuery(q)
         var scored: [(score: Double, index: Int, item: PaletteItem)] = []
-        for (index, item) in items.enumerated() {
-            let match = matchScore(query: q, item: item)
+        for (index, entry) in index.entries.enumerated() {
+            let item = entry.item
+            let match = matchScore(prepared, entry: entry)
             guard match > 0 else { continue }
             var total = match + item.kind.weight + min(5, 2 * log2(1 + max(0, item.usage)))
             if recentSet.contains(item.id) { total += 4 }
@@ -153,19 +195,38 @@ public enum PaletteSearch {
 
     /// How well `query` (already normalised) matches `item`; 0 for no match.
     public static func matchScore(query q: String, item: PaletteItem) -> Double {
-        let title = normalize(item.title)
+        guard let entry = Index(items: [item]).entries.first else { return 0 }
+        return matchScore(PreparedQuery(q), entry: entry)
+    }
+
+    /// A normalised query split once, not once per row.
+    struct PreparedQuery {
+        let text: String
+        let tokens: [String]
+        let compact: String
+        let isLongEnough: Bool
+
+        init(_ q: String) {
+            text = q
+            tokens = q.split(whereSeparator: PaletteSearch.isSeparator).map(String.init)
+            compact = q.filter { !$0.isWhitespace }
+            isLongEnough = q.count >= 2
+        }
+    }
+
+    static func matchScore(_ query: PreparedQuery, entry: Index.Entry) -> Double {
+        let q = query.text
+        let title = entry.title
         guard !q.isEmpty, !title.isEmpty else { return 0 }
-        let words = title.split(whereSeparator: isSeparator).map(String.init)
-        let tokens = q.split(whereSeparator: isSeparator).map(String.init)
+        let words = entry.words
+        let tokens = query.tokens
         if title == q { return 100 }
         if title.hasPrefix(q) { return 80 }
         if words.contains(where: { $0.hasPrefix(q) }) { return 65 }
         if !tokens.isEmpty, tokens.allSatisfy({ t in words.contains { $0.hasPrefix(t) } }) { return 55 }
         if title.contains(q) { return 40 }
-        let extra = item.keywords.map(normalize) + [normalize(item.subtitle)]
-        let extraWords = extra.flatMap { $0.split(whereSeparator: isSeparator).map(String.init) }
-        if !tokens.isEmpty, tokens.allSatisfy({ t in (words + extraWords).contains { $0.hasPrefix(t) } }) { return 30 }
-        if q.count >= 2, isSubsequence(q.filter { !$0.isWhitespace }, of: title) { return 12 }
+        if !tokens.isEmpty, tokens.allSatisfy({ t in entry.allWords.contains { $0.hasPrefix(t) } }) { return 30 }
+        if query.isLongEnough, isSubsequence(query.compact, of: title) { return 12 }
         return 0
     }
 
