@@ -99,12 +99,7 @@ struct PaletteResultsList: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let chord {
-                Text(chord)
-                    .font(.caption.monospaced().weight(.semibold))
-                    .foregroundStyle(PixelHandTheme.ink2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, PixelHandTheme.Space.xs)
-                    .background(PixelHandTheme.fill, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
+                PHKbd(text: chord)
             }
         }
         .padding(.horizontal, PixelHandTheme.Space.sm)

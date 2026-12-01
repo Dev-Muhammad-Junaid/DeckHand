@@ -92,12 +92,11 @@ struct WidgetGlyphView: View {
     var body: some View {
         switch glyph {
         case let .pixel(name):
-            if let bitmap = PixelGlyphs.named(name) {
-                DotBitmap(size: GlyphBitmap.size, side: side, accentDot: bitmap.accent.map { ($0.x, $0.y) }, accent: accent) { x, y in
-                    bitmap.isOn(x, y)
-                }
-            } else {
-                Image(systemName: "square.grid.3x3").font(.system(size: side * 0.7))
+            // An unknown name falls back to the Deck's own glyph, drawn with
+            // the same dot renderer (DA-021), not an SF Symbol.
+            let bitmap = PixelGlyphs.named(name) ?? PixelGlyphs.deck
+            DotBitmap(size: GlyphBitmap.size, side: side, accentDot: bitmap.accent.map { ($0.x, $0.y) }, accent: accent) { x, y in
+                bitmap.isOn(x, y)
             }
         case let .bitmap(data):
             DotBitmap(size: data.size, side: side, accentDot: data.accent.map { ($0.x, $0.y) }, accent: accent) { x, y in
