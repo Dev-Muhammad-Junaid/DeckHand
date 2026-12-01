@@ -41,8 +41,8 @@ weekly usage limit is close).
 
 
 
-| Live sync phase 2: web/Electron text, per-app opt-in (may bump the protocol to 18); started by the primary | session_01H5HwAS1iDVYuFHmFVFxyt5 | claude/pixelhand-lane-live-sync-web | `LANE-live-sync-web.md` ends `Lane: READY TO MERGE` |
-| Live sync phase 3: loupe tap and drag; started by the primary | session_01H5HwAVp9J81gS5annftmpn | claude/pixelhand-lane-live-sync-loupe | `LANE-live-sync-loupe.md` ends `Lane: READY TO MERGE` |
+
+| Build 35 pre-merged and green, held for build 34's Mac results | (coordinator) | local `claude/pixelhand-staging-35` at `17a4bcf` (not pushed) | after build 34's results (and any P1/P2 fixes), merge live-sync-web (`83fb96d`) then live-sync-loupe (`6f3944c`) into integration, reusing the resolutions below, and queue build 35 with the visual guide pass |
 
 ## Queue (start in order, max 3 running)
 
@@ -348,3 +348,10 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - **Build 34 queued.**
 - 2026-11-30 23:10 UTC: the primary started live-sync-web (phase 2) and live-sync-loupe (phase 3), both from build 34. They're in the table; they batch into build 35 after build 34's Mac results.
 - 2026-11-30 23:40 UTC: the owner set the finishing order (DECISIONS.md `60be328`): build 35 (live sync phases 2 and 3, plus the visual guide pass on the Mac); then the perf and design-audit lanes; then fixes → build 36 (Instruments against the budgets); then the owner's final testing, release prep and the website. Recorded in the top note.
+- 2026-12-01 02:15 UTC: live-sync-web and live-sync-loupe are both READY. Build 34 still has no Mac results.
+  - Pre-merged both on local staging (`17a4bcf`).
+  - Both bumped the protocol to 18. Renumbered: web = 18, loupe = **19**. Updated the `PixelHandProtocol` history and `PROTOCOL.md` (loupe row 19; the input/system domain rows combined), and set `expectedCaseCount` = 67 (64 + 2 + 1).
+  - Fixtures re-recorded at v19 (`PH_RECORD_FIXTURES=1`). `run.sh` gets both files.
+  - UI tests: applied the loupe diff; the loupe walk renamed to `test61_LoupeTapAndDrag` (web keeps `test60`).
+  - The web lane's version test now accepts ≥ 18. `TextRange` is qualified in `LiveSyncWebTests`.
+  - Core 1798/1798 passes; the type check passes; the UI tests parse and balance.
