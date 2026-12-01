@@ -400,7 +400,7 @@ private let chrome = "com.google.Chrome"
 // MARK: - Typing at the Mac's caret
 
 @Suite struct TextSyncAtCaretTests {
-    func plan(_ old: String, _ new: String, caret: TextRange) -> [TextSyncRawInput]? {
+    func plan(_ old: String, _ new: String, caret: PixelHandCore.TextRange) -> [TextSyncRawInput]? {
         TextSyncAtCaret.plan(TextEdit.between(old, new), caret: caret, in: old)
     }
 
@@ -422,11 +422,11 @@ private let chrome = "com.google.Chrome"
 
     @Test("Typing over the Mac's selection replaces all of it")
     func overSelection() {
-        #expect(plan("say hello", "say help", caret: TextRange(start: 4, length: 5)) == [.text("help")])
-        #expect(plan("say hello", "say ", caret: TextRange(start: 4, length: 5)) == [.keys(["delete"])])
-        #expect(plan("say hello", "say X", caret: TextRange(start: 4, length: 5)) == [.text("X")])
+        #expect(plan("say hello", "say help", caret: PixelHandCore.TextRange(start: 4, length: 5)) == [.text("help")])
+        #expect(plan("say hello", "say ", caret: PixelHandCore.TextRange(start: 4, length: 5)) == [.keys(["delete"])])
+        #expect(plan("say hello", "say X", caret: PixelHandCore.TextRange(start: 4, length: 5)) == [.text("X")])
         // An edit outside the selection can't be done there.
-        #expect(plan("say hello", "Xsay hello", caret: TextRange(start: 4, length: 5)) == nil)
+        #expect(plan("say hello", "Xsay hello", caret: PixelHandCore.TextRange(start: 4, length: 5)) == nil)
     }
 
     @Test("An edit elsewhere can't be done at the caret")
@@ -462,7 +462,7 @@ private let chrome = "com.google.Chrome"
     }
 
     /// An Electron contenteditable: mirrored, typing at the caret.
-    func electron(_ value: String, rev: UInt32, sel: TextRange? = nil) -> FocusedTextState {
+    func electron(_ value: String, rev: UInt32, sel: PixelHandCore.TextRange? = nil) -> FocusedTextState {
         FocusedTextState(field: field, revision: rev, readable: .yes, window: TextWindow(start: 0, value: value),
                          length: value.utf16.count, selection: sel ?? .caret(value.utf16.count),
                          canSetSelection: false, canEdit: false, engine: .electron)
@@ -672,7 +672,7 @@ private let chrome = "com.google.Chrome"
             TextSyncLog.describe(off),
             TextSyncLog.describe(TextReadingAnswer(app: "com.secret.app", outcome: .allowed)),
             TextSyncLog.describe(TextReadingAnswer(app: "com.secret.app", outcome: .refused(reason: .notInFront))),
-            TextSyncLog.describeWebRead(engine: .webKit, path: .markers, length: 19, window: TextRange(start: 0, length: 19), caretKnown: true),
+            TextSyncLog.describeWebRead(engine: .webKit, path: .markers, length: 19, window: PixelHandCore.TextRange(start: 0, length: 19), caretKnown: true),
         ]
         for line in lines {
             #expect(!line.contains("bank"))
