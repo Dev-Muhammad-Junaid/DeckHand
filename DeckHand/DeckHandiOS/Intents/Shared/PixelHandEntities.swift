@@ -153,7 +153,7 @@ enum MediaKeyOption: String, AppEnum, CaseIterable, Sendable {
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Media Key"
     static let caseDisplayRepresentations: [MediaKeyOption: DisplayRepresentation] = [
-        .playPause: DisplayRepresentation(title: "Play/Pause", image: .init(systemName: "playpause")),
+        .playPause: DisplayRepresentation(title: "Play or Pause", image: .init(systemName: "playpause")),
         .next: DisplayRepresentation(title: "Next Track", image: .init(systemName: "forward")),
         .previous: DisplayRepresentation(title: "Previous Track", image: .init(systemName: "backward")),
     ]
@@ -172,10 +172,10 @@ enum MirrorModeOption: String, AppEnum, CaseIterable, Sendable {
     case stop
     case toggle
 
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Mirror"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Screen"
     static let caseDisplayRepresentations: [MirrorModeOption: DisplayRepresentation] = [
-        .start: "Start",
-        .stop: "Stop",
+        .start: "Show",
+        .stop: "Hide",
         .toggle: "Toggle",
     ]
 

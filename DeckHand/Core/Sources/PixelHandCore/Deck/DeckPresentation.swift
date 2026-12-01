@@ -227,7 +227,7 @@ extension Action {
         case let .menuCommand(bundleID, path):
             return "Menu › " + path.joined(separator: " › ") + " in \(name(bundleID))"
         case let .macShortcut(shortcut):
-            return "Run the Shortcut “\(shortcut)”"
+            return "Run the Mac shortcut “\(shortcut)”"
         case let .sequence(steps):
             let count = steps.filter { $0.action != nil }.count
             return "Run \(count) \(count == 1 ? "step" : "steps") in order"
@@ -377,7 +377,7 @@ extension DeckPage {
         switch kind {
         case .home: return "Home"
         case .context: return "Context"
-        case .shortcuts: return "Shortcuts"
+        case .shortcuts: return "Mac shortcuts"
         case let .app(bundleID): return appName(bundleID) ?? bundleID
         case .custom: return "Page"
         }

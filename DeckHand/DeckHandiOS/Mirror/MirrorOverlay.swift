@@ -184,7 +184,7 @@ struct MirrorDisplayPicker: View {
                 }
                 if session.mirrorDisplays.count > 1, !windowActive {
                     Toggle(isOn: $settings.mirrorFollowsCursor) {
-                        Label("Follow cursor", systemImage: "cursorarrow.motionlines")
+                        Label("Follow pointer", systemImage: "cursorarrow.motionlines")
                     }
                 }
             } label: {
@@ -203,7 +203,7 @@ struct MirrorDisplayPicker: View {
             }
             .padding(6)
             .accessibilityIdentifier("ph.mirror.displayPicker")
-            .accessibilityLabel(window.map { "Mirrored window: \($0.longLabel)" } ?? "Mirrored display: \(selectedLabel)")
+            .accessibilityLabel(window.map { "Showing window: \($0.longLabel)" } ?? "Showing display: \(selectedLabel)")
         }
     }
 

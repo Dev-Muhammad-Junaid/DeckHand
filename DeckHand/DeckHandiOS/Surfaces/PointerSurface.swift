@@ -144,7 +144,7 @@ struct PointerSurface: View {
         .accessibilityElement()
         .accessibilityLabel("Trackpad")
         .accessibilityValue(caption.spoken)
-        .accessibilityHint("Touch directly to move the pointer. Actions has clicks, scrolling and Mac gestures.")
+        .accessibilityHint("Touch directly to move the pointer. Swipe up or down for clicks, scrolling and Mac gestures.")
         .accessibilityAddTraits(.allowsDirectInteraction)
         .accessibilityIdentifier("ph.trackpad")
         .accessibilityAction(named: "Click") { click(.left) }

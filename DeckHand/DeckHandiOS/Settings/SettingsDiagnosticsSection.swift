@@ -18,6 +18,7 @@ import SwiftUI
 struct SettingsDiagnosticsSection: View {
     private let diagnostics = ConnectionDiagnostics.shared
     private let link = RemoteLinkStatus.shared
+    @EnvironmentObject private var settings: DeckHandSettings
 
     @State private var export: ExportState = .idle
 
@@ -41,7 +42,7 @@ struct SettingsDiagnosticsSection: View {
                     .accessibilityIdentifier("ph.settings.diagnostics.session")
                 }
                 if link.isAway {
-                    LabeledContent("Mirror quality", value: "Away (VPN or slow link)")
+                    LabeledContent("Screen quality", value: "Away (VPN or slow link)")
                 }
             }
             LabeledContent("Protocol", value: "\(PixelHandProtocol.version)")
@@ -49,7 +50,7 @@ struct SettingsDiagnosticsSection: View {
             if diagnostics.problems.isEmpty {
                 Text("No connection problems since Pixel Hand opened.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
             } else {
                 ForEach(diagnostics.problems) { problem in
                     VStack(alignment: .leading, spacing: 2) {
@@ -58,11 +59,14 @@ struct SettingsDiagnosticsSection: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Text(problem.at.formatted(date: .omitted, time: .shortened))
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PixelHandTheme.ink2)
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
+
+            // A developer tool (DA-040): the Screen's frame rate and bit rate line.
+            SettingsToggle("Show stream stats", glyph: PixelGlyphs.console, isOn: $settings.showMirrorStats)
 
             exportRow
         } header: {
@@ -88,7 +92,7 @@ struct SettingsDiagnosticsSection: View {
             HStack(spacing: PixelHandTheme.Space.sm) {
                 DotWave(pitch: 2.5, label: "Gathering logs")
                 Text("Gathering logs…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
             }
         case let .ready(url):
             ShareLink(item: url) {

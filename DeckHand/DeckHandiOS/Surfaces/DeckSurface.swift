@@ -422,9 +422,9 @@ struct DeckSurface: View {
                 }
                 if !store.document.pages.contains(where: { $0.kind == .shortcuts }) {
                     Button {
-                        model.addPage(title: "Shortcuts", kind: .shortcuts)
+                        model.addPage(title: "Mac shortcuts", kind: .shortcuts)
                     } label: {
-                        Label("Shortcuts page", systemImage: "square.stack.3d.up")
+                        Label("Mac shortcuts page", systemImage: "square.stack.3d.up")
                     }
                 }
             }
@@ -678,7 +678,7 @@ struct DeckSurface: View {
     private func emptyPage(_ page: DeckPage) -> some View {
         let appName = page.appBundleID.flatMap { apps[$0]?.displayName }
         let message: String = switch page.kind {
-        case .shortcuts: "Add a key that runs one of the Mac’s Shortcuts."
+        case .shortcuts: "Add a key that runs a Mac shortcut from the Shortcuts app."
         case .context: "Keys for the app in front show here."
         default: appName.map { "Add keys for \($0) from the action library." } ?? "Add keys from the action library."
         }

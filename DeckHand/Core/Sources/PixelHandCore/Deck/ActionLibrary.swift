@@ -49,7 +49,7 @@ public enum ActionKind: String, CaseIterable, Sendable, Identifiable {
         case .launchApp: "Open an app"
         case .system: "Mac action"
         case .media: "Media key"
-        case .macShortcut: "Mac Shortcut"
+        case .macShortcut: "Mac shortcut"
         case .typeText: "Type text"
         case .sequence: "Action with steps"
         }
@@ -275,7 +275,7 @@ extension ActionValidation.Issue {
         case .emptyMenuPath: "Type the menu path, like File › New Tab."
         case .menuPathTooDeep: "Menu paths can be at most \(ActionLimits.maxMenuPathComponents) levels deep."
         case .badMenuTitle: "One of the menu titles is too long or empty."
-        case .badShortcutName: "Type the Shortcut’s name as it appears in the Shortcuts app."
+        case .badShortcutName: "Type the Mac shortcut’s name as it appears in the Shortcuts app."
         case .emptyText: "Type the text the key should type."
         case .textTooLong: "That’s too much text for one key. Keep it under \(TypingPolicy.maxMessageBytes / 1024) KB."
         case .badText: "The text has characters the Mac can’t type, like escape codes. Line breaks and tabs are fine."

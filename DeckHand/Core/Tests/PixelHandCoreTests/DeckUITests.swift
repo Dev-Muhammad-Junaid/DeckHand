@@ -166,7 +166,7 @@ struct DeckTextAndGridTests {
         let sequence = Action.sequence(steps: [.run(action: .media(key: .next)), .delay(milliseconds: 100), .run(action: .media(key: .next))])
         #expect(sequence.chordText == "2 steps")
         #expect(Action.menuCommand(bundleID: safari, path: ["File", "New Tab"]).summary { _ in "Safari" } == "Menu › File › New Tab in Safari")
-        #expect(Action.macShortcut(name: "Tidy").summary() == "Run the Shortcut “Tidy”")
+        #expect(Action.macShortcut(name: "Tidy").summary() == "Run the Mac shortcut “Tidy”")
     }
 
     @Test("The grid keeps the class's columns, 3 at AX1–AX2, rows at AX3+")
@@ -296,7 +296,7 @@ struct DeckEditingTests {
     func inspectorMessages() {
         let key = DeckKey(id: "k", appearance: KeyAppearance(label: " "), action: .macShortcut(name: ""))
         let messages = DeckValidation.keyIssues(key).compactMap(\.inspectorMessage)
-        #expect(messages == ["Give the key a label.", "Type the Shortcut’s name as it appears in the Shortcuts app."])
+        #expect(messages == ["Give the key a label.", "Type the Mac shortcut’s name as it appears in the Shortcuts app."])
     }
 
     @Test("Menu paths type with › or >")

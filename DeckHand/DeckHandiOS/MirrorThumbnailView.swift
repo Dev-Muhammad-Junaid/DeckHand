@@ -306,7 +306,7 @@ struct MirrorThumbnailView: View {
             }
             .buttonStyle(.plain)
             .phosphorFocusable(cornerRadius: 12)
-            .accessibilityLabel("Close live mirror")
+            .accessibilityLabel("Close Screen")
             .accessibilityIdentifier("ph.mirror.close")
         }
         .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
@@ -368,7 +368,7 @@ struct MirrorThumbnailView: View {
             height: containerSize.height > 0 ? containerSize.height : nil,
             alignment: .topLeading
         )
-        .accessibilityLabel("Live mirror of the Mac screen")
+        .accessibilityLabel("Screen: the Mac's display, live")
         .accessibilityHint("Drag to move. Pinch to resize. Tap to shrink or restore. Chevrons switch desktops. The menu at the top left picks a display.")
     }
 

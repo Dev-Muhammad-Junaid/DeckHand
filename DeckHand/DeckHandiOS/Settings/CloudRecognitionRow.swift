@@ -21,20 +21,20 @@ struct CloudRecognitionRow: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text("Recognize my own devices")
-                    .foregroundStyle(status.isActive ? Color.primary : Color.secondary)
+                    .foregroundStyle(status.isActive ? PixelHandTheme.ink : PixelHandTheme.ink2)
                 Spacer(minLength: 8)
                 Text(status.badge)
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(status.isActive ? PixelHandTheme.Brand.mint : Color.secondary)
+                    .foregroundStyle(status.isActive ? PixelHandTheme.Brand.mint : PixelHandTheme.ink2)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(
-                        Capsule().fill((status.isActive ? PixelHandTheme.Brand.mint : Color.secondary).opacity(0.14))
+                        Capsule().fill((status.isActive ? PixelHandTheme.Brand.mint : PixelHandTheme.ink2).opacity(0.14))
                     )
             }
             Text(status.detail)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PixelHandTheme.ink2)
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)

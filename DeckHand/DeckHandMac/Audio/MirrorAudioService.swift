@@ -150,7 +150,7 @@ final class MirrorAudioService {
     /// as a sentence.
     static func unavailableMessage(_ reason: String) -> String {
         let base = "The Mac’s sound couldn’t be played here."
-        let tail = "The mirror carries on without it."
+        let tail = "The Screen carries on without it."
         guard let sentence = UserFacingError.sentence(from: reason) else { return "\(base) \(tail)" }
         return "\(base) \(sentence) \(tail)"
     }

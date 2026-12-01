@@ -24,14 +24,16 @@ public enum SubscriptionCopy {
 
     // MARK: Features
 
-    /// Short name for a feature, for "Mirror is part of Pixel Hand Pro".
+    /// Short name for a feature, for "Screen is part of Pixel Hand Pro".
+    /// The names follow what a person sees in the app: the Screen tab
+    /// (DA-031) and the Deck with its Actions (08 Deck rethink, DA-035).
     public static func title(_ feature: ProFeature) -> String {
         switch feature {
         case .trackpad: "Trackpad"
         case .keyboard: "Keyboard"
         case .mediaKeys: "Media keys"
-        case .decks: "Shortcut chips and decks"
-        case .mirror: "Live mirror"
+        case .decks: "Deck and Actions"
+        case .mirror: "Screen"
         case .capture: "Capture and text recognition"
         case .multipleMacs: "All your Macs"
         case .sharing: "Clipboard sharing"
@@ -45,8 +47,8 @@ public enum SubscriptionCopy {
         case .trackpad: "Multi-touch pointer, clicks, drag and scrolling."
         case .keyboard: "Type on your Mac, with shortcuts and modifiers."
         case .mediaKeys: "Play, pause and skip."
-        case .decks: "One-tap shortcuts for the app in front, dialog buttons and the app launcher."
-        case .mirror: "See your Mac's screen live, sharp as it grows, a whole display or one window."
+        case .decks: "Keys for the app in front, your own pages and Actions that run several steps."
+        case .mirror: "A live mirror of your Mac's screen, sharp as it grows: a whole display or one window."
         case .capture: "Grab the screen, a region or a window; mark it up and pull out the text."
         case .multipleMacs: "Switch between every Mac you own."
         case .sharing: "Copy on one device, paste on the other."
@@ -75,6 +77,10 @@ public enum SubscriptionCopy {
         if feature == .multipleMacs { return "Control all your Macs" }
         return "\(title(feature)) is part of Pixel Hand Pro"
     }
+
+    /// The free-plan blurb in Settings › Subscription. Uses each Pro
+    /// feature's `title`, so the nouns match the paywall.
+    public static let freePlanDetail = "The free plan includes the trackpad, keyboard and media keys with one Mac. Pro adds the Deck and Actions, the Screen, capture and text recognition, clipboard sharing and all your Macs. Family Sharing is supported."
 
     /// What the free plan keeps, under the feature list.
     public static let freePlanSummary = "Free forever: trackpad, keyboard and media keys with one Mac."

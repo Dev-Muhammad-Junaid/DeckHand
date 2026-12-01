@@ -72,7 +72,7 @@ struct MirrorPane: View {
                     .accessibilityActions {
                         // Live Text on the JPEG stream; the HEVC layer has no still to read.
                         if !session.mirrorShowsVideo, let image = session.mirrorImage {
-                            Button("Read text on screen") {
+                            Button("Read text") {
                                 Task {
                                     let result = await TextReader.read(image)
                                     AccessibilityNotification.Announcement(result.text ?? "No text found").post()
@@ -390,7 +390,7 @@ struct MirrorPane: View {
                         mirroredDisplayID: session.selectedMirrorDisplayID,
                         mirroringWindow: windowActive
                     ),
-                    label: windowActive ? "Mirrored window. Choose a display or window" : "Choose a display",
+                    label: windowActive ? "Showing a window. Choose a display or window" : "Choose a display",
                     isOn: settings.mirrorFollowsCursor && !windowActive,
                     action: { isPickerPresented = true }
                 )

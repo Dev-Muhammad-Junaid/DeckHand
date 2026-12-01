@@ -347,7 +347,7 @@ struct ActionFields: View {
                 ForEach(MediaKey.allCases, id: \.self) { Text($0.title).tag($0) }
             }
         case let .macShortcut(name):
-            TextField("Shortcut name", text: Binding(get: { name }, set: { action = .macShortcut(name: $0) }))
+            TextField("Mac shortcut name", text: Binding(get: { name }, set: { action = .macShortcut(name: $0) }))
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
         case let .typeText(text):

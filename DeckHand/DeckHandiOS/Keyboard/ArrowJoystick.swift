@@ -362,7 +362,7 @@ struct CaretStepperElement: View {
             .accessibilityElement()
             .accessibilityLabel("Move the caret")
             .accessibilityValue(CaretStepper.spokenValue(unit: unit, held: held()))
-            .accessibilityHint("Swipe up to move forward, down to move back. Actions choose what a step moves by.")
+            .accessibilityHint("Swipe up to move forward, down to move back. Use the rotor to choose what a step moves by.")
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: send(CaretStepper.step(unit: unit, increment: true, held: held()))

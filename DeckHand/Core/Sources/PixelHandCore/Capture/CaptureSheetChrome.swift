@@ -128,7 +128,7 @@ public enum CaptureSheetChrome {
     /// The window picker's empty state, which is also what a locked Mac
     /// sends back (an empty list).
     public static func emptyWindowsMessage(isMirror: Bool) -> String {
-        let verb = isMirror ? "mirror" : "capture"
+        let verb = isMirror ? "show" : "capture"
         return "Open a window on the Mac to \(verb) it. If the Mac is locked, unlock it first."
     }
 

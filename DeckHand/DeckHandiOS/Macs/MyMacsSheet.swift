@@ -165,7 +165,7 @@ struct MyMacsSheet: View {
                 Button(role: .destructive) {
                     switcher.forget(listing.deviceID)
                 } label: {
-                    Label("Remove from My Macs", systemImage: "minus.circle")
+                    Label("Forget", systemImage: "minus.circle")
                 }
                     .accessibilityIdentifier("ph.macs.remove")
             }

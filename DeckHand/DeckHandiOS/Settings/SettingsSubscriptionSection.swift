@@ -94,7 +94,7 @@ struct SettingsSubscriptionSection: View {
             if let error = store.errorMessage, !isPaywallPresented {
                 Text(error)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
             }
 
             if !entitlements.isPro, let freeMac = store.freeMac {
@@ -110,7 +110,7 @@ struct SettingsSubscriptionSection: View {
                         Text("Unlock Pro for testing")
                         Text("Development and TestFlight builds only. App Store builds never show this.")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PixelHandTheme.ink2)
                     }
                 }
                 .accessibilityIdentifier("ph.settings.developerUnlock")
@@ -118,7 +118,7 @@ struct SettingsSubscriptionSection: View {
         } header: {
             SettingsSectionHeader("Subscription", glyph: PixelGlyphs.add)
         } footer: {
-            Text("The free plan includes the trackpad, keyboard and media keys with one Mac. Pro adds chips and decks, the live mirror, capture and text recognition, clipboard sharing and all your Macs. Family Sharing is supported.")
+            Text(SubscriptionCopy.freePlanDetail)
         }
         .onChange(of: isManagePresented) { _, isPresented in
             if !isPresented { Task { await store.refresh() } }

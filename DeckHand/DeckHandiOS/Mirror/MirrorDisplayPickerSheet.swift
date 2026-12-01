@@ -2,7 +2,7 @@
 //  MirrorDisplayPickerSheet.swift
 //  DeckHandiOS – Mirror
 //
-//  "Show which display?" (UX-016): the Mac's displays drawn to scale in its
+//  "Display" (UX-016, DA-039): the Mac's displays drawn to scale in its
 //  arrangement, each with its desktop dots, the phosphor pointer glyph on
 //  the display that has the cursor, Follow the cursor, and Window… (S14).
 //  Opens from the display button in the mirror toolbar.
@@ -44,7 +44,7 @@ struct MirrorDisplayPickerSheet: View {
                         if session.mirrorDisplays.count > 1 {
                             Toggle(isOn: $settings.mirrorFollowsCursor) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Follow the cursor")
+                                    Text("Follow the pointer")
                                         .font(.body)
                                     Text("Switch the picture when the pointer moves to another display")
                                         .font(.footnote)
@@ -75,7 +75,7 @@ struct MirrorDisplayPickerSheet: View {
                                     Text(windowTitle)
                                         .font(.body)
                                         .foregroundStyle(.phInk)
-                                    Text("Mirror one app window, sharper on a small screen")
+                                    Text("Show one app window, sharper on a small screen")
                                         .font(.footnote)
                                         .foregroundStyle(.phInk2)
                                 }
@@ -98,7 +98,7 @@ struct MirrorDisplayPickerSheet: View {
                 .padding(.bottom, PixelHandTheme.Space.xl)
             }
             .background(PixelHandTheme.canvas)
-            .navigationTitle("Show which display?")
+            .navigationTitle("Display")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -134,7 +134,7 @@ struct MirrorDisplayPickerSheet: View {
         let name = cursorDisplayID.flatMap { id in session.mirrorDisplays.first { $0.displayID == id }?.name }
         let base = session.mirrorDisplays.count > 1 ? "Arranged as on \(macName)." : "\(macName) has one display."
         guard let name, session.mirrorDisplays.count > 1 else { return base }
-        return "\(base) The cursor is on \(name)."
+        return "\(base) The pointer is on \(name)."
     }
 
     private var windowTitle: String {

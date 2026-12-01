@@ -37,7 +37,7 @@ struct RemoteLinkBadge: View {
             Label(LinkKind.tunnel.displayName, systemImage: LinkKind.tunnel.systemImage)
                 .labelStyle(.titleAndIcon)
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PixelHandTheme.ink2)
                 .accessibilityLabel("Connected over a VPN")
         default:
             EmptyView()

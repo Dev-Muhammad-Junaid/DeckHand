@@ -2,9 +2,10 @@
 //  SettingsMirrorSection.swift
 //  DeckHandiOS
 //
-//  Settings › Live mirror: sharpness, frame rate, remembered layout,
+//  Settings › Screen: sharpness, frame rate, remembered layout,
 //  follow cursor, HEVC video (S5), the Mac's sound (S17), Picture in
-//  Picture (UX-041, Pro like the mirror) and the stream stats line.
+//  Picture (UX-041, Pro like the mirror). The stream stats switch is a
+//  developer tool, so it lives in Diagnostics (DA-040).
 //  Split out of SettingsView.swift (PH-010).
 //
 
@@ -39,7 +40,7 @@ struct SettingsMirrorSection: View {
 
             SettingsToggle("Remember size and position", glyph: PixelGlyphs.region, isOn: $settings.rememberMirrorLayout)
 
-            SettingsToggle("Follow the cursor between displays", glyph: PixelGlyphs.displays, isOn: $settings.mirrorFollowsCursor)
+            SettingsToggle("Follow the pointer between displays", glyph: PixelGlyphs.displays, isOn: $settings.mirrorFollowsCursor)
 
             SettingsToggle(
                 "Efficient video (HEVC)",
@@ -51,7 +52,7 @@ struct SettingsMirrorSection: View {
             SettingsToggle(
                 "Play the Mac’s sound",
                 glyph: PixelGlyphs.soundOn,
-                subtitle: "While the mirror is open, a moment behind.",
+                subtitle: "While the Screen is open, a moment behind.",
                 isOn: $settings.mirrorPlaysMacAudio
             )
 
@@ -59,18 +60,17 @@ struct SettingsMirrorSection: View {
                 SettingsToggle(
                     "Keep watching in Picture in Picture",
                     glyph: PixelGlyphs.pictureInPicture,
-                    subtitle: "When you leave Pixel Hand with the mirror open.",
+                    subtitle: "When you leave Pixel Hand with the Screen open.",
                     isOn: $settings.mirrorPiPAutoStart
                 )
                 .requiresPro(.mirror)
             }
 
-            SettingsToggle("Show stream stats", glyph: PixelGlyphs.console, isOn: $settings.showMirrorStats)
         } header: {
-            SettingsSectionHeader("Live mirror", glyph: PixelGlyphs.screen)
+            SettingsSectionHeader("Screen", glyph: PixelGlyphs.screen)
         } footer: {
             // One or two sentences (VQ-053); each switch explains itself.
-            Text("Sharpness and frame rate decide how much of your network the mirror uses. If the picture stutters, lower both.")
+            Text("Sharpness and frame rate decide how much of your network the Screen uses. If the picture stutters, lower both.")
         }
     }
 }

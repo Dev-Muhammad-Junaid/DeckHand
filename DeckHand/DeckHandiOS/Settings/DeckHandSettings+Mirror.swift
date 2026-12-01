@@ -43,7 +43,7 @@ enum MirrorSharpness: String, CaseIterable, Identifiable, Codable {
 
     var detail: String {
         switch self {
-        case .auto: return "Matches the size you pinch the mirror to."
+        case .auto: return "Matches the size you pinch the Screen to."
         case .saver: return "Lowest resolution. Best on a weak network."
         case .sharp: return "Highest resolution the Mac will send."
         }

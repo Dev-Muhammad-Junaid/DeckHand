@@ -74,10 +74,10 @@ struct PixelHandShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: SetMirrorIntent(),
             phrases: [
-                "\(\.$mode) the mirror in \(.applicationName)",
-                "Mirror my Mac with \(.applicationName)",
+                "\(\.$mode) the Screen in \(.applicationName)",
+                "Show my Mac's screen with \(.applicationName)",
             ],
-            shortTitle: "Mirror",
+            shortTitle: "Screen",
             systemImageName: "rectangle.on.rectangle"
         )
         AppShortcut(

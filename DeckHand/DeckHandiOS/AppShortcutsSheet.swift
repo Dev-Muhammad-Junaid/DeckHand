@@ -283,16 +283,16 @@ struct AppShortcutsSheet: View {
         HStack(spacing: 8) {
             Text(section.title.uppercased())
                 .font(.system(.caption2, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color.secondary.opacity(0.85))
+                .foregroundStyle(PixelHandTheme.ink2)
                 .tracking(0.5)
 
             Text("\(section.bindings.count)")
                 .font(.system(.caption2, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(PixelHandTheme.ink2)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(
-                    Capsule().fill(Color.primary.opacity(0.07))
+                    Capsule().fill(PixelHandTheme.fill)
                 )
 
             Spacer()
@@ -300,7 +300,7 @@ struct AppShortcutsSheet: View {
             if section.collapsible {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
                     .rotationEffect(.degrees(expanded ? 0 : -90))
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
             }
@@ -329,10 +329,10 @@ struct AppShortcutsSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(app.displayName)
                     .font(.system(.headline, design: .rounded))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(PixelHandTheme.ink)
                 Text(allBindings.isEmpty ? "No shortcuts yet" : "\(allBindings.count) shortcut\(allBindings.count == 1 ? "" : "s")")
                     .font(.system(.caption, design: .rounded))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
             }
             Spacer()
         }
@@ -345,7 +345,7 @@ struct AppShortcutsSheet: View {
         } else {
             RoundedRectangle(cornerRadius: 10)
                 .fill(PixelHandTheme.color(PaletteTokens.fill, for: colorScheme))
-                .overlay(Image(systemName: "app").foregroundStyle(.secondary))
+                .overlay(Image(systemName: "app").foregroundStyle(PixelHandTheme.ink2))
         }
     }
 
@@ -362,8 +362,8 @@ struct AppShortcutsSheet: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(
-                            Capsule().fill(Color.primary.opacity(0.08))
-                                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+                            Capsule().fill(PixelHandTheme.fill)
+                                .overlay(Capsule().strokeBorder(PixelHandTheme.hairline, lineWidth: 1))
                         )
                 }
                 Button {
@@ -382,7 +382,7 @@ struct AppShortcutsSheet: View {
                 .disabled(isImporting)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(PixelHandTheme.ink)
 
             if !CuratedShortcuts.bindings(for: app.bundleID).isEmpty,
                (store.hiddenCuratedIDs[app.bundleID]?.isEmpty == false) {
@@ -461,20 +461,20 @@ private struct ShortcutCard: View {
 
                 Text(label)
                     .font(.system(.footnote, design: .rounded, weight: .medium))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(PixelHandTheme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(binding.keyGlyphs)
                     .font(.system(.caption, design: .rounded, weight: .semibold))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(PixelHandTheme.ink2)
                     .lineLimit(1)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.primary.opacity(0.06))
+                            .fill(PixelHandTheme.fill)
                     )
             }
             .frame(maxWidth: .infinity)
@@ -485,7 +485,7 @@ private struct ShortcutCard: View {
                     .fill(PixelHandTheme.color(PaletteTokens.fill, for: colorScheme))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                            .strokeBorder(PixelHandTheme.fill, lineWidth: 1)
                     )
             )
             .scaleEffect(isPressed && !reduceMotion ? 0.96 : 1.0)
@@ -569,7 +569,7 @@ struct ShortcutEditor: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         Image(systemName: sfSymbol.isEmpty ? "keyboard" : sfSymbol)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PixelHandTheme.ink2)
                     }
                 }
 
@@ -593,7 +593,7 @@ struct ShortcutEditor: View {
                         Spacer()
                         Text(previewBinding.keyGlyphs)
                             .font(.system(.body, design: .rounded).weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PixelHandTheme.ink2)
                     }
                 }
             }

@@ -125,7 +125,7 @@ struct StoreCopyTests {
 
     @Test("Headlines name the locked feature")
     func headlines() {
-        #expect(SubscriptionCopy.headline(for: .mirror) == "Live mirror is part of Pixel Hand Pro")
+        #expect(SubscriptionCopy.headline(for: .mirror) == "Screen is part of Pixel Hand Pro")
         #expect(SubscriptionCopy.headline(for: .multipleMacs) == "Control all your Macs")
         #expect(SubscriptionCopy.headline(for: nil) == "Get more from Pixel Hand")
         #expect(SubscriptionCopy.headline(for: .trackpad) == "Get more from Pixel Hand")
