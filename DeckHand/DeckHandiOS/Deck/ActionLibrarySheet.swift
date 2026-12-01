@@ -156,7 +156,7 @@ struct ActionLibrarySheet: View {
             HStack(spacing: PixelHandTheme.Space.md) {
                 PHGlyph(glyph: glyph, pitch: PixelPitch.chip)
                     .foregroundStyle(PixelHandTheme.accent)
-                    .frame(width: 36, height: 36)
+                    .frame(width: GlyphTile.Size.listRow, height: GlyphTile.Size.listRow)
                     .background(PixelHandTheme.accentTint, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)

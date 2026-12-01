@@ -225,7 +225,7 @@ struct SettingsRowIcon: View {
     var body: some View {
         PHGlyph(glyph: glyph, pitch: 2, accent: PixelHandTheme.Brand.glow)
             .foregroundStyle(isLit ? PixelHandTheme.Brand.phosphor : PixelHandTheme.Brand.mist)
-            .frame(width: 30, height: 30)
+            .frame(width: GlyphTile.Size.row, height: GlyphTile.Size.row)
             .background(
                 LinearGradient(colors: [PixelHandTheme.Brand.screenRaised, PixelHandTheme.Brand.screen], startPoint: .topLeading, endPoint: .bottomTrailing),
                 in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.kbd, style: .continuous)
