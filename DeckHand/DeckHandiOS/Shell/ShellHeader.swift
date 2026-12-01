@@ -51,7 +51,6 @@ struct ShellHeader: View {
     /// switches Macs when two or more are in reach (`MacPillSwitchPlan`).
     let onMacs: () -> Void
     let onSettings: () -> Void
-    let onClassicLayout: () -> Void
     let onDisconnect: () -> Void
     /// iPad: the layout presets (UX-007).
     var presets: Binding<LayoutPreset>?
@@ -347,12 +346,6 @@ struct ShellHeader: View {
             Button(action: onSettings) {
                 Label("Settings", systemImage: "gearshape")
             }
-            #if DEBUG
-            // The legacy layout is a developer tool, never customer UI (VQ-035).
-            Button(action: onClassicLayout) {
-                Label("Classic layout (debug)", systemImage: "rectangle.grid.1x2")
-            }
-            #endif
             Divider()
             Button(role: .destructive, action: onDisconnect) {
                 Label("Disconnect", systemImage: "xmark.circle")

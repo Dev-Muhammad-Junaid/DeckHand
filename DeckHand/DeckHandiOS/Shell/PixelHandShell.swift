@@ -67,7 +67,6 @@ struct PixelHandShell: View {
     /// The approval state the root view shows, after timeout mapping.
     let authStatus: String
     let onSettings: () -> Void
-    let onClassicLayout: () -> Void
     let onDisconnect: () -> Void
 
     @EnvironmentObject private var settings: DeckHandSettings
@@ -1064,7 +1063,6 @@ struct PixelHandShell: View {
                 }
             },
             onSettings: onSettings,
-            onClassicLayout: onClassicLayout,
             onDisconnect: onDisconnect,
             presets: presets,
             onAsk: onAsk,

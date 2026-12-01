@@ -2,8 +2,8 @@
 //  TextFieldAction.swift
 //  DeckHandiOS
 //
-//  Edit chips shown while a text field is focused on the Mac.
-//  Split out of QuickActionsBar.swift (PH-010).
+//  The edit keys the context strip offers while a text field is focused
+//  on the Mac. (The classic layout's chip view was removed, DA-029.)
 //
 
 import SwiftUI
@@ -54,52 +54,5 @@ struct TextFieldAction: Identifiable {
                 .init(id: "return", symbol: "return",           label: "Submit", keys: ["return"],   isPrimary: true),
             ]
         }
-    }
-}
-
-struct TextFieldChip: View {
-    let action: TextFieldAction
-    let colorScheme: ColorScheme
-    let onTap: () -> Void
-
-    @State private var isPressed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(spacing: 2) {
-                Image(systemName: action.symbol)
-                    .font(.system(size: 13, weight: action.isPrimary ? .semibold : .medium))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(foreground)
-                Text(action.label)
-                    .font(.system(size: 9, weight: .medium, design: .rounded))
-                    .foregroundStyle(foreground.opacity(action.isPrimary ? 0.9 : 0.7))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .frame(minWidth: 48)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(background)
-            )
-            .scaleEffect(isPressed && !reduceMotion ? 0.93 : 1.0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: isPressed)
-        }
-        .buttonStyle(.plain)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in isPressed = true }
-                .onEnded   { _ in isPressed = false }
-        )
-    }
-
-    private var foreground: Color {
-        action.isPrimary ? .white : Color.primary.opacity(0.85)
-    }
-
-    private var background: Color {
-        action.isPrimary ? PixelHandTheme.accent : PixelHandTheme.color(PaletteTokens.fill, for: colorScheme)
     }
 }
