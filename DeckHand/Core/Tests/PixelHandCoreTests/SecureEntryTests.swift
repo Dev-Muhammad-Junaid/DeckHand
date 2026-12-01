@@ -131,7 +131,7 @@ struct SecureFieldPolicyTests {
         #expect(readability(role: "AXTextField", subrole: "AXSecureTextField", inWeb: true, app: "Safari", bundleID: "com.apple.Safari") == .secure)
         #expect(readability(role: "AXTextField", inWeb: true, app: "Safari", bundleID: "com.apple.Safari", labels: ["Password"]) == .secure)
         // Its ordinary fields stay "web text is off".
-        #expect(readability(role: "AXTextField", inWeb: true, app: "Safari", bundleID: "com.apple.Safari") == .webOff(app: "Safari"))
+        #expect(readability(role: "AXTextField", inWeb: true, app: "Safari", bundleID: "com.apple.Safari") == .webOff(app: "Safari", bundleID: "com.apple.Safari", denied: false))
     }
 
     @Test("A normal TextEdit field stays readable, not secure")
@@ -163,7 +163,7 @@ struct SecureEntryPolicyTests {
 
     @Test("Ordinary targets stay out of secure entry")
     func whenNotSecure() {
-        for reason in [TextReadability.yes, .webOff(app: "Claude"), .unsupported(app: "Chrome"), .terminal, .noField] {
+        for reason in [TextReadability.yes, .webOff(app: "Claude", bundleID: "com.anthropic.claudefordesktop", denied: false), .unsupported(app: "Chrome"), .terminal, .noField] {
             #expect(!SecureEntryPolicy.isSecure(readability: reason, lock: .unlocked, frontBundleID: "com.apple.TextEdit", frontApp: "TextEdit"))
         }
         #expect(!SecureEntryPolicy.isSecure(readability: nil, lock: .unlocked, frontBundleID: nil, frontApp: nil))

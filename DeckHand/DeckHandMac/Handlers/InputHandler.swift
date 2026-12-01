@@ -54,6 +54,11 @@ final class InputHandler: DomainHandler {
         case let .caretMove(move):
             FocusTextSync.shared.caretMove(move)
 
+        case let .pointAt(request):
+            // Live sync phase 3 (protocol 18): a tap or drag in the Type
+            // panel's loupe; the pointer goes back where it was after.
+            LoupePointerService.shared.handle(request, from: connection)
+
         case let .media(key):
             switch key {
             case .playPause: injector.sendMediaKey(NX_KEYTYPE_PLAY)

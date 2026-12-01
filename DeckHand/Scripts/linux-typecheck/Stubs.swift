@@ -141,6 +141,18 @@ func CGGetActiveDisplayList(_ max: UInt32, _ ids: UnsafeMutablePointer<CGDirectD
     func typeKey(_ stroke: LayoutKeyStroke) {}
     func typeNamedKey(_ name: String) {}
     func typeUnicode(_ text: String) {}
+    // Live sync phase 3 (loupe tap and drag)
+    func loupeButton(down: Bool, at point: CGPoint, clickCount: Int) {}
+    func loupeDrag(to point: CGPoint) {}
+}
+// Live sync phase 3: LoupePointerGlue.swift (Accessibility / CG glue;
+// LoupePointerService.swift is checked)
+@MainActor enum LoupePointerGlue {
+    static func displayBounds(_ displayID: UInt32) -> DisplayBounds? { nil }
+    static func focusedWindowFrame() -> DisplayBounds? { nil }
+    static func focusedFieldIsSecure() -> Bool { false }
+    static func doubleClickInterval() -> TimeInterval { 0.5 }
+    static func warpPointer(to point: CGPoint) {}
 }
 // iOS interaction lane (Carbon / AppKit inside; their callers are checked)
 @MainActor final class KeyboardLayoutMap {
@@ -279,6 +291,7 @@ final class FocusTextObserver: @unchecked Sendable {
         let pid: Int32
         let name: String?
         let bundleID: String?
+        var isElectron = false
     }
     struct Reading: Sendable {
         let elementKey: UInt64?
@@ -288,12 +301,31 @@ final class FocusTextObserver: @unchecked Sendable {
     var onChange: (@Sendable () -> Void)?
     func start(front: Front?) {}
     func stop() {}
-    func read(front: Front?, lock: MacLockState, previousStart: Int?) async -> Reading {
+    func read(front: Front?, lock: MacLockState, previousStart: Int?, allowList: WebTextAllowList) async -> Reading {
         Reading(elementKey: nil, reading: .init(readable: .noField, window: nil, length: 0, selection: .caret(0), canSetSelection: false, canEdit: false))
     }
     func span(_ range: TextRange) async -> [UInt16]? { nil }
     func select(_ range: TextRange) async -> Bool { false }
     static func secureInputEnabled() -> Bool { false }
+}
+// Protocol 18: WebText/WebTextPrompter.swift (AppKit, UserNotifications).
+@MainActor final class WebTextPrompter {
+    static let shared = WebTextPrompter()
+    nonisolated static let categoryID = "WEB_TEXT_REQUEST"
+    nonisolated static let bundleKey = "bundleID"
+    nonisolated static var category: UNNotificationCategory { UNNotificationCategory(identifier: categoryID, actions: [], intentIdentifiers: [], options: []) }
+    func start() {}
+    func handle(actionIdentifier: String, userInfo: [AnyHashable: Any]) {}
+}
+// Protocol 18: ManualAccessibility.swift (Accessibility glue).
+final class ManualAccessibility: @unchecked Sendable {
+    static let shared = ManualAccessibility()
+    static func bundlesElectron(bundlePath: String?) -> Bool { false }
+    func claim(_ holder: ManualAccessibilityClaims.Holder, pid: Int32, bundleID: String?) {}
+    func release(_ holder: ManualAccessibilityClaims.Holder, pid: Int32) {}
+    func release(_ holder: ManualAccessibilityClaims.Holder, bundleID: String) {}
+    func releaseAll(_ holder: ManualAccessibilityClaims.Holder) {}
+    func resetLeftovers() {}
 }
 @MainActor final class DisplayWake {
     static let shared = DisplayWake()
@@ -462,12 +494,14 @@ final class UNNotificationCategory: Hashable, @unchecked Sendable {
     static func == (a: UNNotificationCategory, b: UNNotificationCategory) -> Bool { a === b }
     func hash(into hasher: inout Hasher) {}
 }
-class UNNotificationContent: @unchecked Sendable { var userInfo: [AnyHashable: Any] = [:] }
+class UNNotificationContent: @unchecked Sendable {
+    var userInfo: [AnyHashable: Any] = [:]
+    var categoryIdentifier = ""
+}
 final class UNMutableNotificationContent: UNNotificationContent, @unchecked Sendable {
     var title = ""
     var body = ""
     var sound: UNNotificationSound?
-    var categoryIdentifier = ""
 }
 final class UNNotificationSound: @unchecked Sendable { static let `default` = UNNotificationSound() }
 final class UNNotificationTrigger: @unchecked Sendable {}

@@ -59,7 +59,13 @@ public enum PixelHandProtocol {
     /// - 17: live text sync: `watchFocus` gains `wantsText`;
     ///   `system.textState`, `system.textEditResult`, `input.textEdit`,
     ///   `input.textSelect`, `input.caretMove`.
-    public static let version = 17
+    /// - 18: live text sync, Phase 2 (web and Electron text, per app):
+    ///   `TextReadability.webOff` gains `bundleID` and `denied`;
+    ///   `FocusedTextState` gains `engine`; `system.allowTextReading(app:)`
+    ///   and `system.textReadingAnswer(answer:)`.
+    /// - 19: live sync phase 3: `input.pointAt(request:)`, a click or drag
+    ///   at a display point (the Type panel's loupe), pointer restored.
+    public static let version = 19
 
     /// Bonjour TXT key carrying `version`. Short, because TXT keys should
     /// stay under 9 bytes.

@@ -244,6 +244,31 @@ final class InputInjector {
         event?.post(tap: .cghidEventTap)
     }
 
+    // MARK: - Loupe click and drag (live sync phase 3, input.pointAt)
+    //
+    // `LoupePointerService` posts these at points it already clamped to the
+    // focused window. They don't touch `heldButtons`: the loupe's press is
+    // its own (`LoupePointerHost`), separate from the trackpad's drags.
+
+    /// Left button down or up at `point`, with the click count (2 and 3
+    /// for taps in a row: a word, a line).
+    func loupeButton(down: Bool, at point: CGPoint, clickCount: Int) {
+        guard isAccessibilityGranted else { noteInjectSkipped("loupeButton"); return }
+        let event = CGEvent(mouseEventSource: nil, mouseType: down ? .leftMouseDown : .leftMouseUp,
+                            mouseCursorPosition: point, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: Int64(max(1, clickCount)))
+        event?.post(tap: .cghidEventTap)
+        noteInjectionActive("loupeButton")
+    }
+
+    /// A left drag to `point` (the button is down).
+    func loupeDrag(to point: CGPoint) {
+        guard isAccessibilityGranted else { noteInjectSkipped("loupeDrag"); return }
+        let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged,
+                            mouseCursorPosition: point, mouseButton: .left)
+        event?.post(tap: .cghidEventTap)
+    }
+
     /// The event type for a pointer move: a drag of the held button (left
     /// first), or a plain move.
     private func dragMoveType() -> (CGEventType, CGMouseButton) {

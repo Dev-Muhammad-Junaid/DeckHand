@@ -36,7 +36,7 @@ struct TypeStatusChipTests {
 
     @Test("Blind carries the Mac's reason for the tap-to-explain, never the field")
     func blindReason() {
-        let chip = TypeStatusChip.make(mode: .live, hasSync: true, badge: .blind, isSecure: false, readability: .webOff(app: "Claude"), frontApp: "Claude")
+        let chip = TypeStatusChip.make(mode: .live, hasSync: true, badge: .blind, isSecure: false, readability: .webOff(app: "Claude", bundleID: "com.anthropic.claudefordesktop", denied: false), frontApp: "Claude")
         #expect(chip?.caption == "Claude · ● Blind")
         #expect(chip?.reason == "Web text is off for Claude")
         #expect(chip?.explanation.hasPrefix("Web text is off for Claude.") == true)

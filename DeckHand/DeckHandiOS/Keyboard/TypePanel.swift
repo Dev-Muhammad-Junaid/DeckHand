@@ -356,20 +356,61 @@ struct TypePanel: View {
         .layoutPriority(1)
         .help(status.explanation)
         .popover(isPresented: $explainsStatus, arrowEdge: .top) {
-            Text(status.explanation)
-                .font(.callout)
-                .foregroundStyle(PixelHandTheme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(idealWidth: 280, maxWidth: 320, alignment: .leading)
-                .padding(PixelHandTheme.Space.md)
-                .presentationCompactAdaptation(.popover)
-                .accessibilityIdentifier("ph.type.sync.explain")
+            VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
+                Text(status.explanation)
+                    .font(.callout)
+                    .foregroundStyle(PixelHandTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ph.type.sync.explain")
+                if let offer = liveSync?.webAllow, status.kind == .blind {
+                    webAllowPart(offer)
+                }
+            }
+            .frame(idealWidth: 280, maxWidth: 320, alignment: .leading)
+            .padding(PixelHandTheme.Space.md)
+            .presentationCompactAdaptation(.popover)
         }
         .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.secondary / 2)
         .accessibilityLabel(status.spokenLabel)
         .accessibilityValue(status.kind == .blind || status.kind == .secure ? (status.reason ?? "") : "")
-        .accessibilityHint("Explains the status")
+        .accessibilityHint(liveSync?.webAllow?.button != nil && status.kind == .blind ? "Explains the status, with Allow" : "Explains the status")
         .accessibilityIdentifier("ph.type.sync")
+    }
+
+    /// Protocol 18: "Web text is off for Claude" + Allow, waiting on the
+    /// Mac, or its answer (Core's `WebTextAllowFlow`). Allow sends
+    /// `system.allowTextReading`; the Mac confirms with the app's icon.
+    @ViewBuilder
+    private func webAllowPart(_ offer: WebTextAllowFlow.Offer) -> some View {
+        if let detail = offer.detail {
+            HStack(spacing: PixelHandTheme.Space.sm) {
+                if offer.isWaiting {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(PixelHandTheme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ph.type.webText.detail")
+        }
+        if let title = offer.button {
+            Button {
+                GestureHaptic.selection.trigger()
+                liveSync?.allowWebText()
+            } label: {
+                Text(title)
+                    .font(.callout.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: PixelHandTheme.ControlHeight.secondary)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(PixelHandTheme.accent)
+            .accessibilityLabel("\(title): \(offer.line)")
+            .accessibilityHint("Asks your Mac. It shows a confirmation there.")
+            .accessibilityIdentifier("ph.type.webText.allow")
+        }
     }
 
     /// Live's status now, or `nil` (Compose, the classic layout). Secure
@@ -383,7 +424,8 @@ struct TypePanel: View {
             badge: liveSync.badge,
             isSecure: liveSync.readability == .secure,
             readability: liveSync.readability,
-            frontApp: target.frontApp
+            frontApp: target.frontApp,
+            engineNote: liveSync.engineFacts.flatMap { TextEngineLimits.note($0, app: target.frontApp ?? "this app") }
         )
     }
 

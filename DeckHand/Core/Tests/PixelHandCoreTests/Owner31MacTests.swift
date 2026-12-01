@@ -262,7 +262,7 @@ struct LiveSyncPauseTests {
     @Test("A pause while blind keeps keys going at once (the Mac decides)")
     func blindPause() {
         var r = TextSyncReconciler()
-        _ = r.receive(state("", rev: 1, readable: .webOff(app: "Claude")), now: 0)
+        _ = r.receive(state("", rev: 1, readable: .webOff(app: "Claude", bundleID: "com.anthropic.claudefordesktop", denied: false)), now: 0)
         r.pause(reason: reason)
         #expect(r.statusReason == reason)
         #expect(r.localRaw(.keys(["return"]), now: 1) == [.sendRaw(.keys(["return"]))])

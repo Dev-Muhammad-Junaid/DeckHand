@@ -59,6 +59,16 @@ public struct TypeStatusChip: Sendable, Hashable {
     public let app: String
     /// Why it's blind or secure, in the Mac's words (`TextReadability`).
     public let reason: String?
+    /// Protocol 18: what a web engine can't do, for a synced web field
+    /// (`TextEngineLimits.note`).
+    public var engineNote: String? = nil
+
+    public init(kind: Kind, app: String, reason: String?, engineNote: String? = nil) {
+        self.kind = kind
+        self.app = app
+        self.reason = reason
+        self.engineNote = engineNote
+    }
 
     public var word: String {
         switch kind {
@@ -100,9 +110,9 @@ public struct TypeStatusChip: Sendable, Hashable {
     public var explanation: String {
         switch kind {
         case .sync:
-            "The field shows \(app)'s text. Edits and caret moves go straight there."
+            "The field shows \(app)'s text. Edits and caret moves go straight there." + Self.suffix(engineNote)
         case .sending:
-            "Your edit is on its way to \(app)."
+            "Your edit is on its way to \(app)." + Self.suffix(engineNote)
         case .macWins:
             "\(app) changed the text at the same time, so the field now shows the Mac's."
         case .blind:
@@ -110,6 +120,10 @@ public struct TypeStatusChip: Sendable, Hashable {
         case .secure:
             "\(reason ?? "Password field: the text stays on the Mac"). Typing shows as dots and isn't learned by the keyboard."
         }
+    }
+
+    private static func suffix(_ note: String?) -> String {
+        note.map { " " + $0 } ?? ""
     }
 
     /// The status for the panel now: Live only (Compose doesn't sync), and
@@ -122,7 +136,8 @@ public struct TypeStatusChip: Sendable, Hashable {
         badge: SyncBadge,
         isSecure: Bool,
         readability: TextReadability?,
-        frontApp: String?
+        frontApp: String?,
+        engineNote: String? = nil
     ) -> TypeStatusChip? {
         guard mode == .live, hasSync else { return nil }
         let name = frontApp?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -135,7 +150,8 @@ public struct TypeStatusChip: Sendable, Hashable {
         case .macWins: .macWins
         case .blind: .blind
         }
-        return TypeStatusChip(kind: kind, app: app, reason: kind == .blind ? reason : nil)
+        let note = kind == .blind ? nil : engineNote
+        return TypeStatusChip(kind: kind, app: app, reason: kind == .blind ? reason : nil, engineNote: note)
     }
 }
 

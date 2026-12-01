@@ -27,6 +27,13 @@ public enum SystemMessage: Codable, Sendable, Equatable {
     /// panel's Live field is open and on screen, so the Mac also sends
     /// `textState`; nothing reads text without it.
     case watchFocus(on: Bool, wantsText: Bool)
+    /// Ask the Mac to show web or Electron text from `app` (its bundle ID,
+    /// from `TextReadability.webOff`) in the Live field (protocol 18,
+    /// Phase 2). Only the app whose web text the Mac reports as off now
+    /// can be asked about. The Mac shows a one-time confirmation with the
+    /// app's icon and remembers the answer; it says what happened in
+    /// `textReadingAnswer`.
+    case allowTextReading(app: String)
 
     // MARK: Mac → remote
 
@@ -52,4 +59,8 @@ public enum SystemMessage: Codable, Sendable, Equatable {
     /// The answer to one `input.textEdit`, sent after the `textState` for
     /// its revision. Protocol 17.
     case textEditResult(result: TextEditResult)
+    /// What became of an `allowTextReading` (protocol 18): `asking` while
+    /// the Mac's confirmation shows, then the decision; or a refusal.
+    /// Sent to every remote that asked about the app.
+    case textReadingAnswer(answer: TextReadingAnswer)
 }

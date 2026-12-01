@@ -148,6 +148,15 @@ public enum LockPolicy {
             // (`typeText`, `keyboardShortcut`), as before.
             return .refuse(reply: .none)
 
+        case let .input(.pointAt(request)):
+            // Live sync phase 3: no loupe click or drag while locked; a
+            // release (`up`, `cancel`) always goes, so a drag that began
+            // before the lock can't leave the button stuck.
+            switch request.phase {
+            case .up, .cancel: return .allow
+            case .click, .down, .move: return .refuse(reply: .none)
+            }
+
         case .input(.mouseUp):
             // Releasing a held button is always allowed, so a drag that
             // began before the lock can't leave the button stuck.
@@ -170,7 +179,12 @@ public enum LockPolicy {
                 // one empty snapshot and nothing more (`withholdsFocus`),
                 // so turning it on reads nothing now.
                 return .allow
-            case .displayState, .lockState, .focusState, .textState, .textEditResult:
+            case .allowTextReading:
+                // Protocol 18: nothing is shown or decided while locked;
+                // the handler answers `refused(locked)` so the remote can
+                // say why (`WebTextPolicy.decide`).
+                return .allow
+            case .displayState, .lockState, .focusState, .textState, .textEditResult, .textReadingAnswer:
                 return .allow // Mac → remote; the handler ignores it
             }
 

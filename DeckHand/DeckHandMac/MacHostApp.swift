@@ -205,10 +205,11 @@ struct MacHostApp: App {
     }
 
     var body: some Scene {
-        // No visible scene. A Settings scene keeps this a valid SwiftUI App
-        // without opening a window; the UI lives in the status-item popover.
+        // The UI lives in the status-item popover. The Settings scene holds
+        // what doesn't fit there: Privacy › "Show text from web apps"
+        // (protocol 18), opened from the panel's Settings button.
         Settings {
-            EmptyView()
+            MacSettingsView()
         }
     }
 }

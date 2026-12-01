@@ -99,11 +99,15 @@ public enum TextSyncNote: Equatable, Sendable {
     case caretNotPlaced
     /// The Mac didn't answer an edit in time: the field shows its text.
     case noAnswer
+    /// Protocol 18: the field is mirrored read-only and typing goes in at
+    /// the Mac's caret; this change was elsewhere, so it wasn't sent.
+    case typeAtCaret
 
     public var line: String {
         switch self {
         case .caretNotPlaced: "The Mac couldn't move its caret there, so nothing was typed"
         case .noAnswer: "The Mac didn't answer: showing its text"
+        case .typeAtCaret: "Here typing goes in at the Mac's caret: move it with the arrows"
         }
     }
 }
@@ -160,6 +164,10 @@ public struct TextSyncReconciler: Sendable {
         var lastSentAt: Double
         /// The person moved the caret here meanwhile.
         var caretMoved = false
+        /// Protocol 18, typing at the Mac's caret (`typesAtCaret`):
+        /// `base` is the text the keys should make, not the Mac's before;
+        /// the field keeps its echo until the Mac shows it or time's up.
+        var atCaret = false
     }
 
     private struct QueuedRaw: Sendable {
@@ -239,7 +247,7 @@ public struct TextSyncReconciler: Sendable {
         if paused != nil { return .blind }
         guard isSynced else { return .blind }
         if now < macWinsUntil { return .macWins }
-        return flight != nil || !queue.isEmpty ? .sending : .sync
+        return flight != nil || !queue.isEmpty || raw?.atCaret == true ? .sending : .sync
     }
 
     /// The note to show under the field now, if any.
@@ -462,6 +470,14 @@ public struct TextSyncReconciler: Sendable {
             }
             return [] // keep the local echo while the Mac types
         }
+        if let current = raw, current.atCaret {
+            // Typing at the caret: keep the echo while the Mac types; done
+            // when it shows the text the keys make, or at the timeout.
+            if window.value == current.base, window.start == current.windowStart {
+                return settleRaw(now: now)
+            }
+            return []
+        }
         if var current = raw {
             var effects: [Effect] = []
             if text == current.base, !current.caretMoved {
@@ -599,12 +615,13 @@ public struct TextSyncReconciler: Sendable {
             let snapshotValid = first.epoch == baseEpoch
             let target = snapshotValid ? first.textBefore : text
             if target != window.value {
-                return sendEdit(toward: target, now: now)
+                return mac.typesAtCaret ? sendAtCaret(toward: target, now: now) : sendEdit(toward: target, now: now)
             }
             var effects: [Effect] = []
-            // The caret where the field had it when the key was pressed.
+            // The caret where the field had it when the key was pressed
+            // (never at the caret only: the keys go where the Mac's is).
             let caret = (snapshotValid ? first.selectionBefore : selection).shifted(by: windowStart)
-            if caret != mac.selection {
+            if caret != mac.selection, !mac.typesAtCaret {
                 effects.append(.sendSelect(TextSelectRequest(field: mac.field, baseRevision: mac.revision, range: caret)))
             }
             pendingSelect = nil
@@ -617,9 +634,16 @@ public struct TextSyncReconciler: Sendable {
             return effects
         }
         if text != window.value {
-            return sendEdit(toward: text, now: now)
+            return mac.typesAtCaret ? sendAtCaret(toward: text, now: now) : sendEdit(toward: text, now: now)
         }
         let absolute = selection.shifted(by: windowStart)
+        if mac.typesAtCaret {
+            // The Mac's caret can't be placed from here: the field's caret
+            // goes back to the Mac's.
+            guard absolute != mac.selection else { return [] }
+            selection = relative(mac.selection, in: window)
+            return [.show(text: text, selection: selection)]
+        }
         guard absolute != mac.selection, pendingSelect?.range != absolute else { return [] }
         pendingSelect = (absolute, now)
         return [.sendSelect(TextSelectRequest(field: mac.field, baseRevision: mac.revision, range: absolute))]
@@ -653,6 +677,24 @@ public struct TextSyncReconciler: Sendable {
         flight = Flight(request: request.request, expected: expected, windowStart: window.start, sentAt: now)
         pendingSelect = nil
         return [.sendEdit(request)]
+    }
+
+    /// Protocol 18: the change from the Mac's text to `target` as keys at
+    /// the Mac's caret (`TextSyncAtCaret`), or back to the Mac's text with
+    /// a note when it isn't at the caret.
+    private mutating func sendAtCaret(toward target: String, now: Double) -> [Effect] {
+        guard let mac, let window = mac.window, window.start == windowStart else { return [] }
+        let edit = TextEdit.between(window.value, target)
+        let caret = relative(mac.selection, in: window)
+        guard let inputs = TextSyncAtCaret.plan(edit, caret: caret, in: window.value) else {
+            shownNote = (.typeAtCaret, now + Self.noteDuration)
+            queue.removeAll()
+            return adoptMac()
+        }
+        guard !inputs.isEmpty else { return [] }
+        raw = RawFlight(base: target, windowStart: window.start, lastSentAt: now, atCaret: true)
+        pendingSelect = nil
+        return inputs.map { .sendRaw($0) }
     }
 
     /// Show the Mac's text and selection.

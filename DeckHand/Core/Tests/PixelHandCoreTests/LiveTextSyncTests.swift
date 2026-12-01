@@ -206,7 +206,7 @@ import Testing
         let req = request(base: base, edit: TextEdit.between(base, "abcd"))
         #expect(decide(req, macText: base, readable: .secure) == .refused(.secure))
         #expect(decide(req, macText: base, readable: .locked) == .refused(.locked))
-        #expect(decide(req, macText: base, readable: .webOff(app: "Claude")) == .refused(.notEditable))
+        #expect(decide(req, macText: base, readable: .webOff(app: "Claude", bundleID: "com.anthropic.claudefordesktop", denied: false)) == .refused(.notEditable))
         #expect(decide(req, macText: base, token: FieldToken(1)) == .refused(.fieldChanged))
         #expect(decide(req, macText: base, canEdit: false) == .refused(.notEditable))
         var outside = req
@@ -255,8 +255,8 @@ import Testing
 
     @Test("Web content is off (Phase 2); Chromium is unsupported")
     func web() {
-        #expect(readability(web: true, bundleID: "com.anthropic.claudefordesktop") == .webOff(app: "App"))
-        #expect(readability(role: "AXWebArea", bundleID: "com.apple.Safari") == .webOff(app: "App"))
+        #expect(readability(web: true, bundleID: "com.anthropic.claudefordesktop") == .webOff(app: "App", bundleID: "com.anthropic.claudefordesktop", denied: false))
+        #expect(readability(role: "AXWebArea", bundleID: "com.apple.Safari") == .webOff(app: "App", bundleID: "com.apple.Safari", denied: false))
         #expect(readability(web: true, bundleID: "com.google.Chrome") == .unsupported(app: "App"))
     }
 
@@ -277,7 +277,7 @@ import Testing
     @Test("Reason lines are plain words")
     func reasons() {
         #expect(TextReadability.secure.reasonLine == "Password field: the text stays on the Mac")
-        #expect(TextReadability.webOff(app: "Claude").reasonLine == "Web text is off for Claude")
+        #expect(TextReadability.webOff(app: "Claude", bundleID: nil, denied: false).reasonLine == "Web text is off for Claude")
         #expect(TextReadability.unsupported(app: "Chrome").reasonLine == "Chrome doesn't share its text")
         #expect(TextReadability.terminal.reasonLine == "Terminal: keys only")
         #expect(TextReadability.noField.reasonLine == "No text field")
@@ -793,7 +793,7 @@ import Testing
     @Test("Log lines carry offsets and sizes, never the text")
     func noTextInLogs() {
         let secret = "hunter2-secret"
-        let state = FocusedTextState(field: FieldToken(4), revision: 3, readable: .webOff(app: "SecretApp"),
+        let state = FocusedTextState(field: FieldToken(4), revision: 3, readable: .webOff(app: "SecretApp", bundleID: "com.secret.app", denied: false),
                                      window: TextWindow(start: 10, value: secret), length: 40,
                                      selection: .caret(12), canSetSelection: true, canEdit: true)
         let edit = TextEditRequest(field: FieldToken(4), request: 2, baseRevision: 3, range: .caret(12), replacement: secret,

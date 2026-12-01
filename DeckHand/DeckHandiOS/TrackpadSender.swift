@@ -330,10 +330,23 @@ actor TrackpadSender {
         await send(.input(.textSelect(selection: selection)))
     }
 
+    /// Protocol 18: ask the Mac to show an app's web text (its bundle ID,
+    /// from `TextReadability.webOff`). The Mac confirms and answers with
+    /// `system.textReadingAnswer`.
+    func sendAllowTextReading(_ bundleID: String) async {
+        await send(.system(.allowTextReading(app: bundleID)))
+    }
+
     /// Arrow presses the Mac coalesces (the arrow joystick, the blind
     /// trackpad).
     func sendCaretMove(_ move: CaretMove) async {
         await send(.input(.caretMove(move: move)))
+    }
+
+    /// Live sync phase 3 (protocol 18): a tap or a drag in the Type panel's
+    /// loupe, at a point on one of the Mac's displays.
+    func sendPointAt(_ request: PointAtRequest) async {
+        await send(.input(.pointAt(request: request)))
     }
 
     /// Runs a Mac-wide action (Mission Control, Show Desktop, …).

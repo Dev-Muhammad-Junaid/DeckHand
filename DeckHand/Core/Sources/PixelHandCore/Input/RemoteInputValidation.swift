@@ -65,7 +65,12 @@ public enum RemoteInputValidation {
             // Mac → remote only; a remote has no business sending it.
             return nil
 
-        case .system(.focusState), .system(.textState), .system(.textEditResult):
+        case let .system(.allowTextReading(app)):
+            // Protocol 18: a bundle ID only (reverse-DNS characters, ≤ 255
+            // bytes); the Mac still checks it's the app in front.
+            return WebTextPolicy.isValidBundleID(app) ? message : nil
+
+        case .system(.focusState), .system(.textState), .system(.textEditResult), .system(.textReadingAnswer):
             // OT-12 / live sync: Mac → remote only. `watchFocus(on:wantsText:)`
             // is two Bools and passes through unchanged.
             return nil
@@ -76,6 +81,9 @@ public enum RemoteInputValidation {
         case let .input(.textSelect(selection)):
             guard isAcceptable(selection.range) else { return nil }
             return message
+
+        case let .input(.pointAt(request)):
+            return request.sanitized().map { .input(.pointAt(request: $0)) }
 
         case let .input(.caretMove(move)):
             guard move.count >= 1 else { return nil }

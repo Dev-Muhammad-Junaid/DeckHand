@@ -33,8 +33,12 @@
 //                      runs connect without asking.
 //    PH_QA_MAC_NAME=<name>  the start of the Mac's name: the walks use only
 //                      that Mac (VQ-096).
+//    (test60 passes -qa.fakeLoupeMirror YES itself: a drawn stand-in for
+//    the mirror in the loupe; taps are recorded, never sent.)
 //    PH_QA_SECURE_FIELD=1  test31: a password field is focused on the Mac;
 //                      the walk checks the Type panel's secure entry.
+//    PH_QA_WEB_TEXT=1  test60: the web text Allow flow against a fake Mac
+//                      side inside the app (`deny` walks Don't Allow).
 //    PH_QA_ALLOW_PROMPT=1  tap an unpaired Mac anyway and wait for someone
 //                      to click Allow. Without it, and without a code file,
 //                      the connect walks on an unpaired simulator are
@@ -3145,6 +3149,167 @@ final class PixelHandUITests: XCTestCase {
         snap("sidebar-from-handle")
         XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The left handle didn't open the Macs sidebar")
         XCTAssertFalse(element("ph.edge.left").exists, "The left handle stayed with the sidebar open")
+    }
+
+    /// Protocol 18 (live sync, phase 2): web text is off by default and
+    /// allowed per app from the Type panel's status. Only with
+    /// `PH_QA_WEB_TEXT=1` (or `deny`): the app fakes the Mac's side
+    /// (`-qa.fakeWebText`, `QAFakeWebMac`), so the real Mac's allow list is
+    /// untouched and nothing is typed on the Mac. Any app may be in front.
+    ///  1. Live shows Blind, "Web text is off for Claude";
+    ///  2. the status's explanation offers Allow; a tap says "Check your
+    ///     Mac…" while the (fake) Mac asks;
+    ///  3. allowed: the status reaches Sync and the field shows the
+    ///     (fake) app's text; the explanation names the engine's limit;
+    ///     typing goes in at the Mac's caret, even after a tap elsewhere;
+    ///  4. with `deny`: "Not allowed on your Mac", and no Allow.
+    func test60_WebTextAllowFlow() {
+        let mode = ProcessInfo.processInfo.environment["PH_QA_WEB_TEXT"] ?? ""
+        guard mode == "1" || mode == "allow" || mode == "deny" else {
+            snap("skipped-web-text")
+            XCTContext.runActivity(named: "SKIPPED: set PH_QA_WEB_TEXT=1 (or deny) to walk the web text Allow flow") { _ in }
+            return
+        }
+        let deny = mode == "deny"
+        launch(extraArguments: ["-qa.fakeWebText", deny ? "deny" : "allow"])
+        guard connect() else { return }
+        sleep(1)
+        guard openTypePanel() else { return }
+        ensureLiveMode()
+        let status = element("ph.type.sync")
+        guard status.waitForExistence(timeout: 5) else {
+            snap("missing-ph.type.sync")
+            XCTFail("No status in the Type panel's header")
+            return
+        }
+        let off = NSPredicate(format: "value CONTAINS %@", "Web text is off for Claude")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: off, object: status)], timeout: 6), .completed,
+                       "The status doesn't say web text is off (value “\(status.value as? String ?? "")”)")
+        snap("webtext-off")
+
+        status.tap()
+        let allow = element("ph.type.webText.allow")
+        guard allow.waitForExistence(timeout: 3) else {
+            snap("missing-allow")
+            XCTFail("The status's explanation offers no Allow")
+            return
+        }
+        XCTAssertTrue(element("ph.type.sync.explain").label.contains("Web text is off for Claude"))
+        snap("webtext-offer")
+        allow.tap()
+        let detail = element("ph.type.webText.detail")
+        let asking = NSPredicate(format: "label CONTAINS %@", "Check your Mac")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: asking, object: detail)], timeout: 3), .completed,
+                       "No “Check your Mac” while the Mac asks")
+        snap("webtext-asking")
+
+        if deny {
+            let notAllowed = NSPredicate(format: "label CONTAINS %@", "Not allowed on your Mac")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: notAllowed, object: detail)], timeout: 6), .completed,
+                           "The Mac's Don't Allow isn't shown")
+            XCTAssertFalse(allow.exists, "Allow is still offered after Don't Allow")
+            snap("webtext-denied")
+            dismissPopover()
+            tapIfExists("ph.type.close")
+            return
+        }
+
+        dismissPopover()
+        let synced = NSPredicate(format: "label == %@", "In sync with the Mac")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: synced, object: status)], timeout: 8), .completed,
+                       "The status didn't reach Sync after Allow (label “\(status.label)”)")
+        let field = element("ph.type.field")
+        XCTAssertEqual(fieldText(field), "Hello from Claude", "The field doesn't show the allowed app's text")
+        snap("webtext-synced")
+
+        // The engine's limit, in plain words.
+        status.tap()
+        let explain = element("ph.type.sync.explain")
+        if explain.waitForExistence(timeout: 3) {
+            XCTAssertTrue(explain.label.contains("typing goes in at the Mac's caret"), "The explanation doesn't name the engine's limit: “\(explain.label)”")
+            snap("webtext-limits")
+        }
+        dismissPopover()
+
+        // A tap mid-text doesn't move the Mac's caret; typing lands at it.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
+        sleep(1)
+        app.typeText("!")
+        let typed = NSPredicate(format: "value == %@", "Hello from Claude!")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: typed, object: field)], timeout: 5), .completed,
+                       "Typing didn't land at the Mac's caret (field “\(fieldText(field))”)")
+        snap("webtext-typed")
+        tapIfExists("ph.type.close")
+    }
+
+    /// Closes an open popover (iPad) or sheet-like popover (iPhone).
+    private func dismissPopover() {
+        let region = app.otherElements["PopoverDismissRegion"]
+        if region.exists {
+            region.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        }
+        sleep(1)
+    }
+
+    /// Live sync phase 3 (`LANE-live-sync-loupe.md`): tap and drag in the
+    /// Type panel's loupe. `-qa.fakeLoupeMirror YES` draws a stand-in for
+    /// the mirror (a 520 × 64 pt field at 420, 360 on a 1512 × 982 pt
+    /// display) and records each request in `ph.type.loupe.lastPointer`
+    /// instead of sending it, so nothing clicks the real Mac. Pro (the
+    /// free plan gets the paywall from the target chip instead).
+    func test61_LoupeTapAndDrag() {
+        launch(extraArguments: ["-qa.fakeLoupeMirror", "YES"])
+        guard connect() else { return }
+        guard openTypePanel() else { return }
+        guard tapIfExists("ph.type.target") else {
+            snap("loupe-missing-target")
+            return
+        }
+        let loupe = element("ph.type.loupe")
+        guard loupe.waitForExistence(timeout: 3) else {
+            snap("loupe-paywall")
+            return
+        }
+        sleep(1)
+        snap("loupe-fake-mirror")
+        let recorder = element("ph.type.loupe.lastPointer")
+        XCTAssertTrue(recorder.waitForExistence(timeout: 2), "No QA recorder in the loupe")
+        func last() -> String { (recorder.value as? String) ?? "" }
+        /// The display point of the last request, if any.
+        func point() -> (x: Int, y: Int)? {
+            let parts = last().split(separator: " ")
+            guard parts.count >= 2 else { return nil }
+            let xy = parts[1].split(separator: ",").compactMap { Int($0) }
+            return xy.count == 2 ? (xy[0], xy[1]) : nil
+        }
+
+        // Tap: a click inside the stand-in field (the crop centres it).
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(1)
+        snap("loupe-tap-ripple")
+        XCTAssertTrue(last().hasPrefix("click "), "A tap in the loupe didn't click: \(last())")
+        if let p = point() {
+            XCTAssertTrue((420...940).contains(p.x) && (360...424).contains(p.y), "The tap didn't map into the field: \(last())")
+        }
+
+        // A quick slide pans the loupe: nothing new is sent.
+        let before = last()
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)))
+        sleep(1)
+        snap("loupe-panned")
+        XCTAssertEqual(last(), before, "A quick slide reached the Mac; it should only pan the loupe")
+
+        // Hold, then drag: down … up (the recorder keeps the last, the up).
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+            .press(forDuration: 0.8, thenDragTo: loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)))
+        sleep(1)
+        snap("loupe-drag-selected")
+        XCTAssertTrue(last().hasPrefix("up "), "Hold-then-drag didn't end with a release: \(last())")
+
+        tapIfExists("ph.type.target") // close the loupe
     }
 
 

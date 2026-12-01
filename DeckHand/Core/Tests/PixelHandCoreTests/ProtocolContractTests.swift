@@ -54,6 +54,8 @@ import Testing
         )))),
         ("input.textSelect", .input(.textSelect(selection: TextSelectRequest(field: FieldToken(0x5EED_CAFE), baseRevision: 43, range: TextRange(start: 1200, length: 5))))),
         ("input.caretMove", .input(.caretMove(move: CaretMove(direction: .left, unit: .word, count: 3, extend: true)))),
+        ("input.pointAt", .input(.pointAt(request: PointAtRequest(phase: .click, gesture: 7, displayID: 2, displayWidth: 1512, displayHeight: 982, x: 640.5, y: 212.25, restorePointer: true)))),
+        ("input.pointAt.down", .input(.pointAt(request: PointAtRequest(phase: .down, gesture: 8, displayID: 2, displayWidth: 1512, displayHeight: 982, x: 600, y: 210, restorePointer: true)))),
         // system
         ("system.run", .system(.run(action: .showDesktop))),
         ("system.switchSpace", .system(.switchSpace(direction: .next, displayID: nil))),
@@ -110,7 +112,35 @@ import Testing
             canSetSelection: true,
             canEdit: true
         )))),
-        ("system.textState.webOff", .system(.textState(state: .unreadable(.webOff(app: "Claude"), field: FieldToken(7), revision: 1)))),
+        ("system.textState.webOff", .system(.textState(state: .unreadable(.webOff(app: "Claude", bundleID: "com.anthropic.claudefordesktop", denied: false), field: FieldToken(7), revision: 1)))),
+        ("system.textState.webOff.denied", .system(.textState(state: .unreadable(.webOff(app: "Slack", bundleID: "com.tinyspeck.slackmacgap", denied: true), field: FieldToken(9), revision: 1)))),
+        ("system.textState.electron", .system(.textState(state: FocusedTextState(
+            field: FieldToken(0x0E1E_C760),
+            revision: 5,
+            readable: .yes,
+            window: TextWindow(start: 0, value: "Draft a reply"),
+            length: 13,
+            selection: TextRange(start: 13, length: 0),
+            canSetSelection: false,
+            canEdit: false,
+            engine: .electron
+        )))),
+        ("system.textState.webKit", .system(.textState(state: FocusedTextState(
+            field: FieldToken(0x5AFA_121D),
+            revision: 2,
+            readable: .yes,
+            window: TextWindow(start: 0, value: "Hello from Safari"),
+            length: 17,
+            selection: TextRange(start: 6, length: 4),
+            canSetSelection: false,
+            canEdit: true,
+            engine: .webKit
+        )))),
+        ("system.allowTextReading", .system(.allowTextReading(app: "com.anthropic.claudefordesktop"))),
+        ("system.textReadingAnswer", .system(.textReadingAnswer(answer: TextReadingAnswer(app: "com.anthropic.claudefordesktop", outcome: .asking)))),
+        ("system.textReadingAnswer.allowed", .system(.textReadingAnswer(answer: TextReadingAnswer(app: "com.anthropic.claudefordesktop", outcome: .allowed)))),
+        ("system.textReadingAnswer.denied", .system(.textReadingAnswer(answer: TextReadingAnswer(app: "com.tinyspeck.slackmacgap", outcome: .denied)))),
+        ("system.textReadingAnswer.refused", .system(.textReadingAnswer(answer: TextReadingAnswer(app: "com.google.Chrome", outcome: .refused(reason: .unsupported))))),
         ("system.textState.secure", .system(.textState(state: .unreadable(.secure, field: FieldToken(8), revision: 3)))),
         ("system.textState.locked", .system(.textState(state: .unreadable(.locked)))),
         ("system.textEditResult", .system(.textEditResult(result: TextEditResult(field: FieldToken(0x5EED_CAFE), request: 9, outcome: .applied, revision: 43)))),
@@ -361,6 +391,7 @@ import Testing
             case .textEdit: "input.textEdit"
             case .textSelect: "input.textSelect"
             case .caretMove: "input.caretMove"
+            case .pointAt: "input.pointAt"
             }
         case let .system(m):
             switch m {
@@ -372,6 +403,8 @@ import Testing
             case .focusState: "system.focusState"
             case .textState: "system.textState"
             case .textEditResult: "system.textEditResult"
+            case .allowTextReading: "system.allowTextReading"
+            case .textReadingAnswer: "system.textReadingAnswer"
             }
         case let .apps(m):
             switch m {
@@ -444,8 +477,8 @@ import Testing
         }
     }
 
-    /// Cases in protocol version 17. Bump with every added or removed case.
-    static let expectedCaseCount = 64
+    /// Cases in protocol version 19. Bump with every added or removed case.
+    static let expectedCaseCount = 67
 
     /// The current version, for the hand-written JSON below.
     static let v = PixelHandProtocol.version
