@@ -3401,5 +3401,64 @@ Nothing from this pass is filed as a bug. **Rerun needed with the Mac
 unlocked and kept awake.** The owner has to unlock it; the build Mac can't
 type the password.
 
-Status: BUILT (build 36) — walks pending (Mac was locked; rerun needed)
+### Simulator walks (build 36), rerun with the Mac unlocked
 
+The owner unlocked the Mac. It locked itself again around 15:35 during the
+iPad half of the rerun, so that half was run a third time; every result
+below ran against an unlocked Mac (checked before each walk group).
+
+**Walks that send nothing to the Mac (37):** iPad Pro 11" **29 / 37**,
+iPhone 17 Pro **28 / 37**.
+
+| Walk | iPad | iPhone | Read |
+|---|---|---|---|
+| `test09`, `test12`, `test35`, `test49` (Settings) | fail | fail | Walk issue, likely: `app.buttons["Settings"].firstMatch` picks a hidden "Settings" item with frame {inf, inf} (probably the ⌘ key command) before the menu's. Scope the query to the menu. |
+| `test22` Type panel fills its space | pass | fail | iPhone: the corner drag didn't make the panel taller (208 → 208 pt), arrows stay 44 pt; target chip and Close not hittable with the loupe open. |
+| `test37` strip essentials and More | pass | fail | iPhone: "No More chip (landscape)". |
+| `test40` edge handles, `test41` Mac pill | fail | pass | iPad landscape: the left handle and the pill didn't open the Macs sidebar (screenshot shows no sidebar after the tap). Check by hand. |
+| `test47` Now page default, `test57` tab bar | pass | fail | iPhone: every tab is "there but not hittable" in portrait and landscape, with the Mac unlocked. Real taps work, so something transparent sits over the tab bar in the AX hit test. |
+| `test58` More pinned at the strip's end | fail | fail | More reported at x 1548 (iPad) / 714 (iPhone) past the strip's end, though the screenshot shows it pinned at the right. Likely the walk reads the scrolled copy; check. |
+| `test59` sidebar cards, pill, handle | fail | pass | iPad: the pill was not hittable because My Macs was open over it. |
+
+**Mac-acting walks** (owner's OK; scratch TextEdit in front):
+
+| Walk | iPad | iPhone |
+|---|---|---|
+| `test04` connect and pointer | fail (walk: Disconnect's activation point invalid) | pass |
+| `test05`, `test18`, `test20`, `test21`, `test27` | pass | pass |
+| `test16` picture pointer | pass | fail (Screen tab not hittable, as `test57`) |
+| `test19` Ask again after run | fail (no Run after planning) | pass |
+| `test28` type on the Mac | **fail** | **fail** |
+| `test29` Tab accept | fail ("No text field") | fail (Claude was in front: the owner was using it; nothing typed) |
+| `test30` edit from the iPad | **fail (bug B)** | **fail (bug B)** |
+| `test33` dock app search, `test43` palette | pass | pass |
+| `test45` Ask me | pass | pass |
+| `test46` Ask drafts and editor | fail ("Add step is there") | pass |
+| `test51` Deck Scroll keys | pass | pass |
+| `test60` web text allow, and with `deny` | pass | pass |
+| `test61` loupe tap and drag | pass | pass |
+| `test31` secure entry (TextEdit hidden-answer dialog) | **pass** | **pass** |
+
+Findings:
+
+1. **Bug B is not fixed in build 36.** `test30`, both devices: a tap at the
+   Live field's start puts the caret at the start of line 2. "pixel hand"
+   landed after "Pixel Hand QA " (TextEdit: `XPixel Hand QA pixel
+   handscratch…`, expected `Xpixel handPixel Hand QA scratch…`). The
+   scratch line wraps after "Pixel Hand QA " in the field, so the tap's
+   line is off by one.
+2. **Mac → iPad sync regressed (`test28`).** Text added to the TextEdit
+   document on the Mac never showed in the Live field (it kept the old
+   text). Build 33 passed this on the iPhone. Check by hand before filing.
+3. **Secure entry works end to end.** The Mac's hidden-answer field filled
+   with dots, the Type panel showed "Secure" and only dots, and the walk
+   cleared it again.
+4. **iPhone tab bar still not hittable for XCTest with the Mac unlocked**
+   (`test57`, `test47`, `test16`), so it isn't the locked-banner layout.
+   Worth finding what overlays it; it would also block VoiceOver and
+   Full Keyboard Access hit tests.
+5. Settings walks need their query scoped (walk fix, not an app bug).
+
+Not run: the visual guide pass and performance Part B (separate, owner to OK).
+
+Status: TESTED (build 36) — bug B still open, Mac→iPad sync (`test28`) regressed, secure entry passes
