@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 36 BUILT (2026-12-02, `3a28b8f`):** it built first time with no fixes. Core 1858, Loom 480 (one intermittent hang in `LoomStoreIncomingDedupTests` on the first run), DeckHandTests 8; installed. **The walks need a rerun with the Mac unlocked** (the first pass ran against a locked Mac, so it isn't representative). Then the visual guide and perf Part B → fix lanes → build 37. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
+> **Build 36 TESTED (2026-12-02, `d57c062`):** secure entry passes end to end (`test31`, both devices). Open: bug B (P2, the Live caret lands on line 2 when the first line wraps), a `test28` Mac→iPad sync regression, the iPhone tab bar not hittable for XCTest, and iPad pill/handle not opening the sidebar, plus walk fixes. Running: `b37-livesync` and `b37-shell` → build 37 (list the targeted walks in its queue entry; owner rule from build 37). The visual guide and perf Part B are not run yet (they need the owner's OK on the Mac). **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
 1. ~~Build 34 results →~~ merge live-sync-web and live-sync-loupe → **build 35** (done 2026-12-01; supersedes 34). Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
 2. (started 2026-12-01) Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
 3. Merge perf and design-audit, then fix lanes for the VG, DA and perf findings → **build 36**. Its "Mac should do" adds `BRIEF-performance.md` Part B (Instruments against the budgets) and a re-check of the VG P1/P2 findings.
@@ -12,7 +12,7 @@
 
 ## Needs the owner
 
-- **Unlock the Mac for build 36's walks (2026-12-02):** the build loop is back and built 36 green, but the walks ran against a locked Mac (it auto-locked while unattended). Unlock it and keep it awake (for example `caffeinate -d`, or Energy settings) so the loop can rerun the walks, then the visual guide and Instruments passes.
+- **Keep the Mac unlocked and awake for walks** (it auto-locked again at 15:35 during the build 36 rerun). The visual guide pass and perf Part B also need your OK to use the Mac.
 
 - **Developer portal:** nothing needed. Automatic signing registered the App Group and the widget and share App IDs (builds 15 and 16).
 
@@ -46,6 +46,9 @@ weekly usage limit is close).
 
 
 
+
+| Build 37 fixes: live sync (`test28` Mac→iPad regression, bug B wrapped first line, `test29`, iPhone panel resize) | session_01H5HwARoXjVwDhTRSPvQYFH | claude/pixelhand-lane-b37-livesync | `LANE-b37-livesync.md` ends `Lane: READY TO MERGE` |
+| Build 37 fixes: shell/Deck (iPhone tab bar hit test, iPad pill/handle → sidebar, `test19`, `test46`, More chip, Settings walk queries, `test04`) | session_01H5HwAV6bV2mSZUCxbzjb3d | claude/pixelhand-lane-b37-shell | `LANE-b37-shell.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -377,3 +380,8 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
 - 2026-12-02 08:10 UTC: the Mac loop is back. Build 36 BUILT with no fixes and all tests pass (Loom had one intermittent hang on the first run).
   - The walks ran against a locked Mac, so they're not representative; no bugs filed. Waiting for the owner to unlock the Mac for the rerun.
   - Follow-up (Loom, product-agnostic): give the `LoomStoreIncomingDedupTests` fragile-window test a timeout, or look at what it waits on.
+- 2026-12-02 15:15 UTC: build 36 rerun with the Mac unlocked (`d57c062`).
+  - Secure entry ✓. iPad 29/37 and iPhone 28/37 on the walks that send nothing to the Mac.
+  - Bugs: B still open (P2), the `test28` Mac→iPad sync regression, the iPhone tab bar hit test, and iPad pill/handle → sidebar.
+  - Started `b37-livesync` and `b37-shell` (briefs `536ea04`).
+  - Owner rule from build 37: targeted walks; list them in each "Build N queued".
