@@ -389,7 +389,11 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         let contentHeight = sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
         var caretMinY: Double?
         var caretMaxY: Double?
-        if let end = selectedTextRange?.end {
+        // b37 bug B: a field the Mac's text was just shown in stays at its
+        // top until the caret is the person's (or the Mac's text changes);
+        // the Mac's caret at the end of a wrapping document scrolled line
+        // 1 out of view, and a tap at the visible start hit line 2.
+        if sync?.scrollFollow.followsCaret ?? true, let end = selectedTextRange?.end {
             let rect = caretRect(for: end)
             if !rect.isNull, !rect.isInfinite, rect.minY.isFinite, rect.maxY.isFinite {
                 caretMinY = Double(rect.minY)

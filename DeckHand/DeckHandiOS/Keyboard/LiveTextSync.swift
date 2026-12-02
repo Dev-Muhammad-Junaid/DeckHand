@@ -38,6 +38,7 @@
 
 import Foundation
 import Observation
+import os
 
 /// The field that shows synced text (`LiveTypingTextView`).
 @MainActor
@@ -76,6 +77,10 @@ final class LiveTextSync {
     /// while blind), for the status's explanation.
     private(set) var engineFacts: TextEngineLimits.Facts?
     @ObservationIgnored private var allowFlow = WebTextAllowFlow()
+    /// b37 bug B: whether the field scrolls to the caret. A field the
+    /// Mac's text was just shown in shows from the top until the caret is
+    /// the person's (`TextSyncScrollFollow`).
+    @ObservationIgnored private(set) var scrollFollow = TextSyncScrollFollow()
     @ObservationIgnored private var qaWeb: QAFakeWebMac? = QAFakeWebMac.fromLaunchArguments()
 
     @ObservationIgnored private var reconciler = TextSyncReconciler()
@@ -108,7 +113,13 @@ final class LiveTextSync {
         // UI walks: the fake Mac's state stands in for the real one.
         let state = qaWeb?.replace(state) ?? state
         if readability != state.readable { readability = state.readable }
-        run(reconciler.receive(state, now: Self.now()))
+        let effects = reconciler.receive(state, now: Self.now())
+        // b37 (`test28`): whether a state from the Mac reached the field,
+        // and if not what held it. Revisions, sizes and reasons only.
+        let outcome = effects.contains { if case .show = $0 { true } else { false } } ? "shown"
+            : reconciler.holdingReason.map { "held: \($0)" } ?? "no change"
+        DeckHandLog.input.debug("Live text: \(TextSyncLog.describe(state), privacy: .public) → \(outcome, privacy: .public)")
+        run(effects)
     }
 
     /// Protocol 18: the Mac's answer about an app's web text.
@@ -138,18 +149,22 @@ final class LiveTextSync {
     // MARK: From the field
 
     func localChange(text: String, selection: TextRange, composing: Bool) {
+        if text != reconciler.text || selection != reconciler.selection { scrollFollow.personActed() }
         run(reconciler.localChange(text: text, selection: selection, composing: composing, now: Self.now()))
     }
 
     /// The caret moved in the field. `fieldText` is the field's text now:
     /// a caret that comes with a text change isn't a caret move.
     func localSelection(_ selection: TextRange, fieldText: String) {
+        // A repeated callback with the caret it has isn't the person's.
+        if selection != reconciler.selection || fieldText != reconciler.text { scrollFollow.personActed() }
         run(reconciler.localSelection(selection, fieldText: fieldText, now: Self.now()))
     }
 
     /// Keys or text for the Mac's caret. Synced: behind the edits typed
     /// before them. Blind: at once, as before.
     func sendRaw(_ input: TextSyncRawInput) {
+        scrollFollow.personActed()
         run(reconciler.localRaw(input, now: Self.now()))
     }
 
@@ -169,6 +184,7 @@ final class LiveTextSync {
     /// Watching stopped (Live closed, the panel hidden, disconnected).
     func reset() {
         reconciler.reset()
+        scrollFollow.reset()
         allowFlow.reset()
         qaWeb?.reset()
         if let pauseReason { reconciler.pause(reason: pauseReason) }
@@ -199,8 +215,10 @@ final class LiveTextSync {
                 // The Type panel already guarded a Return key press.
                 enqueue(.raw(input))
             case let .show(text, selection):
+                scrollFollow.shown(field: reconciler.mac?.field, text: text)
                 display?.showSynced(text: text, selection: selection)
             case .becameBlind:
+                scrollFollow.reset()
                 display?.becameBlind()
             case .conflict:
                 GestureHaptic.double.trigger()

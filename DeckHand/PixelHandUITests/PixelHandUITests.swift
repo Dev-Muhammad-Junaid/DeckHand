@@ -850,12 +850,22 @@ final class PixelHandUITests: XCTestCase {
             if handle.exists, up.exists, down.exists {
                 let before = down.frame.height
                 let panelBefore = panel.frame
+                // b37 (iPhone landscape, build 36: 208 → 208 pt): the panel
+                // can't be taller than the room above the keyboard or the
+                // dock. The handle says how tall it can get here.
+                let tallest = resizeTallest(handle)
+                let hasRoom = tallest.map { $0 > cardFrame(panel).height + 20 } ?? true
                 handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -200, dy: 400)))
                 sleep(1)
                 snap("type-fill-\(tag)-tall")
-                XCTAssertGreaterThan(panel.frame.height, panelBefore.height + 20, "The corner drag didn't make the panel taller: \(panelBefore) → \(panel.frame)")
-                XCTAssertGreaterThan(down.frame.height, before + 4, "The arrows didn't grow with the panel")
-                XCTAssertGreaterThan(down.frame.height, 48, "The arrows are still \(down.frame.height) pt tall")
+                if hasRoom {
+                    XCTAssertGreaterThan(panel.frame.height, panelBefore.height + 20, "The corner drag didn't make the panel taller: \(panelBefore) → \(panel.frame) (at most \(tallest.map { "\($0)" } ?? "?") tall)")
+                    XCTAssertGreaterThan(down.frame.height, before + 4, "The arrows didn't grow with the panel")
+                    XCTAssertGreaterThan(down.frame.height, 48, "The arrows are still \(down.frame.height) pt tall")
+                } else {
+                    XCTContext.runActivity(named: "The panel already fills the room here (\(Int(cardFrame(panel).height)) of at most \(Int(tallest ?? 0)) pt): no taller drag (\(tag))") { _ in }
+                    XCTAssertGreaterThanOrEqual(panel.frame.height, panelBefore.height - 1, "The corner drag made a full panel shorter")
+                }
                 // Only a keyboard that is on screen (build 28: on iPhone the
                 // walk read a hidden keyboard's frame, 374 pt "under" it).
                 if let keyboard = app.keyboards.allElementsBoundByIndex.first, keyboard.exists, keyboard.isHittable,
@@ -1860,6 +1870,16 @@ final class PixelHandUITests: XCTestCase {
     ///     must hold there, for the script to compare with TextEdit's
     ///     text afterwards (`osascript -e 'tell application "TextEdit" to
     ///     get text of document 1'`): they must be equal.
+    ///   PH_QA_LIVE_SYNC_READY=<path>  (b37) test28 writes the marker there
+    ///     once Live is synced and focused; the script waits for the file,
+    ///     then types the marker (so it never types too early or too late).
+    ///   PH_QA_LIVE_SYNC_APP=<name>  the Mac app the walks expect in front
+    ///     (default TextEdit). b37: they check the Type panel's target chip
+    ///     ("Typing into TextEdit") and say what's in front instead, so a
+    ///     Simulator or Claude window in front of TextEdit (build 36,
+    ///     `test29`'s "No text field") reads as setup, not as a sync bug.
+    ///     TextEdit's document must have the keyboard focus (click into it
+    ///     after the reset), and nothing may take the front while they run.
     private func openSyncedLiveField(_ tag: String) -> (field: XCUIElement, badge: XCUIElement)? {
         guard ProcessInfo.processInfo.environment["PH_QA_LIVE_SYNC"] == "1" else {
             snap("skipped-live-sync")
@@ -1889,12 +1909,22 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertTrue(badge.waitForExistence(timeout: 3), "Live has no sync badge")
         // The Mac's state arrives within a moment of opening Live.
         let synced = NSPredicate(format: "label == %@", "In sync with the Mac")
-        let wait = XCTNSPredicateExpectation(predicate: synced, object: badge)
-        if XCTWaiter.wait(for: [wait], timeout: 5) != .completed {
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: synced, object: badge)], timeout: 5) != .completed {
+            // b37 (`test29`, iPad: "No text field"): the Mac had no focused
+            // field when Live opened. Give a document that is still taking
+            // focus after the QA reset a little longer, then say what the
+            // Mac has in front.
+            if (badge.value as? String) == "No text field" {
+                snap("\(tag)-no-field-yet")
+                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: synced, object: badge)], timeout: 10)
+            }
+        }
+        if badge.label != "In sync with the Mac" {
             snap("\(tag)-not-synced")
-            XCTFail("The badge never said SYNC (label: \(badge.label), value: \(badge.value ?? "")). Is TextEdit in front on the Mac?")
+            XCTFail("The badge never said SYNC (label: \(badge.label), value: \(badge.value ?? "")). \(macFrontNote())")
             return nil
         }
+        checkMacFront(tag: tag)
         // Build 31 bug 2: the status is in the header's app chip, never
         // over the field.
         XCTAssertFalse(badge.frame.intersects(field.frame), "The sync status overlaps the field: \(badge.frame) vs \(field.frame)")
@@ -1915,15 +1945,57 @@ final class PixelHandUITests: XCTestCase {
         (field.value as? String) ?? ""
     }
 
+    /// The app the live sync walks expect in front on the Mac.
+    private var expectedMacApp: String {
+        ProcessInfo.processInfo.environment["PH_QA_LIVE_SYNC_APP"] ?? "TextEdit"
+    }
+
+    /// What the Type panel's target chip says is in front on the Mac
+    /// ("Typing into TextEdit"), or `nil` without the chip.
+    private func macFrontCaption() -> String? {
+        let target = element("ph.type.target")
+        guard target.exists else { return nil }
+        return target.label
+    }
+
+    /// A line for a failure: what the Mac has in front, from the chip.
+    private func macFrontNote() -> String {
+        guard let caption = macFrontCaption() else { return "The target chip is missing." }
+        return caption.contains(expectedMacApp)
+            ? "\(expectedMacApp) is in front on the Mac (\(caption)); does its document have the keyboard focus?"
+            : "\(expectedMacApp) isn't in front on the Mac: the target chip says “\(caption)”. Setup, not a sync bug."
+    }
+
+    /// b37: the walks type into the Mac's front app; say so plainly when it
+    /// isn't the expected one, rather than failing on what the field shows.
+    private func checkMacFront(tag: String) {
+        guard let caption = macFrontCaption() else { return }
+        if !caption.contains(expectedMacApp) {
+            snap("\(tag)-mac-front")
+            XCTFail("\(macFrontNote()) (\(tag))")
+        }
+    }
+
     /// Typing on the Mac shows in the iPad's Live field.
     func test28_LiveSyncTypeOnMac() {
         guard let (field, badge) = openSyncedLiveField("type-on-mac") else { return }
         let marker = ProcessInfo.processInfo.environment["PH_QA_LIVE_SYNC_MARKER"] ?? "typed on the Mac"
+        let before = fieldText(field)
+        // b37: tell the QA script it may type now (it waits for this file).
+        if let ready = ProcessInfo.processInfo.environment["PH_QA_LIVE_SYNC_READY"] {
+            try? marker.write(toFile: ready, atomically: true, encoding: .utf8)
+        }
         let shows = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", marker), object: field)
         let result = XCTWaiter.wait(for: [shows], timeout: 30)
         snap("type-on-mac-after")
-        XCTAssertEqual(result, .completed, "The field never showed the Mac's “\(marker)” (it shows “\(fieldText(field))”)")
+        // b37: say which side it was. The field's text didn't change at all
+        // (nothing reached the iPad, or the Mac never got the keys), or it
+        // changed without the marker (typed elsewhere, or mistyped).
+        let after = fieldText(field)
+        let what = after == before ? "the field didn't change at all" : "the field changed, but not to the marker"
+        XCTAssertEqual(result, .completed, "The field never showed the Mac's “\(marker)”: \(what) (it shows “\(after)”; status \(badge.label), \(badge.value as? String ?? "")). \(macFrontNote())")
         XCTAssertEqual(badge.label, "In sync with the Mac")
+        checkMacFront(tag: "type-on-mac-after")
         tapIfExists("ph.type.close")
     }
 
@@ -2006,6 +2078,42 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
         snap("edit-read-back")
         XCTAssertEqual(fieldText(reopened), expected, "The Mac's document isn't exactly what was typed where it was typed")
+        tapIfExists("ph.type.close")
+    }
+
+    /// b37 bug B (still open in build 36): Live opens on a document that
+    /// wraps past the field's three lines, with the Mac's caret far down
+    /// it. The field shows it from the top, so a tap at its visible start
+    /// is the document's start: "X" lands first. (Build 36 opened scrolled
+    /// to the Mac's caret, and the tap hit the second line.) Leaves the
+    /// typed text in the scratch document; reset it afterwards.
+    func test66_LiveSyncWrappedFirstLineTap() {
+        guard let (field, badge) = openSyncedLiveField("wrapped-first-line") else { return }
+        let inSync = NSPredicate(format: "label == %@", "In sync with the Mac")
+        // Make the document wrap well past three lines, with the Mac's
+        // caret after the new text.
+        app.typeText(" Pixel Hand wraps this line on purpose, so the Live field has more lines than it shows at once.")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: badge)], timeout: 8), .completed,
+                       "The typed text never settled to SYNC (\(badge.label))")
+        sleep(1)
+        // Close and open Live again: the field opens on the Mac's document
+        // with the Mac's caret far down it.
+        tapIfExists("ph.type.close")
+        sleep(1)
+        guard openTypePanel() else { return }
+        let reopened = element("ph.type.field")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
+        sleep(1)
+        let start = fieldText(reopened)
+        snap("wrapped-first-line-open")
+        tapFieldStart(reopened)
+        sleep(1)
+        checkNoEditMenu(tag: "wrapped-first-line-tap")
+        app.typeText("X")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
+        sleep(1)
+        snap("wrapped-first-line-typed")
+        XCTAssertEqual(fieldText(reopened), "X" + start, "The tap at the field's visible start wasn't the document's start")
         tapIfExists("ph.type.close")
     }
 
@@ -3501,6 +3609,20 @@ final class PixelHandUITests: XCTestCase {
     /// from its blocks, so the resize handles straddling its bottom
     /// corners (build 28 bug 3: they reached into a loupe below the panel)
     /// don't count.
+    /// b37: how tall the resize handle says the panel can get here
+    /// ("… points, at most N tall"), or `nil` from an older build.
+    private func resizeTallest(_ handle: XCUIElement) -> CGFloat? {
+        guard let value = handle.value as? String, let range = value.range(of: "at most ") else { return nil }
+        let number = value[range.upperBound...].prefix { $0.isNumber }
+        return Double(number).map { CGFloat($0) }
+    }
+
+    /// The card's frame (`ph.type.card`), else the panel's.
+    private func cardFrame(_ panel: XCUIElement) -> CGRect {
+        let card = element("ph.type.card")
+        return card.exists ? card.frame : panel.frame
+    }
+
     private func checkLoupeClearOfPanel(_ loupe: XCUIElement, panel: XCUIElement, tag: String) {
         var card = panel.frame
         let blocks = ["ph.type.keys", "ph.type.arrows", "ph.type.numpad", "ph.type.field"].map(element).filter { $0.exists && $0.frame.height > 1 }

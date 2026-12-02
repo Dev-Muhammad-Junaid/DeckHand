@@ -1619,9 +1619,12 @@ struct TypePanelHost: View {
                 // the panel (above it, or below when it's parked at the
                 // top). Pro, like the mirror it cuts from.
                 // Build 31 bug 9: never over the shell's header (the Mac's
-                // name and buttons) or the mirror's status line.
+                // name and buttons) or the mirror's status line. b37
+                // (iPhone `test22`): never over the panel's target chip
+                // (which closes it) and Close, even when it must overlap
+                // the panel (iPhone landscape).
                 if model.isShown, !model.isCollapsed, showsLoupe, entitlements.allows(.mirror),
-                   let loupe = geometry.loupeFrame(panel: frame, keepClear: loupeKeepClear) {
+                   let loupe = geometry.loupeFrame(panel: frame, keepClear: loupeKeepClear, controlsHeight: layout.controlsBandHeight) {
                     FocusLoupeView(session: session)
                         .frame(width: CGFloat(loupe.width), height: CGFloat(loupe.height))
                         .offset(x: CGFloat(loupe.x) - container.minX, y: CGFloat(loupe.y) - container.minY)
@@ -1772,7 +1775,10 @@ struct TypePanelHost: View {
             .hoverEffect(.highlight)
             .accessibilityElement()
             .accessibilityLabel(edge == .leading ? "Resize from the left corner" : "Resize from the right corner")
-            .accessibilityValue("\(Int(frame.width)) by \(Int(frame.height)) points")
+            // b37 (iPhone `test22`): and how tall it can get here, so a
+            // panel that already fills the room above the keyboard reads
+            // as full, not stuck.
+            .accessibilityValue("\(Int(frame.width)) by \(Int(frame.height)) points, at most \(Int(tallest(geometry: geometry, width: frame.width))) tall")
             .accessibilityAdjustableAction { direction in
                 let step = direction == .increment ? 40.0 : -40.0
                 var next = placement
@@ -1788,6 +1794,13 @@ struct TypePanelHost: View {
     /// The heights the panel may take at a width (the layout's range).
     private func heights(_ width: Double) -> ClosedRange<Double> {
         panelLayout(width: width, height: nil, room: nil).heightRange
+    }
+
+    /// The tallest the panel gets at a width in this room (as a resize
+    /// clamps it, `TypePanelGeometry.resized`).
+    private func tallest(geometry: TypePanelGeometry, width: Double) -> Double {
+        let range = heights(width)
+        return min(range.upperBound, max(range.lowerBound, geometry.room.height))
     }
 
     /// Ends a gesture: the new place, snapped with a short spring (none
