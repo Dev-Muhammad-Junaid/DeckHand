@@ -421,7 +421,29 @@ public struct TypePanelGeometry: Sendable, Hashable {
     /// it would cover the header, so the loupe flips below; it is squeezed
     /// (never under its minimum) before it covers either. Only when no
     /// place is clear does it fall back to the rule above.
-    public func loupeFrame(panel: PanelRect, keepClear: [PanelRect] = []) -> PanelRect? {
+    ///
+    /// `controlsHeight` (b37, iPhone `test22`): the band at the panel's
+    /// top that holds the target chip (which closes the loupe) and Close,
+    /// `TypePanelLayout.controlsBandHeight`. When the loupe can't sit clear
+    /// of the panel (iPhone landscape: the panel fills the free room), it
+    /// overlaps the panel's body under that band, at its minimum height,
+    /// rather than its top: the chip and Close stay hittable.
+    public func loupeFrame(panel: PanelRect, keepClear: [PanelRect] = [], controlsHeight: Double = 0) -> PanelRect? {
+        guard let loupe = loupeFrameIgnoringControls(panel: panel, keepClear: keepClear) else { return nil }
+        guard controlsHeight > 0, controlsHeight.isFinite else { return loupe }
+        let band = PanelRect(x: panel.x, y: panel.minY, width: panel.width, height: min(controlsHeight, panel.height))
+        guard loupe.intersects(band) else { return loupe }
+        let top = band.maxY + Self.gap
+        let available = min(room.maxY, panel.maxY) - top
+        guard available >= Self.loupeOverlayMinimumHeight else { return loupe }
+        return PanelRect(x: panel.x, y: top, width: panel.width, height: min(Self.loupeMinimumHeight, available))
+    }
+
+    /// The shortest the loupe overlapping the panel's body gets before it
+    /// gives up keeping the controls clear: one line of zoomed text.
+    public static let loupeOverlayMinimumHeight: Double = 44
+
+    private func loupeFrameIgnoringControls(panel: PanelRect, keepClear: [PanelRect]) -> PanelRect? {
         guard room.width > 0, room.height > 0, panel.width > 0 else { return nil }
         let height = Self.loupeHeight(panelWidth: panel.width)
         let above = panel.minY - room.minY - Self.gap

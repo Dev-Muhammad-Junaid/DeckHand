@@ -88,6 +88,10 @@ final class FocusTextObserver: @unchecked Sendable {
     private var lastElement: AXUIElement?
     private var lastElementInWeb = false
     private var activationToken: NSObjectProtocol?
+    /// b37: what start and stop do (Core's `TextSyncObserverPlan`). Build
+    /// 36 added the activation observer back only with a new thread, so
+    /// from the second Live session on it was gone. Main thread only.
+    private var plan = TextSyncObserverPlan()
     /// The last web reading's whole text (markers path), keyed by element:
     /// `span` answers from it, since `AXStringForRange` doesn't work on a
     /// `contenteditable`. Forgotten on stop. Never logged.
@@ -97,55 +101,72 @@ final class FocusTextObserver: @unchecked Sendable {
 
     // MARK: Life
 
-    /// Starts the thread and follows the front app.
+    /// Starts the thread (once), watches app activations (again after
+    /// every stop, b37) and follows the front app.
     func start(front: Front?) {
-        if thread == nil {
-            let thread = Thread { [weak self] in
-                guard let self else { return }
-                self.runLoop = CFRunLoopGetCurrent()
-                // A source keeps the run loop alive with nothing observed.
-                var context = CFRunLoopSourceContext()
-                let keepAlive = CFRunLoopSourceCreate(nil, 0, &context)
-                CFRunLoopAddSource(CFRunLoopGetCurrent(), keepAlive, .defaultMode)
-                self.ready.signal()
-                CFRunLoopRun()
-            }
-            thread.name = "com.widgetsflow.pixelhand.focus-text"
-            thread.qualityOfService = .userInitiated
-            self.thread = thread
-            thread.start()
-            ready.wait()
-            activationToken = NSWorkspace.shared.notificationCenter.addObserver(
-                forName: NSWorkspace.didActivateApplicationNotification,
-                object: nil,
-                queue: nil
-            ) { [weak self] note in
-                guard let self else { return }
-                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                // Universal Control, Spotlight…: keep observing the last
-                // real app (build 31, bug 3).
-                guard app?.transientSystemUI == nil else { return }
-                let front = app.map {
-                    Front(pid: $0.processIdentifier, name: $0.localizedName, bundleID: $0.bundleIdentifier,
-                          isElectron: WebTextPolicy.isElectron(bundleID: $0.bundleIdentifier, bundlesElectronFramework: ManualAccessibility.bundlesElectron(bundlePath: $0.bundleURL?.path)))
+        for step in plan.start() {
+            switch step {
+            case .startThread:
+                let thread = Thread { [weak self] in
+                    guard let self else { return }
+                    self.runLoop = CFRunLoopGetCurrent()
+                    // A source keeps the run loop alive with nothing observed.
+                    var context = CFRunLoopSourceContext()
+                    let keepAlive = CFRunLoopSourceCreate(nil, 0, &context)
+                    CFRunLoopAddSource(CFRunLoopGetCurrent(), keepAlive, .defaultMode)
+                    self.ready.signal()
+                    CFRunLoopRun()
                 }
-                self.perform { self.follow(front) }
+                thread.name = "com.widgetsflow.pixelhand.focus-text"
+                thread.qualityOfService = .userInitiated
+                self.thread = thread
+                thread.start()
+                ready.wait()
+            case .registerActivation:
+                activationToken = NSWorkspace.shared.notificationCenter.addObserver(
+                    forName: NSWorkspace.didActivateApplicationNotification,
+                    object: nil,
+                    queue: nil
+                ) { [weak self] note in
+                    guard let self else { return }
+                    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                    // Universal Control, Spotlight…: keep observing the last
+                    // real app (build 31, bug 3).
+                    guard app?.transientSystemUI == nil else { return }
+                    let front = app.map {
+                        Front(pid: $0.processIdentifier, name: $0.localizedName, bundleID: $0.bundleIdentifier,
+                              isElectron: WebTextPolicy.isElectron(bundleID: $0.bundleIdentifier, bundlesElectronFramework: ManualAccessibility.bundlesElectron(bundlePath: $0.bundleURL?.path)))
+                    }
+                    self.perform { self.follow(front) }
+                }
+            case .followFront:
+                perform { [weak self] in self?.follow(front) }
+            case .unregisterActivation, .tearDown:
+                break
             }
         }
-        perform { [weak self] in self?.follow(front) }
     }
 
-    /// Stops observing (the last remote stopped wanting text).
+    /// Stops observing (the last remote stopped wanting text). The thread
+    /// stays for the next start.
     func stop() {
-        if let activationToken {
-            NSWorkspace.shared.notificationCenter.removeObserver(activationToken)
-            self.activationToken = nil
-        }
-        perform { [weak self] in
-            self?.tearDown()
-            self?.pacer.reset()
-            self?.lastElement = nil
-            self?.lastWebText = nil
+        for step in plan.stop() {
+            switch step {
+            case .unregisterActivation:
+                if let activationToken {
+                    NSWorkspace.shared.notificationCenter.removeObserver(activationToken)
+                    self.activationToken = nil
+                }
+            case .tearDown:
+                perform { [weak self] in
+                    self?.tearDown()
+                    self?.pacer.reset()
+                    self?.lastElement = nil
+                    self?.lastWebText = nil
+                }
+            case .startThread, .registerActivation, .followFront:
+                break
+            }
         }
     }
 

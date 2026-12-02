@@ -235,6 +235,17 @@ public struct TextSyncReconciler: Sendable {
     /// the remote's secure entry follows `.secure` and `.locked`.
     public var readability: TextReadability? { mac?.readable }
 
+    /// What holds the Mac's states back from the field right now, for logs
+    /// (b37: `test28` had no way to tell a held state from one never
+    /// sent). Names only, never text; `nil` when nothing holds them.
+    public var holdingReason: String? {
+        if paused != nil { return "paused" }
+        if composing { return "composing" }
+        if flight != nil { return "edit in flight" }
+        if let raw { return raw.atCaret ? "typing at the caret" : "keys out" }
+        return nil
+    }
+
     /// Why the field can't sync, when it can't.
     public var reasonLine: String? {
         guard let mac else { return nil }
@@ -339,6 +350,14 @@ public struct TextSyncReconciler: Sendable {
     /// text change not reported yet (UIKit calls the selection delegate
     /// first), and `localChange` will carry it.
     public mutating func localSelection(_ newSelection: TextRange, fieldText: String? = nil, now: Double) -> [Effect] {
+        if composing, let fieldText {
+            // b37: the view reports a caret only with no marked text up, so
+            // the composition is over, even when no text change said so (an
+            // inline prediction or a candidate dismissed). Without this the
+            // reconciler kept composing and held every Mac state: the field
+            // kept its old text while the Mac's changed (`test28`).
+            return localChange(text: fieldText, selection: newSelection, composing: false, now: now)
+        }
         if let fieldText, fieldText != text { return [] }
         // b34 bug E: UIKit repeats a selection callback with the caret
         // unchanged; that's no move. Counted as one while keys were out,

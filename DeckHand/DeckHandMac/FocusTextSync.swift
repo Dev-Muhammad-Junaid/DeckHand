@@ -228,6 +228,10 @@ final class FocusTextSync {
         let (state, changed) = tracker.observe(elementKey: elementKey, reading: reading)
         windowStart = state.window?.start
         if changed || lastSent == nil {
+            // b37 (`test28`): every state sent, so a walk's log shows
+            // whether the Mac saw a change at all. No text, only the
+            // revision, sizes, offsets and the reason.
+            DeckHandLog.context.debug("Focus text: sent \(TextSyncLog.describe(state), privacy: .public)")
             lastSent = state
             send(.system(.textState(state: state)), to: Array(watchers.values))
         }
