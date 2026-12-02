@@ -3469,3 +3469,42 @@ couple of builds, or on request. **Coordinators: list the walks to run in each "
 queued" section.**
 
 Status: TESTED (build 36) — bug B still open, Mac→iPad sync (`test28`) regressed, secure entry passes
+
+## Build 37 queued (2026-12-02)
+
+Build 37 is build 36 plus two fix lanes (merged at `451f644`):
+1. **`LANE-b37-livesync.md`:**
+   - **Bug B fixed:** a field the Mac's text was just shown in starts at the top, and follows the caret only once the person moves it (`TextSyncScrollFollow`). New walk `test66`.
+   - **`test28` Mac→iPad sync, partly fixed:**
+     - the reconciler no longer keeps `composing` after marked text vanishes (it held every Mac state);
+     - the Mac text observer keeps its app-activation observer from the second Live session on;
+     - both sides log; no code diff since 33 fully explains the failure.
+   - `test29` walk: waits for TextEdit to be in front.
+   - The iPhone panel resizes like the iPad's (portrait).
+2. **`LANE-b37-shell.md`:**
+   - The iPhone tab bar hit area is fixed (likely cause).
+   - On iPad, the pill and the left handle open the Macs sidebar: the sidebar's swipe-out was swallowing the tap.
+   - Ask's Run stays reachable under the ⌘K palette (`test19`).
+   - `test46`: the app and the walk agree on Add step.
+   - Walk fixes: More (`test58`, `test37`), Settings via new IDs `ph.header.settings` / `ph.header.disconnect` (`test09`, `test12`, `test35`, `test49`), and `test04`.
+   - New walks `test69`–`test71`.
+
+Protocol 19, unchanged. Linux: Core **1889 / 1889 pass** (351 suites);
+`linux-typecheck/run.sh` passes; the UI tests parse, balance and have unique
+names.
+
+**Mac should do** (targeted walks, per the owner's rule from build 37):
+1. The build and all tests; install on the Mac and the iPad.
+2. **Walks that send nothing to the Mac, both devices unless noted:**
+   - `test57`, `test47` and `test16` (iPhone);
+   - `test40`, `test41`, `test59` and `test71` (iPad landscape);
+   - `test70`, `test37`, `test58`, `test69`, `test09`, `test12`, `test35`, `test49`, `test05`;
+   - `test22` (iPhone and iPad, portrait and landscape) and `test53`.
+3. **Walks that act on the Mac** (Mac unlocked and awake, scratch TextEdit in front with its document clicked into, nothing else taking the front):
+   - `test28` with `PH_QA_LIVE_SYNC=1` and `PH_QA_LIVE_SYNC_READY=/tmp/ph-ready`. Stream both logs; `LANE-b37-livesync.md` "Walks the Mac should run" has the script.
+   - `test29`, `test30` (with `PH_QA_LIVE_SYNC_OUT`; compare with TextEdit) and `test66` (reset the scratch document after it).
+   - `test61`, `test04`, `test19`, `test46`.
+   - **`test31` last.**
+4. If the owner OKs the Mac time: the **visual guide pass** (`BRIEF-visual-guide.md` → `VISUAL-GUIDE-build37.md`) and **performance Part B** (`BRIEF-performance.md`). Both are still owed.
+
+Status: READY FOR MAC BUILD (build 37)

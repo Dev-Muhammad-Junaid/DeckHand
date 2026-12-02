@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 36 TESTED (2026-12-02, `d57c062`):** secure entry passes end to end (`test31`, both devices). Open: bug B (P2, the Live caret lands on line 2 when the first line wraps), a `test28` Mac→iPad sync regression, the iPhone tab bar not hittable for XCTest, and iPad pill/handle not opening the sidebar, plus walk fixes. Running: `b37-livesync` and `b37-shell` → build 37 (list the targeted walks in its queue entry; owner rule from build 37). The visual guide and perf Part B are not run yet (they need the owner's OK on the Mac). **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
+> **Build 37 queued (2026-12-02):** build 36 plus b37-livesync (bug B fixed; `test28` partly, with logs on both sides) and b37-shell (iPhone tab bar, iPad pill/handle → sidebar, walk fixes). Targeted walks are listed in STATUS. The visual guide and perf Part B are still owed (they need the owner's OK on the Mac). No lanes are running. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
 1. ~~Build 34 results →~~ merge live-sync-web and live-sync-loupe → **build 35** (done 2026-12-01; supersedes 34). Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
 2. (started 2026-12-01) Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
 3. Merge perf and design-audit, then fix lanes for the VG, DA and perf findings → **build 36**. Its "Mac should do" adds `BRIEF-performance.md` Part B (Instruments against the budgets) and a re-check of the VG P1/P2 findings.
@@ -47,8 +47,6 @@ weekly usage limit is close).
 
 
 
-| Build 37 fixes: live sync (`test28` Mac→iPad regression, bug B wrapped first line, `test29`, iPhone panel resize) | session_01H5HwARoXjVwDhTRSPvQYFH | claude/pixelhand-lane-b37-livesync | `LANE-b37-livesync.md` ends `Lane: READY TO MERGE` |
-| Build 37 fixes: shell/Deck (iPhone tab bar hit test, iPad pill/handle → sidebar, `test19`, `test46`, More chip, Settings walk queries, `test04`) | session_01H5HwAV6bV2mSZUCxbzjb3d | claude/pixelhand-lane-b37-shell | `LANE-b37-shell.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -385,3 +383,7 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - Bugs: B still open (P2), the `test28` Mac→iPad sync regression, the iPhone tab bar hit test, and iPad pill/handle → sidebar.
   - Started `b37-livesync` and `b37-shell` (briefs `536ea04`).
   - Owner rule from build 37: targeted walks; list them in each "Build N queued".
+- 2026-12-02 16:20 UTC: b37-livesync (`3c730c3`) and b37-shell (`6abe145`) are READY; merged at `451f644` with no conflicts.
+  - Core 1889/1889 passes; the type check passes; the UI tests parse and balance with unique names.
+  - **Build 37 queued** with the targeted walk list.
+  - `test28` is only partly explained; the new logs should show the cause on the Mac run.
