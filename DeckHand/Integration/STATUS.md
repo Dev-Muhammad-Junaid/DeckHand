@@ -3383,4 +3383,23 @@ first time, with no fixes. None of the listed compile risks hit.
 last) with the owner's OK. The visual guide and performance Part B are
 separate passes.
 
-Status: BUILT (build 36) — walks pending
+### Simulator walks (build 36), first pass: not representative
+
+The 37 walks that send nothing to the Mac ran on the iPad Pro 11" (24 / 37
+pass) and the iPhone 17 Pro (29 / 37), **but the Mac was locked the whole
+time** (`CGSSessionScreenIsLocked` true; it auto-locked while unattended).
+Every walk ran under "Muhammad's MacBook Pro is locked. Type the password
+to unlock", with no apps open and no mirror.
+
+Most failures are "X is there but not hittable": the iPad Mac pill and
+Pages tab, and every iPhone tab (`test57`). By hand in the same
+simulator, with the same locked Mac, a real tap on Pages switches the
+Deck to Pages. So these look like XCTest hit-testing in the locked-banner
+layout, not dead controls.
+
+Nothing from this pass is filed as a bug. **Rerun needed with the Mac
+unlocked and kept awake.** The owner has to unlock it; the build Mac can't
+type the password.
+
+Status: BUILT (build 36) — walks pending (Mac was locked; rerun needed)
+
