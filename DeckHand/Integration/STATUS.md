@@ -3463,8 +3463,9 @@ Not run: the visual guide pass and performance Part B (separate, owner to OK).
 
 **From build 37 on, Mac builds run targeted walks** (owner's decision,
 2026-12-02): the walks a queued build names for its fixes, every walk that
-failed on build 36, and any new walk. A full run happens only every few
-builds or on request. **Coordinators: list the walks to run in each "Build N
+failed on build 36, and any new walk. A full run happens when a build has
+major changes (a redesign, a new surface or protocol, wide refactors), every
+couple of builds, or on request. **Coordinators: list the walks to run in each "Build N
 queued" section.**
 
 Status: TESTED (build 36) — bug B still open, Mac→iPad sync (`test28`) regressed, secure entry passes
