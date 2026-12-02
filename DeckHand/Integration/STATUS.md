@@ -3354,3 +3354,33 @@ The visual guide and perf findings go to fix lanes, then build 37 → the owner'
 final testing.
 
 Status: READY FOR MAC BUILD (build 36)
+
+## Mac build results (build 36) — 2026-12-02
+
+Built from `fee91c8` (build 36; builds 34 and 35 skipped as queued) on
+Xcode 27.2, Release, team `DD5AWPLT2V`.
+
+**Build:** the Mac app, the iOS app and the UI test target all build
+first time, with no fixes. None of the listed compile risks hit.
+
+**Tests**
+- `swift test --package-path DeckHand/Core`: **1858 / 1858 pass** (345 suites).
+- `swift test --scratch-path .build-local`: **480 / 480 pass** on the
+  second run.
+  - **The first run hung** in `LoomKitTests`: "A live connection is kept
+    and the duplicate dropped even well outside any 3s window
+    (fragile-window regression)" (`LoomStoreIncomingDedupTests.swift`).
+    It started and never finished, and the run timed out at 15 minutes
+    with 420 tests passed. On the rerun it passed in 5.0 s.
+  - Loom hasn't changed since build 33, so this test is intermittent.
+    Worth a timeout or a look at what it waits on.
+- `DeckHandTests` (macOS): **8 / 8 pass**.
+
+**Install:** Mac and iPad Air 11" (M3), both on protocol 19.
+
+**Next:** the walks that send nothing to the Mac, then the Mac walks
+(`test29`, `test30`, `test43`, `test46`, `test60`, `test61`, and `test31`
+last) with the owner's OK. The visual guide and performance Part B are
+separate passes.
+
+Status: BUILT (build 36) — walks pending
