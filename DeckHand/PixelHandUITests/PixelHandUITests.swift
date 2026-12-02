@@ -138,7 +138,14 @@ final class PixelHandUITests: XCTestCase {
         if tapIfExists("ph.header.more") {
             sleep(1)
             snap("more-menu")
-            dismissMenu()
+            // Build 36 (iPad: "Disconnect's activation point is invalid"):
+            // the walk only looks at the menu's items, by their IDs, and
+            // closes it from the button that opened it; it never taps
+            // through it.
+            XCTAssertNotNil(menuItem("ph.header.settings", label: "Settings"), "The More menu has no Settings item on screen")
+            XCTAssertTrue(element("ph.header.disconnect").exists, "The More menu has no Disconnect item")
+            closeMenu(openedBy: "ph.header.more", item: "ph.header.disconnect")
+            XCTAssertTrue(isConnected(), "Closing the More menu disconnected")
         }
         if tapIfExists("ph.header.layout") {
             sleep(1)
@@ -607,7 +614,9 @@ final class PixelHandUITests: XCTestCase {
         guard field.waitForExistence(timeout: 3) else { snap("missing-ask-field"); return }
         field.tap()
         field.typeText("Show Mission Control")
-        tapIfExists("ph.ask.submit")
+        // Build 36 (iPad): the Plan button must be in view after typing
+        // (the column's palette grew above the field and pushed it out).
+        submitAsk("after typing (test19)")
         XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 10), "No Run after planning")
         snap("ask-plan")
         tapIfExists("ph.ask.run")
@@ -627,7 +636,7 @@ final class PixelHandUITests: XCTestCase {
         snap("ask-new-request")
 
         field.typeText("Take a screenshot")
-        tapIfExists("ph.ask.submit")
+        submitAsk("for the second request (test19)")
         XCTAssertTrue(element("ph.ask.saveAsKey").waitForExistence(timeout: 10), "No Save as key on the plan")
         tapIfExists("ph.ask.saveAsKey")
         XCTAssertTrue(element("ph.ask.name").waitForExistence(timeout: 3), "Save as key didn't ask for a name")
@@ -644,7 +653,7 @@ final class PixelHandUITests: XCTestCase {
         field.tap()
         field.typeText("Show Mission Control")
         XCTAssertEqual(field.value as? String, "Show Mission Control", "The new request joined the old one")
-        tapIfExists("ph.ask.submit")
+        submitAsk("asking again (test19)")
         XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 10), "Asking again didn't plan")
         snap("ask-again")
         closeAsk()
@@ -1417,6 +1426,7 @@ final class PixelHandUITests: XCTestCase {
             card.swipeLeft()
             sleep(1)
             snap("edges-sidebar-hidden")
+            checkSwipeOpenedNoSheet("test40")
             // Build 34: the swipe must leave the handle (the cards were
             // hidden from the walks in build 33, so this never ran).
             XCTAssertTrue(element("ph.edge.left").waitForExistence(timeout: 3), "Swiping the sidebar out didn't leave the left handle")
@@ -1478,6 +1488,7 @@ final class PixelHandUITests: XCTestCase {
         if card.waitForExistence(timeout: 3) {
             card.swipeLeft()
             sleep(1)
+            checkSwipeOpenedNoSheet("test41")
         }
         let pill = element("ph.header.macPill")
         guard pill.waitForExistence(timeout: 3) else {
@@ -1556,6 +1567,36 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
+    /// Build 36 (`test19`, iPad): taps Ask's Plan button. In the column the
+    /// palette grows above the field as you type; the app keeps the field
+    /// in view (`AskFieldReveal`). If the button isn't in view the walk
+    /// fails with the frames, then plans through the palette's "Ask" row
+    /// (which only plans), so the rest of the walk still runs.
+    @discardableResult
+    private func submitAsk(_ what: String) -> Bool {
+        let submit = element("ph.ask.submit")
+        guard submit.waitForExistence(timeout: 3) else {
+            snap("missing-ph.ask.submit")
+            XCTFail("No Plan button (ph.ask.submit) \(what)")
+            return false
+        }
+        if !submit.isHittable { sleep(1) } // the reveal's scroll settling
+        guard submit.isHittable else {
+            snap("not-hittable-ph.ask.submit")
+            let keyboard = app.keyboards.firstMatch
+            XCTFail("Ask's Plan button isn't in view \(what): \(submit.frame) in \(windowFrame()), field \(element("ph.ask.field").frame), keyboard \(keyboard.exists ? keyboard.frame : .zero)")
+            reportCover(of: submit, tag: "ph.ask.submit")
+            let askRow = element("ph.palette.ask")
+            if askRow.exists, askRow.isHittable {
+                askRow.tap()
+                return true
+            }
+            return false
+        }
+        submit.tap()
+        return true
+    }
+
     private func launch(onboarded: Bool = true, free: Bool? = nil, extraArguments: [String] = []) {
         app = XCUIApplication()
         let isFree = free ?? (ProcessInfo.processInfo.environment["PH_QA_FREE"] == "1")
@@ -1594,14 +1635,83 @@ final class PixelHandUITests: XCTestCase {
     private func openSettings() -> Bool {
         guard connect() else { return false }
         guard tapIfExists("ph.header.more") else { return false }
-        let settings = app.buttons["Settings"].firstMatch
-        guard settings.waitForExistence(timeout: 2) else {
+        // Build 36 (`test09`, `test12`, `test35`, `test49`): the menu's own
+        // item. `app.buttons["Settings"].firstMatch` found the hidden ⌘,
+        // command first (frame {inf, inf}), which can't be tapped.
+        guard let settings = menuItem("ph.header.settings", label: "Settings") else {
             snap("missing-settings-item")
+            XCTFail("The header's More menu has no Settings item on screen (ph.header.settings)")
             return false
         }
         settings.tap()
         sleep(1)
         return true
+    }
+
+    /// Build 36: an open menu's item, by its ID, else by its label, but
+    /// only one that is on screen and hittable. Hidden ⌘ commands share
+    /// their labels with menu items and read as frame {inf, inf}.
+    private func menuItem(_ id: String, label: String, timeout: TimeInterval = 2) -> XCUIElement? {
+        let window = windowFrame()
+        let byID = element(id)
+        if byID.waitForExistence(timeout: timeout), isOnScreen(byID, in: window), byID.isHittable { return byID }
+        let byLabel = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
+        return byLabel.first { isOnScreen($0, in: window) && $0.isHittable }
+    }
+
+    /// A finite, non-empty frame that meets the window.
+    private func isOnScreen(_ el: XCUIElement, in window: CGRect? = nil) -> Bool {
+        guard el.exists else { return false }
+        let f = el.frame
+        guard f.minX.isFinite, f.minY.isFinite, f.width.isFinite, f.height.isFinite, f.width > 0, f.height > 0 else { return false }
+        return (window ?? windowFrame()).intersects(f)
+    }
+
+    /// Build 36 (`test37`, `test58`): the strip's More that is on screen
+    /// (the walk read a copy laid out past the window before).
+    private func visibleMore() -> XCUIElement? {
+        let window = windowFrame()
+        let all = app.descendants(matching: .any).matching(identifier: "ph.chip.more").allElementsBoundByIndex
+        return all.first { isOnScreen($0, in: window) }
+    }
+
+    /// Every `ph.chip.more` and its frame, for a failure message.
+    private func moreFrames() -> String {
+        let all = app.descendants(matching: .any).matching(identifier: "ph.chip.more").allElementsBoundByIndex
+        return all.isEmpty ? "none" : all.map { "\($0.frame)" }.joined(separator: ", ")
+    }
+
+    /// Build 36 (`test40`, `test41`, `test59`): a swipe on a sidebar card
+    /// must not also tap it. It did: the current Mac's card opened My
+    /// Macs, which then took the next tap on the pill or the handle. Fails
+    /// if My Macs is up, and closes it so the walk can go on.
+    private func checkSwipeOpenedNoSheet(_ tag: String) {
+        let myMacs = element("ph.macs.done").exists || app.buttons["Add another Mac"].exists
+        guard myMacs else { return }
+        snap("swipe-opened-my-macs-\(tag)")
+        XCTFail("Swiping the sidebar out also opened My Macs (\(tag))")
+        if element("ph.macs.done").exists, element("ph.macs.done").isHittable {
+            element("ph.macs.done").tap()
+            sleep(1)
+        } else {
+            dismissSheet()
+        }
+    }
+
+    /// Build 36 (`test04`, iPad): closes the menu `id` opened without
+    /// tapping anything in it or under it: a tap on the control that opened
+    /// it (the open menu takes that tap to close), then, if it's still up,
+    /// the old top-centre tap.
+    private func closeMenu(openedBy id: String, item: String) {
+        let anchor = element(id)
+        if anchor.exists, isOnScreen(anchor) {
+            anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            sleep(1)
+        }
+        let open = element(item)
+        if open.exists, isOnScreen(open), open.isHittable {
+            dismissMenu()
+        }
     }
 
     /// Picks the Mac (`macRow()`) and waits for the shell. Returns false
@@ -2443,9 +2553,20 @@ final class PixelHandUITests: XCTestCase {
             for chip in appChips {
                 XCTAssertFalse(macTitles.contains(chip.label), "A Mac or More key is on the strip: \(chip.label) (\(tag))")
             }
-            let more = element("ph.chip.more")
-            guard more.waitForExistence(timeout: 3) else {
-                XCTFail("No More chip (\(tag))")
+            // Build 36 (iPhone landscape, "No More chip"): this is the
+            // walk's first look after connecting and turning. More needs the
+            // front app's details from the Mac, which can come a moment
+            // after its chips; wait for it, and tell "no front app" (the
+            // strip's idle line, nothing to be More for) from a missing
+            // chip.
+            guard element("ph.chip.more").waitForExistence(timeout: 8),
+                  let more = visibleMore() else {
+                snap("no-more-\(tag)")
+                if appChips.isEmpty {
+                    XCTContext.runActivity(named: "SKIPPED More (\(tag)): no app chips, the strip reads \"\(strip.label)\"") { _ in }
+                } else {
+                    XCTFail("No More chip on screen (\(tag)): the strip reads \"\(strip.label)\" with \(appChips.count) app chips; More: \(moreFrames())")
+                }
                 continue
             }
             // Build 34: More is pinned after the scrolling row, so it is
@@ -2714,10 +2835,25 @@ final class PixelHandUITests: XCTestCase {
             // An Action key opens on its steps (build 33 bug C): no scroll.
             let step = element("ph.action.step")
             XCTAssertTrue(step.waitForExistence(timeout: 3), "The inspector lists the Action's steps")
-            XCTAssertTrue(element("ph.action.addStep").exists, "Add step is there")
             if step.exists {
                 XCTAssertTrue(step.isHittable, "The first step isn't in view when the inspector opens: \(step.frame) in \(windowFrame())")
             }
+            // Build 36 (iPad "Add step is there"): Add step follows the
+            // steps, and the inspector is a Form, which builds no row below
+            // the fold. The app's promise (build 34 C) is the steps first,
+            // in view on open; the page-sized sheet (iPadOS 18) usually
+            // shows Add step too. The walk records whether it was in view,
+            // then scrolls the Form to it: it must be there.
+            let addStep = element("ph.action.addStep")
+            let addInView = addStep.exists && addStep.isHittable
+            XCTContext.runActivity(named: "Add step in view on open: \(addInView ? "yes" : "no")") { _ in }
+            let form = element("ph.deck.keyInspector")
+            for _ in 0..<5 where !(addStep.exists && addStep.isHittable) && form.exists {
+                form.swipeUp()
+                sleep(1)
+            }
+            snap("action-editor-add-step")
+            XCTAssertTrue(addStep.exists && addStep.isHittable, "Add step is there, after the steps")
             dismissSheet()
         } else {
             snap("action-editor-key-not-found")
@@ -3146,7 +3282,10 @@ final class PixelHandUITests: XCTestCase {
             let tabs = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "ph.tab.")).allElementsBoundByIndex
             XCTAssertFalse(tabs.isEmpty, "No surface tabs (\(tag))")
             for tab in tabs where tab.frame.width > 1 {
-                XCTAssertTrue(tab.isHittable, "\(tab.identifier) isn't hittable: \(tab.frame) in \(windowFrame()) (\(tag))")
+                let hittable = tab.isHittable
+                XCTAssertTrue(hittable, "\(tab.identifier) isn't hittable: \(tab.frame) in \(windowFrame()) (\(tag))")
+                // Build 36: name what the hit test lands on instead.
+                if !hittable { reportCover(of: tab, tag: "\(tab.identifier)-\(tag)") }
             }
             // Each surface tab selects (Ask opens its sheet, so not here).
             for id in ["ph.tab.deck", "ph.tab.screen", "ph.tab.pointer"] where element(id).exists {
@@ -3174,17 +3313,26 @@ final class PixelHandUITests: XCTestCase {
                 snap("more-no-strip-\(tag)")
                 continue
             }
-            let more = element("ph.chip.more")
-            guard more.waitForExistence(timeout: 3) else {
+            guard element("ph.chip.more").waitForExistence(timeout: 8), let more = visibleMore() else {
                 // No front app on the Mac: the strip has no More.
                 snap("more-none-\(tag)")
+                XCTContext.runActivity(named: "No More on screen (\(tag)): \(moreFrames())") { _ in }
                 continue
             }
             snap("more-pinned-\(tag)")
+            let window = windowFrame()
+            XCTAssertTrue(window.contains(CGPoint(x: more.frame.midX, y: more.frame.midY)), "More is off screen: \(more.frame) in \(window) (\(tag))")
             XCTAssertTrue(more.isHittable, "More isn't hittable without scrolling: \(more.frame) (\(tag))")
+            // More ends the strip: nothing but the margin after it.
+            XCTAssertGreaterThanOrEqual(more.frame.maxX, strip.frame.maxX - 40, "More isn't at the strip's end: \(more.frame) in the strip \(strip.frame) (\(tag))")
+            // Build 36 (x 1548 on iPad, 714 on iPhone): the chips scrolled
+            // past the row's visible end are laid out beyond More (the
+            // scroll content runs on under the fade), so only the chips that
+            // can be tapped now are compared.
             let chips = strip.descendants(matching: .any).matching(identifier: "ph.strip.chip").allElementsBoundByIndex
-            if let last = chips.last(where: { $0.frame.width > 1 }) {
-                XCTAssertLessThanOrEqual(last.frame.minX, more.frame.minX, "More isn't at the end of the strip (\(tag))")
+            let shown = chips.filter { $0.frame.width > 1 && isOnScreen($0, in: window) && $0.isHittable }
+            if let last = shown.max(by: { $0.frame.minX < $1.frame.minX }) {
+                XCTAssertLessThanOrEqual(last.frame.minX, more.frame.minX, "A chip in view sits after More: \(last.label) \(last.frame), More \(more.frame) (\(tag))")
             }
             // Scrolling the chips leaves More where it is.
             let before = more.frame
@@ -3238,6 +3386,7 @@ final class PixelHandUITests: XCTestCase {
         // Swipe out, then the pill opens it.
         card.swipeLeft()
         sleep(1)
+        checkSwipeOpenedNoSheet("test59")
         XCTAssertTrue(element("ph.edge.left").waitForExistence(timeout: 3), "Swiping the card out didn't hide the sidebar")
         snap("sidebar-hidden")
         guard requireTap("ph.header.macPill", "the Mac pill") else { return }
@@ -3252,6 +3401,7 @@ final class PixelHandUITests: XCTestCase {
         guard again.waitForExistence(timeout: 2) else { return }
         again.swipeLeft()
         sleep(1)
+        checkSwipeOpenedNoSheet("test59-again")
         guard requireTap("ph.edge.left", "the left handle") else { return }
         sleep(1)
         snap("sidebar-from-handle")
@@ -3418,6 +3568,151 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertTrue(last().hasPrefix("up "), "Hold-then-drag didn't end with a release: \(last())")
 
         tapIfExists("ph.type.target") // close the loupe
+    }
+
+    // MARK: - Build 36 walk fixes (b37-shell, test69–test72)
+
+    /// Build 36 (`test04`, the Settings walks): the header's More menu
+    /// shows Settings and Disconnect as its own items
+    /// (`ph.header.settings`, `ph.header.disconnect`), on screen and
+    /// hittable, and closes from its button without disconnecting. The
+    /// hidden ⌘, "Settings" command is never the one picked. Sends nothing
+    /// to the Mac.
+    func test69_HeaderMenuItems() {
+        launch()
+        guard connect() else { return }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            guard requireTap("ph.header.more", "the header's More (\(tag))") else { continue }
+            sleep(1)
+            snap("header-menu-\(tag)")
+            let settings = element("ph.header.settings")
+            let disconnect = element("ph.header.disconnect")
+            XCTAssertTrue(settings.waitForExistence(timeout: 2) && isOnScreen(settings) && settings.isHittable,
+                          "Settings isn't an item on screen: \(settings.frame) (\(tag))")
+            XCTAssertTrue(disconnect.exists && isOnScreen(disconnect) && disconnect.isHittable,
+                          "Disconnect isn't an item on screen: \(disconnect.frame) (\(tag))")
+            let picked = menuItem("ph.header.settings", label: "Settings")
+            XCTAssertNotNil(picked, "No Settings item a walk can tap (\(tag))")
+            if let picked {
+                XCTAssertTrue(isOnScreen(picked), "The walk picked a Settings that isn't on screen: \(picked.frame) (\(tag))")
+            }
+            closeMenu(openedBy: "ph.header.more", item: "ph.header.disconnect")
+            snap("header-menu-closed-\(tag)")
+            XCTAssertFalse(disconnect.exists && disconnect.isHittable, "The More menu didn't close (\(tag))")
+            XCTAssertTrue(isConnected(), "Closing the More menu disconnected (\(tag))")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Build 36 (`test19`, iPad): Ask's field and its Plan button stay in
+    /// view while the palette grows above them, a word at a time: in the
+    /// column on iPad (portrait and landscape), in the sheet on iPhone.
+    /// Then Plan plans. Plans only; nothing runs on the Mac.
+    func test70_AskFieldStaysInView() {
+        launch()
+        guard connect() else { return }
+        let orientations: [UIDeviceOrientation] = isPad ? [.portrait, .landscapeLeft] : [.portrait]
+        for orientation in orientations {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            guard openAsk() else {
+                XCTFail("Ask didn't open (\(tag))")
+                continue
+            }
+            let field = element("ph.ask.field")
+            guard field.waitForExistence(timeout: 3) else {
+                snap("ask-no-field-\(tag)")
+                XCTFail("No Ask field (\(tag))")
+                continue
+            }
+            if !hasKeyboardFocus(field) { field.tap() }
+            for word in ["open ", "safari ", "and ", "show ", "mission ", "control"] {
+                field.typeText(word)
+                sleep(1)
+                let submit = element("ph.ask.submit")
+                let inView = submit.exists && submit.isHittable
+                XCTAssertTrue(inView, "The Plan button left the view after typing \"\(word)\": \(submit.frame) in \(windowFrame()) (\(tag))")
+                if !inView {
+                    snap("ask-field-out-of-view-\(tag)")
+                    break
+                }
+            }
+            snap("ask-field-in-view-\(tag)")
+            submitAsk("(test70, \(tag))")
+            XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 10), "Asking didn't plan (\(tag))")
+            snap("ask-planned-\(tag)")
+            closeAsk()
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
+
+    /// Build 36 (`test40`, `test41`, `test59`): on iPad landscape a swipe
+    /// that closes a panel isn't also a tap on what it ended on. A short
+    /// swipe on a Mac card hides the sidebar and opens no My Macs, and the
+    /// pill brings the sidebar back. A short swipe that starts on the
+    /// column's Pages segment collapses the column and leaves Now
+    /// selected. Sends nothing to the Mac.
+    func test71_PanelSwipeIsNotATap() {
+        launch()
+        guard connect() else { return }
+        guard isPad else {
+            snap("swipe-iphone-has-no-panels")
+            return
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(2)
+        if element("ph.edge.left").exists {
+            tapIfExists("ph.edge.left")
+            sleep(1)
+        }
+        let card = element("ph.sidebar.mac")
+        guard card.waitForExistence(timeout: 3) else {
+            snap("swipe-no-card")
+            XCTFail("No Mac card in the sidebar")
+            return
+        }
+        // Ends on the card it started on: the case that also tapped it.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)))
+        sleep(1)
+        snap("swipe-card-short")
+        checkSwipeOpenedNoSheet("test71")
+        XCTAssertTrue(element("ph.edge.left").waitForExistence(timeout: 3), "A short swipe on the card didn't hide the sidebar")
+        guard requireTap("ph.header.macPill", "the Mac pill") else { return }
+        sleep(1)
+        snap("swipe-pill-sidebar")
+        XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The pill didn't bring the sidebar back")
+        XCTAssertFalse(element("ph.macs.done").exists, "The pill opened My Macs, not the sidebar")
+
+        // The column's row: start on Pages with Now selected.
+        guard element("ph.column.deck").waitForExistence(timeout: 3) else {
+            snap("swipe-no-column")
+            return
+        }
+        guard requireTap("ph.deck.tab.now", "the column's Now tab") else { return }
+        sleep(1)
+        let pages = element("ph.deck.tab.pages")
+        guard pages.exists else { return }
+        let from = pages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 60, dy: 0)))
+        sleep(1)
+        snap("swipe-column-short")
+        guard element("ph.edge.right").waitForExistence(timeout: 3) else {
+            XCTFail("A short swipe on the column's row didn't collapse it")
+            return
+        }
+        guard requireTap("ph.edge.right", "the right handle") else { return }
+        sleep(1)
+        let now = element("ph.deck.tab.now")
+        XCTAssertTrue(now.waitForExistence(timeout: 3), "The right handle didn't bring the column back")
+        XCTAssertTrue(now.isSelected, "The swipe on the column's row also switched it to Pages")
     }
 
 
@@ -3597,6 +3892,7 @@ final class PixelHandUITests: XCTestCase {
         guard el.isHittable else {
             snap("not-hittable-\(id)")
             XCTFail("\(what.prefix(1).uppercased() + what.dropFirst()) (\(id)) is there but not hittable: \(el.frame) in the window \(windowFrame())")
+            reportCover(of: el, tag: id)
             return false
         }
         el.tap()
@@ -3637,6 +3933,33 @@ final class PixelHandUITests: XCTestCase {
     private func dismissMenu() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
         sleep(1)
+    }
+
+    /// Build 36 (`test57`): what lies under a "not hittable" element's
+    /// centre, from one snapshot of the app's tree: every element whose
+    /// frame holds the point, outermost first, indented by depth. Attached
+    /// to the result and printed, so the run names what sits over it.
+    private func reportCover(of target: XCUIElement, tag: String) {
+        guard target.exists else { return }
+        let point = CGPoint(x: target.frame.midX, y: target.frame.midY)
+        guard point.x.isFinite, point.y.isFinite, let root = try? app.snapshot() else { return }
+        var lines: [String] = []
+        func visit(_ node: XCUIElementSnapshot, depth: Int) {
+            if node.frame.contains(point) {
+                let pad = String(repeating: "  ", count: depth)
+                lines.append("\(pad)type \(node.elementType.rawValue) id \"\(node.identifier)\" label \"\(node.label)\" frame \(node.frame)")
+            }
+            for child in node.children { visit(child, depth: depth + 1) }
+        }
+        visit(root, depth: 0)
+        let text = lines.joined(separator: "\n")
+        XCTContext.runActivity(named: "Elements at \(tag)'s centre \(point)") { activity in
+            let attachment = XCTAttachment(string: text)
+            attachment.name = "cover-\(slug(tag))"
+            attachment.lifetime = .keepAlways
+            activity.add(attachment)
+        }
+        print("PH_QA COVER \(tag) at \(point):\n\(text)")
     }
 
     private func slug(_ text: String) -> String {

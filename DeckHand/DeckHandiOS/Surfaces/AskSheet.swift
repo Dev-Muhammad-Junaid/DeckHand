@@ -136,9 +136,19 @@ struct AskPanel: View {
     @Environment(\.typePanel) private var keyboardFrame
     /// The scroll view's bottom edge, in the window's coordinates.
     @State private var scrollMaxY: CGFloat = 0
+    /// The scroll view's top edge, in the window's coordinates.
+    @State private var scrollMinY: CGFloat = 0
+    /// The request field's frame, in the window's coordinates (build 36,
+    /// `AskFieldReveal`).
+    @State private var fieldFrame: CGRect = .zero
+    /// Until when a move of the field (from typing, focus or the keyboard)
+    /// scrolls it back into view; a scroll by hand after that is left be.
+    @State private var revealsFieldUntil = Date.distantPast
 
     /// Where Save as key's row scrolls to (VQ-104).
     private static let namingAnchor = "ph.ask.namingAnchor"
+    /// The request field, kept in view while it has focus (build 36).
+    private static let fieldAnchor = "ph.ask.fieldAnchor"
 
     /// The bottom margin that lets the last row scroll above the keyboard
     /// where the system doesn't lift the view (the column).
@@ -191,11 +201,20 @@ struct AskPanel: View {
         // VQ-104: room to scroll the last row above the keyboard in the
         // column (the sheet gets it from the system, and this is 0 there).
         .contentMargins(.bottom, keyboardInset, for: .scrollContent)
-        .onGeometryChange(for: CGFloat.self) { geometry in
-            geometry.frame(in: .global).maxY
-        } action: { maxY in
-            scrollMaxY = maxY
+        .onGeometryChange(for: CGRect.self) { geometry in
+            geometry.frame(in: .global)
+        } action: { frame in
+            scrollMaxY = frame.maxY
+            scrollMinY = frame.minY
         }
+        // Build 36 (`test19`, iPad): in the column the palette grows above
+        // the field as you type, and nothing lifts the column for the
+        // keyboard, so the field and its Plan button were pushed out of
+        // view. While it has focus it's kept in view (`AskFieldReveal`).
+        .onChange(of: fieldFrame) { _, _ in
+            if Date() < revealsFieldUntil { revealField(scroller) }
+        }
+        .onChange(of: model.request) { _, _ in revealField(scroller, settling: true) }
         // VQ-104: Save as key's name, Save and Cancel scroll into view
         // above the keyboard: when the name takes focus, and again once
         // the keyboard has finished moving (its frame changes the inset).
@@ -207,6 +226,7 @@ struct AskPanel: View {
         }
         .onChange(of: keyboardFrame?.keyboardMinY) { _, _ in
             if model.flow.namingName != nil { revealNaming(scroller, delay: false) }
+            revealField(scroller, settling: true)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -230,6 +250,7 @@ struct AskPanel: View {
         // the first responder.
         .onChange(of: isFieldFocused) { _, focused in
             onFieldFocus?(focused)
+            if focused { revealField(scroller, settling: true) }
             guard focused, model.flow.selectsFieldOnFocus, !model.request.isEmpty else { return }
             DispatchQueue.main.async {
                 UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
@@ -288,6 +309,8 @@ struct AskPanel: View {
         .padding(.trailing, PixelHandTheme.Space.xs)
         .padding(.vertical, PixelHandTheme.Space.xs)
         .frame(minHeight: PixelHandTheme.ControlHeight.primary)
+        .id(Self.fieldAnchor)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame = $0 }
         .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
@@ -673,6 +696,29 @@ struct AskPanel: View {
                 .accessibilityHidden(true)
         }
         .padding(.top, PixelHandTheme.Space.xs)
+    }
+
+    /// Keeps the focused request field in the part of the column the
+    /// keyboard leaves visible (build 36, `AskFieldReveal`). The sheet is
+    /// lifted by the system, so only the column needs it.
+    /// `settling`: the field is about to move (a letter typed, focus, the
+    /// keyboard); its moves in the next half second are followed too.
+    private func revealField(_ scroller: ScrollViewProxy, settling: Bool = false) {
+        guard placement == .column, isFieldFocused else { return }
+        if settling { revealsFieldUntil = Date().addingTimeInterval(0.5) }
+        guard fieldFrame.height > 0 else { return }
+        let scroll = AskFieldReveal.scroll(
+            fieldMinY: Double(fieldFrame.minY),
+            fieldMaxY: Double(fieldFrame.maxY),
+            viewMinY: Double(scrollMinY),
+            viewMaxY: Double(scrollMaxY),
+            keyboardMinY: keyboardFrame?.keyboardMinY
+        )
+        switch scroll {
+        case .none: break
+        case .bottom: scroller.scrollTo(Self.fieldAnchor, anchor: .bottom)
+        case .top: scroller.scrollTo(Self.fieldAnchor, anchor: .top)
+        }
     }
 
     /// Scrolls Save as key's Save and Cancel into view (VQ-104). With
