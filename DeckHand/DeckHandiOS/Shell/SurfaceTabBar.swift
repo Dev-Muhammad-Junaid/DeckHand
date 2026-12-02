@@ -66,15 +66,30 @@ struct SurfaceTabBar: View {
         .padding(PixelHandTheme.Space.xs)
         .frame(height: axis == .horizontal ? PixelHandTheme.ControlHeight.rail : nil)
         .frame(width: axis == .vertical ? PixelHandTheme.ControlHeight.rail : nil)
-        // Build 33 (`test05`, `test16`, `test38`…): plain glass here, not
-        // interactive. Interactive glass on the capsule around the tabs
-        // took the hit point for itself, so UI tests read every tab as
-        // "not hittable" while a finger still worked; the Ask circle,
-        // whose glass is its own button's, was always hittable. Each tab
-        // still lights its own selected capsule on a press.
-        .phGlass(in: Capsule())
+        // Build 36 (`test57`, `test47`, `test16`, iPhone): every tab was
+        // "there but not hittable" for XCTest (and so for any accessibility
+        // hit test: Full Keyboard Access, Voice Control), while Ask beside
+        // them always was. Build 33 took `.interactive()` off this glass;
+        // that wasn't enough. What only the tabs had: inside the glass
+        // group (`phGlassGroup`) they were several buttons forming one
+        // glass's *content*, so a hit test at a tab could resolve to that
+        // glass (the group, an ancestor, which XCTest doesn't count). Ask
+        // is a single button that is its own glass's content, so whatever
+        // the hit lands on is Ask. The capsule's "Surfaces" label is gone
+        // too, so the group can't stand in for a tab either.
+        // Now the glass is a shape behind the tabs, and the tabs are plain
+        // buttons above it. The capsule still groups them for VoiceOver
+        // (`.contain`; each tab says its name and whether it is selected).
+        // It looks the same: the same glass, in the same capsule, morphing
+        // with Ask's in the glass group.
+        .background {
+            Capsule()
+                .fill(Color.clear)
+                .phGlass(in: Capsule())
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Surfaces")
     }
 
     private func tabButton(_ surface: ControlSurface) -> some View {

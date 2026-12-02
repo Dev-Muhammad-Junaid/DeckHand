@@ -32,6 +32,9 @@ struct RightColumnSwitch: View {
     let onCollapse: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Build 36: the swipe that collapses the column isn't also a tap on
+    /// the segment it ended on (as the sidebar's cards, `PanelSwipeTapGuard`).
+    @State private var swipeGuard = PanelSwipeTapGuard()
 
     var body: some View {
         HStack(spacing: PixelHandTheme.Space.sm) {
@@ -57,7 +60,13 @@ struct RightColumnSwitch: View {
         }
         .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
         .contentShape(Rectangle())
-        .edgeSwipeOut(.trailing, isEnabled: swipeCloses, announces: false, onClose: onCollapse)
+        .edgeSwipeOut(.trailing, isEnabled: swipeCloses, announces: false, onDrag: { translation in
+            if let translation {
+                swipeGuard.dragChanged(translationX: Double(translation.width), translationY: Double(translation.height))
+            } else {
+                swipeGuard.dragEnded(at: Date().timeIntervalSinceReferenceDate)
+            }
+        }, onClose: onCollapse)
     }
 
     private var selected: DeckColumnTab {
@@ -67,7 +76,8 @@ struct RightColumnSwitch: View {
     private func segment(_ item: DeckColumnTab) -> some View {
         let isSelected = selected == item
         return Button {
-            guard selected != item else { return }
+            guard selected != item,
+                  !swipeGuard.suppressesTap(at: Date().timeIntervalSinceReferenceDate) else { return }
             GestureHaptic.selection.trigger()
             if let tab = item.deckTab { deckTab = tab }
             mode = item.mode
@@ -160,6 +170,10 @@ struct EdgeSwipeOut: ViewModifier {
     /// Adds the VoiceOver action here (off where the caller puts it on
     /// its own elements).
     var announces = true
+    /// Build 36 (`test59`): told when the swipe moves and when it ends, so
+    /// a panel can keep its buttons from also taking the swipe as a tap
+    /// (`PanelSwipeTapGuard`).
+    var onDrag: ((_ translation: CGSize?) -> Void)?
     let onClose: () -> Void
 
     func body(content: Content) -> some View {
@@ -179,7 +193,9 @@ struct EdgeSwipeOut: ViewModifier {
         content
             .simultaneousGesture(
                 DragGesture(minimumDistance: 16)
+                    .onChanged { value in onDrag?(value.translation) }
                     .onEnded { value in
+                        onDrag?(nil)
                         if EdgeHandlePlan.action(
                             side: side,
                             translationX: Double(value.translation.width),
@@ -210,8 +226,16 @@ private struct CloseColumnAction: ViewModifier {
 
 extension View {
     /// Swiping this open panel toward `side`'s edge closes it.
-    func edgeSwipeOut(_ side: EdgeSide, isEnabled: Bool = true, announces: Bool = true, onClose: @escaping () -> Void) -> some View {
-        modifier(EdgeSwipeOut(side: side, isEnabled: isEnabled, announces: announces, onClose: onClose))
+    /// `onDrag` hears the swipe's translation while it moves, then `nil`
+    /// when it ends.
+    func edgeSwipeOut(
+        _ side: EdgeSide,
+        isEnabled: Bool = true,
+        announces: Bool = true,
+        onDrag: ((_ translation: CGSize?) -> Void)? = nil,
+        onClose: @escaping () -> Void
+    ) -> some View {
+        modifier(EdgeSwipeOut(side: side, isEnabled: isEnabled, announces: announces, onDrag: onDrag, onClose: onClose))
     }
 }
 

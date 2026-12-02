@@ -343,14 +343,19 @@ struct ShellHeader: View {
                     }
                 }
             }
+            // Build 36: IDs for the walks. A hidden ⌘, command is also a
+            // "Settings" button (`ShellKeyCommandsView`, frame {inf, inf}),
+            // and `app.buttons["Settings"]` found it first.
             Button(action: onSettings) {
                 Label("Settings", systemImage: "gearshape")
             }
+            .accessibilityIdentifier("ph.header.settings")
             Divider()
             Button(role: .destructive, action: onDisconnect) {
                 Label("Disconnect", systemImage: "xmark.circle")
             }
             .accessibilityLabel("Disconnect from \(peerName)")
+            .accessibilityIdentifier("ph.header.disconnect")
         } label: {
             PHGlyph(glyph: PixelGlyphs.settings, pitch: PixelPitch.header)
                 .foregroundStyle(PixelHandTheme.ink)

@@ -30,6 +30,9 @@ struct MacsSidebar: View {
     /// Stage Manager's window controls, so the title row starts after them
     /// like the header does (OR-05, VQ-080).
     @State private var windowControlsInset: CGFloat = 0
+    /// Build 36 (`test59`): a swipe out that ends on a card isn't also a
+    /// tap on it (which opened My Macs over the window).
+    @State private var swipeGuard = PanelSwipeTapGuard()
 
     var body: some View {
         VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
@@ -90,12 +93,24 @@ struct MacsSidebar: View {
         // swallowed the cards (`ph.sidebar.mac`), so the walks never found
         // a Mac in a sidebar that had opened. The cards carry it instead,
         // as the column's segments do.
-        .edgeSwipeOut(.leading, announces: false, onClose: onCollapse)
+        // Build 36 (`test40`, `test41`, `test59`): the swipe is simultaneous
+        // with the cards' buttons, so a short swipe that ended on the
+        // current Mac's card also opened My Macs, which then took the next
+        // tap on the pill or the handle. The guard drops that tap.
+        .edgeSwipeOut(.leading, announces: false, onDrag: { translation in
+            if let translation {
+                swipeGuard.dragChanged(translationX: Double(translation.width), translationY: Double(translation.height))
+            } else {
+                swipeGuard.dragEnded(at: Date().timeIntervalSinceReferenceDate)
+            }
+        }, onClose: onCollapse)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Macs")
     }
 
     private func pick(_ listing: MacListing) {
+        // The touch that swiped the sidebar out ended on this card.
+        guard !swipeGuard.suppressesTap(at: Date().timeIntervalSinceReferenceDate) else { return }
         if listing.isActive {
             onOpenMacs()
         } else {

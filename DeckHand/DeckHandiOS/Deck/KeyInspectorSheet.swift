@@ -183,6 +183,12 @@ struct KeyInspectorSheet: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        // Build 36 (`test46`, iPad): the form sheet was too short for an
+        // Action's steps *and* its Add step under the label and "Ask
+        // before running", and a Form builds no row below the fold. The
+        // page size gives the inspector the iPad's height (iPhone: the
+        // same full sheet as before).
+        .modifier(KeyInspectorSheetSizing())
     }
 
     // MARK: Action
@@ -502,5 +508,17 @@ private struct TypedTextFields: View {
     private func commit() {
         let next = TypedTextEditing.text(body: draft, pressesReturn: pressesReturn)
         if next != text { onChange(next) }
+    }
+}
+
+/// The page-sized sheet on iPadOS 18 and later; the system's default
+/// before (build 36, `test46`).
+private struct KeyInspectorSheetSizing: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.presentationSizing(.page)
+        } else {
+            content
+        }
     }
 }
