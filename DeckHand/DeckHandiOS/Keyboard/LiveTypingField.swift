@@ -232,6 +232,10 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
         if became, !refocusing { onFocus() }
+        // b37 bug B: UIKit may scroll to the caret as the field takes the
+        // keyboard; a field still showing the Mac's text from the top goes
+        // back there (the caret, if it's the person's, stays in view).
+        if became, isSynced { settleSyncedScrollSoon() }
         refreshCaretMark()
         return became
     }
