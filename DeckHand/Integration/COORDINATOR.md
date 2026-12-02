@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 36 queued (2026-12-01; supersedes 34 and 35, never built):** build 35 plus design-audit, perf (Part A) and da-fixes. One Mac pass covers build 34/35's checks, the visual guide (`VISUAL-GUIDE-build36.md`) and perf Part B (Instruments against `PerfBudget`). No lanes are running. **Waiting on the Mac build loop**, idle since 2026-11-30 23:00 UTC (see Needs the owner). Next: VG and perf findings → fix lanes → build 37 → the owner's final testing. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
+> **Build 36 BUILT (2026-12-02, `3a28b8f`):** it built first time with no fixes. Core 1858, Loom 480 (one intermittent hang in `LoomStoreIncomingDedupTests` on the first run), DeckHandTests 8; installed. **The walks need a rerun with the Mac unlocked** (the first pass ran against a locked Mac, so it isn't representative). Then the visual guide and perf Part B → fix lanes → build 37. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
 1. ~~Build 34 results →~~ merge live-sync-web and live-sync-loupe → **build 35** (done 2026-12-01; supersedes 34). Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
 2. (started 2026-12-01) Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
 3. Merge perf and design-audit, then fix lanes for the VG, DA and perf findings → **build 36**. Its "Mac should do" adds `BRIEF-performance.md` Part B (Instruments against the budgets) and a re-check of the VG P1/P2 findings.
@@ -12,7 +12,7 @@
 
 ## Needs the owner
 
-- **Mac build loop idle (2026-12-01 17:00 UTC):** build 34 has been `READY FOR MAC BUILD` since 2026-11-30 23:00 UTC with no Mac activity. Please check that the "DeckHand MAC build loop" session on the Mac is running. Build 35 is already merged and green on Linux and waits behind it.
+- **Unlock the Mac for build 36's walks (2026-12-02):** the build loop is back and built 36 green, but the walks ran against a locked Mac (it auto-locked while unattended). Unlock it and keep it awake (for example `caffeinate -d`, or Energy settings) so the loop can rerun the walks, then the visual guide and Instruments passes.
 
 - **Developer portal:** nothing needed. Automatic signing registered the App Group and the widget and share App IDs (builds 15 and 16).
 
@@ -374,3 +374,6 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - The Mac still hadn't built 35, so **build 36 is queued, superseding 34 and 35**. Its Mac pass has the walks, the visual guide and perf Part B.
   - That folds plan steps 3–4 together: the VG and perf findings → fix lanes → build 37.
   - No lanes are running.
+- 2026-12-02 08:10 UTC: the Mac loop is back. Build 36 BUILT with no fixes and all tests pass (Loom had one intermittent hang on the first run).
+  - The walks ran against a locked Mac, so they're not representative; no bugs filed. Waiting for the owner to unlock the Mac for the rerun.
+  - Follow-up (Loom, product-agnostic): give the `LoomStoreIncomingDedupTests` fragile-window test a timeout, or look at what it waits on.
