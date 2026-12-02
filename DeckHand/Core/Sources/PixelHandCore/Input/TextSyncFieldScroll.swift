@@ -86,3 +86,68 @@ public enum TextSyncFieldScroll {
         abs(current - planned) > tolerance
     }
 }
+
+// MARK: - b37: whose caret the field follows (bug B, still open in build 36)
+
+extension TextSyncFieldScroll {
+    /// The line (0 = the text's first) under a point `viewY` points below
+    /// the field's visible top, with the field scrolled to `offset`. What a
+    /// tap there hits. A point in the top inset counts as line 0, as UIKit
+    /// takes it.
+    public static func line(atViewY viewY: Double, offset: Double, metrics: Metrics) -> Int {
+        guard metrics.lineHeight > 0, viewY.isFinite, offset.isFinite else { return 0 }
+        let contentY = viewY + offset - metrics.insetTop
+        return max(0, Int((contentY / metrics.lineHeight).rounded(.down)))
+    }
+}
+
+/// Whether the synced field scrolls to show the caret (b37, bug B).
+///
+/// Build 36's walk: the scratch document wraps to five lines in a 154 pt
+/// field (iPhone, or an iPad panel left at its narrowest) and the field
+/// shows three (88 pt). The Mac's caret was at the end, on line 5, so the
+/// field opened scrolled down to show it, and its visible start was line
+/// 2: a tap there put "pixel hand" after "Pixel Hand QA ". The field
+/// followed a caret nobody here had moved.
+///
+/// The rule: a field the Mac's text has just been shown in shows **from
+/// the top**. It follows the caret once the caret is this person's
+/// (a tap, typing, the space bar, keys or the joystick sent) or once the
+/// Mac's text changes (the change is at its caret). A selection the Mac
+/// moved by itself doesn't scroll the field.
+public struct TextSyncScrollFollow: Sendable, Hashable {
+    /// The field scrolls to show the caret; else it shows the top.
+    public private(set) var followsCaret = false
+    private var field: FieldToken?
+    private var text: String?
+
+    public init() {}
+
+    /// The field showed `text` from the Mac's field `field`. A new field
+    /// (or the first show) starts from the top; a changed text follows.
+    public mutating func shown(field: FieldToken?, text: String) {
+        if field != self.field {
+            self.field = field
+            followsCaret = false
+        } else if let shownBefore = self.text, shownBefore != text {
+            followsCaret = true
+        }
+        self.text = text
+    }
+
+    /// The person moved the caret, typed or sent keys for the Mac's caret.
+    public mutating func personActed() {
+        followsCaret = true
+    }
+
+    /// Live closed or went blind: the next show starts from the top.
+    public mutating func reset() {
+        self = TextSyncScrollFollow()
+    }
+
+    /// The caret's rect to plan with: the caret when following, else
+    /// `nil` (which shows the top, `TextSyncFieldScroll.offset`).
+    public func caret(minY: Double?, maxY: Double?) -> (minY: Double?, maxY: Double?) {
+        followsCaret ? (minY, maxY) : (nil, nil)
+    }
+}

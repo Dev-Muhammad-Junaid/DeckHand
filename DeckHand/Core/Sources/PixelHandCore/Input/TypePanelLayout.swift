@@ -187,6 +187,18 @@ public struct TypePanelLayout: Sendable, Hashable {
     public let margin: Double
 
     public func grid(_ block: Block) -> Grid? { blocks[block] }
+
+    /// The band at the panel's top that holds the target chip and Close
+    /// (b37): the padding and the header, or without a header the field's
+    /// row, which carries them (`fieldRowColumns`). The loupe never covers
+    /// it (`TypePanelGeometry.loupeFrame(controlsHeight:)`).
+    public var controlsBandHeight: Double {
+        if showsHeader {
+            return Self.padding + Double(headerRows) * Self.headerHeight + Double(max(0, headerRows - 1)) * Self.headerSpacing
+        }
+        guard let field = grid(.field) else { return Self.padding + Self.keyPitch }
+        return Self.padding + field.rect.maxY
+    }
     public func shows(_ block: Block) -> Bool { blocks[block] != nil }
 
     /// The field's width (0 when hidden).
