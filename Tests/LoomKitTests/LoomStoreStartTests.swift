@@ -12,7 +12,7 @@
 import Foundation
 import Testing
 
-@Suite("LoomKit Store Start", .serialized)
+@Suite("LoomKit Store Start", .serialized, .timeLimit(.minutes(1)))
 struct LoomStoreStartTests {
     @MainActor
     @Test("Concurrent starts join one start instead of advertising twice")

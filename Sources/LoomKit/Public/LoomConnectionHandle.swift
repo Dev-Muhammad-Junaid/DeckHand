@@ -247,21 +247,36 @@ public actor LoomConnectionHandle {
     /// Sends a goodbye frame to the remote peer and then cancels the session.
     ///
     /// The goodbye frame tells the remote side that this disconnection was
-    /// intentional, suppressing its auto-retry logic.
+    /// intentional, suppressing its auto-retry logic. Delivery is best effort
+    /// and bounded: if the goodbye can't be sent within a couple of seconds
+    /// (for example over a stalled transport), the session is cancelled
+    /// anyway, so `disconnect()` always returns promptly.
     public func disconnect() async {
         eventsContinuation.yield(.stateChanged(.disconnecting))
         await onStateChanged(id, .disconnecting, nil)
 
+        // Best effort, and bounded: a goodbye that cannot be delivered (for
+        // example over a stalled transport) must not hold `disconnect()` open
+        // indefinitely. Cancelling the session below fails any send that is
+        // still in flight, so the timed-out goodbye work winds down on its own.
+        let session = self.session
+        let goodbyeStreamLabel = Self.goodbyeStreamLabel
         do {
-            let stream = try await session.openStream(label: Self.goodbyeStreamLabel)
-            try await stream.send(Data([0x01]))
-            try await stream.close()
+            try await withLoomThrowingTimeout(Self.goodbyeDeliveryTimeout) {
+                let stream = try await session.openStream(label: goodbyeStreamLabel)
+                try await stream.send(Data([0x01]))
+                try await stream.close()
+            }
         } catch {
-            // Best effort — proceed with cancel even if goodbye delivery fails
+            // Proceed with cancel even if goodbye delivery fails or times out.
         }
 
         await session.cancel()
     }
+
+    /// Upper bound on how long `disconnect()` waits to deliver its goodbye
+    /// frame before cancelling the session anyway.
+    static let goodbyeDeliveryTimeout: Duration = .seconds(2)
 
     /// Opens an additional custom multiplexed stream beyond the default message stream.
     public func openStream(label: String) async throws -> LoomMultiplexedStream {

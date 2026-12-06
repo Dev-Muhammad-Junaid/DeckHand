@@ -19,9 +19,13 @@
 //  does a new incoming session replace it (so a real reconnect still works).
 //
 //  These tests drive the real `LoomStore.acceptIncomingSession(_:)` path with
-//  real loopback `LoomAuthenticatedSession` pairs. The only production change
-//  required was relaxing `acceptIncomingSession` from `private` to `internal`
-//  (a documented test seam); the runtime dedup logic is exercised unchanged.
+//  real loopback `LoomAuthenticatedSession` pairs. Test seams: the store's
+//  `acceptIncomingSession` is `internal`, and its monotonic clock is injected
+//  so the "outside the old window" case advances time instead of sleeping.
+//
+//  Every wait is bounded (see `LoomKitTestWaits.swift`): a missed network
+//  signal fails the test within `loomKitTestStepTimeout` instead of hanging
+//  the run, which `.timeLimit` alone cannot guarantee.
 //
 
 @testable import Loom
@@ -30,7 +34,7 @@ import Foundation
 import Network
 import Testing
 
-@Suite("LoomStore Incoming Dedup", .serialized)
+@Suite("LoomStore Incoming Dedup", .serialized, .timeLimit(.minutes(1)))
 struct LoomStoreIncomingDedupTests {
 
     @MainActor
@@ -46,9 +50,9 @@ struct LoomStoreIncomingDedupTests {
         )
         defer { Task { await first.stop() } }
 
-        await store.acceptIncomingSession(first.incoming)
+        try await accept(first.incoming, into: store)
 
-        let afterFirst = await currentConnections(store)
+        let afterFirst = try await currentConnections(store)
         #expect(afterFirst.count == 1)
         let establishedConnectionID = try #require(afterFirst.first?.id)
         #expect(afterFirst.first?.peerID.deviceID == peerDeviceID)
@@ -61,9 +65,9 @@ struct LoomStoreIncomingDedupTests {
         )
         defer { Task { await second.stop() } }
 
-        await store.acceptIncomingSession(second.incoming)
+        try await accept(second.incoming, into: store)
 
-        let afterSecond = await currentConnections(store)
+        let afterSecond = try await currentConnections(store)
         // The established connection is retained (same id), the duplicate did
         // not replace it.
         #expect(afterSecond.count == 1)
@@ -74,7 +78,7 @@ struct LoomStoreIncomingDedupTests {
         #expect(await second.incoming.state == .cancelled)
         #expect(await first.incoming.state == .ready)
 
-        await store.stop()
+        try await stop(store)
     }
 
     @MainActor
@@ -87,8 +91,8 @@ struct LoomStoreIncomingDedupTests {
             clientIdentityManager: makeIdentityManager(label: "dedup-diff-a")
         )
         defer { Task { await first.stop() } }
-        await store.acceptIncomingSession(first.incoming)
-        #expect(await currentConnections(store).count == 1)
+        try await accept(first.incoming, into: store)
+        #expect(try await currentConnections(store).count == 1)
 
         // A different peer (different device id + identity) within the same
         // window must NOT be treated as a duplicate.
@@ -97,24 +101,21 @@ struct LoomStoreIncomingDedupTests {
             clientIdentityManager: makeIdentityManager(label: "dedup-diff-b")
         )
         defer { Task { await second.stop() } }
-        await store.acceptIncomingSession(second.incoming)
+        try await accept(second.incoming, into: store)
 
-        let connections = await currentConnections(store)
+        let connections = try await currentConnections(store)
         #expect(connections.count == 2)
         #expect(await first.incoming.state == .ready)
         #expect(await second.incoming.state == .ready)
 
-        await store.stop()
+        try await stop(store)
     }
 
     @MainActor
-    // Used to hang on a 3-core CI runner; the limit turns a hang into a failure.
-    @Test(
-        "A live connection is kept and the duplicate dropped even well outside any 3s window (fragile-window regression)",
-        .timeLimit(.minutes(1))
-    )
+    @Test("A live connection is kept and the duplicate dropped even well outside any 3s window (fragile-window regression)")
     func liveSamePeerConnectionOutsideWindowIsDropped() async throws {
-        let store = makeStore()
+        let clock = LoomKitTestManualClock()
+        let store = makeStore(clock: clock)
         let peerDeviceID = UUID()
         let clientIdentity = makeIdentityManager(label: "dedup-live-window-client")
 
@@ -123,18 +124,19 @@ struct LoomStoreIncomingDedupTests {
             clientIdentityManager: clientIdentity
         )
         defer { Task { await first.stop() } }
-        await store.acceptIncomingSession(first.incoming)
+        try await accept(first.incoming, into: store)
 
-        let afterFirst = await currentConnections(store)
+        let afterFirst = try await currentConnections(store)
         #expect(afterFirst.count == 1)
         let establishedConnectionID = try #require(afterFirst.first?.id)
 
-        // Wait WELL PAST the old fragile 3s window. Under the previous
-        // time-window dedup this arrival would have been (wrongly) treated as a
-        // reconnect and replaced the still-live link, kicking off the churn
-        // loop. Liveness-based dedup must still drop it because the first
-        // session is alive.
-        try await Task.sleep(for: formerDuplicateWindow + .seconds(1))
+        // Move the store's clock WELL PAST the old fragile 3s window. Under
+        // the previous time-window dedup this arrival would have been
+        // (wrongly) treated as a reconnect and replaced the still-live link,
+        // kicking off the churn loop. Liveness-based dedup must still drop it
+        // because the first session is alive. The injected clock makes this
+        // deterministic: no wall-clock sleep, so no scheduling jitter.
+        clock.advance(by: formerDuplicateWindow + .seconds(1))
 
         // Sanity: the first session is genuinely still live.
         #expect(await first.incoming.state == .ready)
@@ -144,9 +146,9 @@ struct LoomStoreIncomingDedupTests {
             clientIdentityManager: clientIdentity
         )
         defer { Task { await second.stop() } }
-        await store.acceptIncomingSession(second.incoming)
+        try await accept(second.incoming, into: store)
 
-        let afterSecond = await currentConnections(store)
+        let afterSecond = try await currentConnections(store)
         // The established connection is retained (same id); the duplicate did
         // not replace it.
         #expect(afterSecond.count == 1)
@@ -156,7 +158,62 @@ struct LoomStoreIncomingDedupTests {
         #expect(await second.incoming.state == .cancelled)
         #expect(await first.incoming.state == .ready)
 
-        await store.stop()
+        try await stop(store)
+    }
+
+    @MainActor
+    @Test("Simultaneous reconnect sessions from the same peer replace a dead connection with exactly one live one")
+    func simultaneousReconnectSessionsRegisterOneConnection() async throws {
+        let store = makeStore()
+        let peerDeviceID = UUID()
+        let clientIdentity = makeIdentityManager(label: "dedup-simultaneous-client")
+
+        // The peer's previous link dropped but is still registered.
+        let old = try await makeStartedIncomingSession(
+            peerDeviceID: peerDeviceID,
+            clientIdentityManager: clientIdentity
+        )
+        defer { Task { await old.stop() } }
+        try await accept(old.incoming, into: store)
+        let oldConnectionID = try #require(try await currentConnections(store).first?.id)
+        await old.incoming.cancel()
+
+        let first = try await makeStartedIncomingSession(
+            peerDeviceID: peerDeviceID,
+            clientIdentityManager: clientIdentity
+        )
+        defer { Task { await first.stop() } }
+        let second = try await makeStartedIncomingSession(
+            peerDeviceID: peerDeviceID,
+            clientIdentityManager: clientIdentity
+        )
+        defer { Task { await second.stop() } }
+
+        // The reconnect arrives twice at once, as when a dial races its
+        // transports. Replacing the dead connection awaits its teardown, and
+        // before admissions were serialized the second arrival ran in that
+        // gap: it also saw no live connection, so both registered, or the
+        // later one tore down the connection the earlier one had just
+        // registered. Admitted one at a time, exactly one replaces the dead
+        // link and the other is dropped as a duplicate.
+        let firstIncoming = first.incoming
+        let secondIncoming = second.incoming
+        try await withLoomKitTestTimeout("the store to admit two simultaneous sessions") {
+            async let admitFirst: Void = store.acceptIncomingSession(firstIncoming)
+            async let admitSecond: Void = store.acceptIncomingSession(secondIncoming)
+            _ = await (admitFirst, admitSecond)
+        }
+
+        let connections = try await currentConnections(store)
+        #expect(connections.count == 1)
+        #expect(connections.first?.id != oldConnectionID)
+        #expect(connections.first?.peerID.deviceID == peerDeviceID)
+
+        let states = [await first.incoming.state, await second.incoming.state]
+        #expect(states.filter { $0 == .ready }.count == 1)
+        #expect(states.filter { $0 == .cancelled }.count == 1)
+
+        try await stop(store)
     }
 
     @MainActor
@@ -171,9 +228,9 @@ struct LoomStoreIncomingDedupTests {
             clientIdentityManager: clientIdentity
         )
         defer { Task { await first.stop() } }
-        await store.acceptIncomingSession(first.incoming)
+        try await accept(first.incoming, into: store)
 
-        let afterFirst = await currentConnections(store)
+        let afterFirst = try await currentConnections(store)
         #expect(afterFirst.count == 1)
         let oldConnectionID = try #require(afterFirst.first?.id)
 
@@ -188,9 +245,9 @@ struct LoomStoreIncomingDedupTests {
             clientIdentityManager: clientIdentity
         )
         defer { Task { await second.stop() } }
-        await store.acceptIncomingSession(second.incoming)
+        try await accept(second.incoming, into: store)
 
-        let afterSecond = await currentConnections(store)
+        let afterSecond = try await currentConnections(store)
         // Still a single connection for the peer, but it is a fresh one — the
         // dead connection was replaced.
         #expect(afterSecond.count == 1)
@@ -200,21 +257,22 @@ struct LoomStoreIncomingDedupTests {
         // The new session stays live.
         #expect(await second.incoming.state == .ready)
 
-        await store.stop()
+        try await stop(store)
     }
 
     // MARK: - Test Constants
 
     /// The width of the dedup time window that the previous (fragile)
     /// implementation used. Liveness-based dedup no longer keys on a window;
-    /// the `liveSamePeerConnectionOutsideWindowIsDropped` test waits past this
-    /// to prove that a live connection is kept regardless of elapsed time.
+    /// the `liveSamePeerConnectionOutsideWindowIsDropped` test advances the
+    /// store's clock past this to prove that a live connection is kept
+    /// regardless of elapsed time.
     private let formerDuplicateWindow: Duration = .seconds(3)
 
     // MARK: - Store Helpers
 
     @MainActor
-    private func makeStore() -> LoomStore {
+    private func makeStore(clock: LoomKitTestManualClock = LoomKitTestManualClock()) -> LoomStore {
         let serviceType = "_dedup\(UUID().uuidString.prefix(6).lowercased())._tcp"
         let configuration = LoomContainerConfiguration(
             serviceType: serviceType,
@@ -241,7 +299,8 @@ struct LoomStoreIncomingDedupTests {
             peerProvider: nil,
             peerManager: nil,
             signalingClient: nil,
-            connectionCoordinator: LoomConnectionCoordinator(node: node)
+            connectionCoordinator: LoomConnectionCoordinator(node: node),
+            now: { clock.now }
         )
     }
 
@@ -254,16 +313,29 @@ struct LoomStoreIncomingDedupTests {
         )
     }
 
+    private func accept(_ session: LoomAuthenticatedSession, into store: LoomStore) async throws {
+        try await withLoomKitTestTimeout("the store to admit an incoming session") {
+            await store.acceptIncomingSession(session)
+        }
+    }
+
+    private func stop(_ store: LoomStore) async throws {
+        try await withLoomKitTestTimeout("the store to stop") {
+            await store.stop()
+        }
+    }
+
     /// Reads the current connection snapshots. `makeSnapshotStream()` yields the
     /// current snapshot as its initial value, so the first element reflects the
     /// store's settled state after an awaited `acceptIncomingSession`.
-    @MainActor
-    private func currentConnections(_ store: LoomStore) async -> [LoomConnectionSnapshot] {
-        let stream = await store.makeSnapshotStream()
-        for await snapshot in stream {
-            return snapshot.connections
+    private func currentConnections(_ store: LoomStore) async throws -> [LoomConnectionSnapshot] {
+        try await withLoomKitTestTimeout("the store's connection snapshot") {
+            let stream = await store.makeSnapshotStream()
+            for await snapshot in stream {
+                return snapshot.connections
+            }
+            return []
         }
-        return []
     }
 
     // MARK: - Loopback Incoming Session
@@ -288,36 +360,14 @@ struct LoomStoreIncomingDedupTests {
         peerDeviceID: UUID,
         clientIdentityManager: LoomIdentityManager
     ) async throws -> StartedIncomingSession {
-        let listener = try NWListener(using: .tcp, on: .any)
-        let acceptedConnection = DedupAsyncBox<NWConnection>()
-        let readyPort = DedupAsyncBox<UInt16>()
-
-        listener.newConnectionHandler = { connection in
-            Task { await acceptedConnection.set(connection) }
-        }
-        listener.stateUpdateHandler = { state in
-            if case .ready = state, let port = listener.port?.rawValue {
-                Task { await readyPort.set(port) }
-            }
-        }
-        listener.start(queue: .global(qos: .userInitiated))
-
-        let port = try #require(await readyPort.take())
-        let clientConnection = NWConnection(
-            host: "127.0.0.1",
-            port: NWEndpoint.Port(rawValue: port)!,
-            using: .tcp
-        )
-        let serverConnection = try #require(await acceptedConnection.take(after: {
-            clientConnection.start(queue: .global(qos: .userInitiated))
-        }))
+        let loopback = try await makeLoomKitLoopbackTCP()
 
         let client = LoomAuthenticatedSession(
-            connection: .tcp(clientConnection),
+            connection: .tcp(loopback.client),
             role: .initiator
         )
         let incoming = LoomAuthenticatedSession(
-            connection: .tcp(serverConnection),
+            connection: .tcp(loopback.server),
             role: .receiver
         )
 
@@ -337,51 +387,32 @@ struct LoomStoreIncomingDedupTests {
             advertisement: LoomPeerAdvertisement(deviceType: .mac)
         )
         let serverIdentityManager = makeIdentityManager(label: "dedup-incoming-server")
+        let trustProvider = LoomKitTestAlwaysTrustProvider()
 
-        async let clientContext = client.start(
-            localHello: clientHello,
-            identityManager: clientIdentityManager
-        )
-        async let serverContext = incoming.start(
-            localHello: serverHello,
-            identityManager: serverIdentityManager,
-            trustProvider: LoomKitTestAlwaysTrustProvider()
-        )
-        _ = try await (clientContext, serverContext)
+        do {
+            try await withLoomKitTestTimeout("the loopback session handshake") {
+                async let clientContext = client.start(
+                    localHello: clientHello,
+                    identityManager: clientIdentityManager
+                )
+                async let serverContext = incoming.start(
+                    localHello: serverHello,
+                    identityManager: serverIdentityManager,
+                    trustProvider: trustProvider
+                )
+                _ = try await (clientContext, serverContext)
+            }
+        } catch {
+            loopback.listener.cancel()
+            await client.cancel()
+            await incoming.cancel()
+            throw error
+        }
 
         return StartedIncomingSession(
-            listener: listener,
+            listener: loopback.listener,
             client: client,
             incoming: incoming
         )
-    }
-}
-
-private actor DedupAsyncBox<Value: Sendable> {
-    private var value: Value?
-    private var continuations: [CheckedContinuation<Value?, Never>] = []
-
-    func set(_ newValue: Value) {
-        if let continuation = continuations.first {
-            continuations.removeFirst()
-            continuation.resume(returning: newValue)
-            return
-        }
-        value = newValue
-    }
-
-    func take(after action: @escaping @Sendable () -> Void) async -> Value? {
-        action()
-        return await take()
-    }
-
-    func take() async -> Value? {
-        if let value {
-            self.value = nil
-            return value
-        }
-        return await withCheckedContinuation { continuation in
-            continuations.append(continuation)
-        }
     }
 }

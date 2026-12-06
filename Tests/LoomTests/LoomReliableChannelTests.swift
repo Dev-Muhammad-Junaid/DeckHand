@@ -789,6 +789,9 @@ private func awaitValue<Value: Sendable>(
     return try await awaitValue(from: task, timeout: timeout)
 }
 
+/// Waits for `task` up to `timeout`, then cancels it. Returns on the deadline
+/// even if the task ignores cancellation: awaiting `task.value` inside a task
+/// group would keep the group (and the test) open until the task ended.
 private func awaitValue<Value: Sendable>(
     from task: Task<Value, Error>,
     timeout: Duration
@@ -796,20 +799,11 @@ private func awaitValue<Value: Sendable>(
     defer {
         task.cancel()
     }
-    return try await withThrowingTaskGroup(of: Value.self) { group in
-        group.addTask {
-            try await task.value
-        }
-        group.addTask {
-            try await Task.sleep(for: timeout)
-            throw LoomReliableChannelTestError.timedOut
-        }
-        guard let value = try await group.next() else {
-            throw LoomReliableChannelTestError.timedOut
-        }
-        group.cancelAll()
-        return value
-    }
+    return try await withLoomThrowingTimeout(
+        timeout,
+        timeoutError: { LoomReliableChannelTestError.timedOut },
+        operation: { try await task.value }
+    )
 }
 
 private final class LoomReliableChannelTestBox: @unchecked Sendable {

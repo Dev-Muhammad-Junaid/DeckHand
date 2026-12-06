@@ -12,7 +12,7 @@ import Foundation
 import Network
 import Testing
 
-@Suite("Connection Lifecycle", .serialized)
+@Suite("Connection Lifecycle", .serialized, .timeLimit(.minutes(1)))
 struct LoomConnectionLifecycleTests {
 
     // MARK: - Goodbye Frame
@@ -34,7 +34,7 @@ struct LoomConnectionLifecycleTests {
         )
         _ = try await (clientCtx, serverCtx)
 
-        let serverErrorBox = CallbackBox<String?>()
+        let serverErrorBox = LoomKitTestMailbox<String?>()
         let serverHandle = LoomConnectionHandle(
             id: UUID(),
             peer: makePeerSnapshot(
@@ -47,7 +47,7 @@ struct LoomConnectionLifecycleTests {
             onStateChanged: { _, _, _ in },
             onTransferChanged: { _ in },
             onDisconnected: { _, errorMessage in
-                await serverErrorBox.set(errorMessage)
+                serverErrorBox.send(errorMessage)
             }
         )
         let clientHandle = makeHandle(
@@ -63,9 +63,10 @@ struct LoomConnectionLifecycleTests {
         await clientHandle.disconnect()
 
         // Wait for server to process the disconnection
-        let errorFromCallback = try await withTimeout(seconds: 3) {
-            await serverErrorBox.take()
-        }
+        let errorFromCallback = try await serverErrorBox.next(
+            "the server's disconnect callback",
+            timeout: .seconds(3)
+        )
 
         // The error should be nil because the goodbye frame was received,
         // meaning the server treats this as a graceful close → no retry.
@@ -89,7 +90,7 @@ struct LoomConnectionLifecycleTests {
         )
         _ = try await (clientCtx, serverCtx)
 
-        let serverErrorBox = CallbackBox<String?>()
+        let serverErrorBox = LoomKitTestMailbox<String?>()
         let serverHandle = LoomConnectionHandle(
             id: UUID(),
             peer: makePeerSnapshot(
@@ -102,7 +103,7 @@ struct LoomConnectionLifecycleTests {
             onStateChanged: { _, _, _ in },
             onTransferChanged: { _ in },
             onDisconnected: { _, errorMessage in
-                await serverErrorBox.set(errorMessage)
+                serverErrorBox.send(errorMessage)
             }
         )
         await serverHandle.startObservers()
@@ -110,9 +111,10 @@ struct LoomConnectionLifecycleTests {
         // Directly cancel the session (simulate abrupt network drop — no goodbye)
         await pair.client.cancel()
 
-        _ = try await withTimeout(seconds: 3) {
-            await serverErrorBox.take()
-        }
+        _ = try await serverErrorBox.next(
+            "the server's disconnect callback",
+            timeout: .seconds(3)
+        )
 
         // Without a goodbye frame, the server sees a failure with an error.
         // This is the scenario where retry WOULD be considered (if conditions met).
@@ -446,30 +448,6 @@ struct LoomConnectionLifecycleTests {
 
 // MARK: - Shared Test Infrastructure
 
-private actor CallbackBox<Value: Sendable> {
-    private var value: Value?
-    private var continuations: [CheckedContinuation<Value, Never>] = []
-
-    func set(_ newValue: Value) {
-        if let continuation = continuations.first {
-            continuations.removeFirst()
-            continuation.resume(returning: newValue)
-            return
-        }
-        value = newValue
-    }
-
-    func take() async -> Value {
-        if let value {
-            self.value = nil
-            return value
-        }
-        return await withCheckedContinuation { continuation in
-            continuations.append(continuation)
-        }
-    }
-}
-
 private struct LoopbackSessionPair {
     let listener: NWListener
     let clientIdentityManager: LoomIdentityManager
@@ -502,29 +480,10 @@ private func makeLoopbackPair(
         synchronizable: false
     )
 
-    let listener = try NWListener(using: .tcp, on: .any)
-    let acceptedConnection = AsyncPairBox<NWConnection>()
-    let readyPort = AsyncPairBox<UInt16>()
-
-    listener.newConnectionHandler = { connection in
-        Task { await acceptedConnection.set(connection) }
-    }
-    listener.stateUpdateHandler = { state in
-        if case .ready = state, let port = listener.port?.rawValue {
-            Task { await readyPort.set(port) }
-        }
-    }
-    listener.start(queue: .global(qos: .userInitiated))
-
-    let port = try #require(await readyPort.take())
-    let clientConnection = NWConnection(
-        host: "127.0.0.1",
-        port: NWEndpoint.Port(rawValue: port)!,
-        using: .tcp
-    )
-    let serverConnection = try #require(await acceptedConnection.take(after: {
-        clientConnection.start(queue: .global(qos: .userInitiated))
-    }))
+    let loopback = try await makeLoomKitLoopbackTCP()
+    let listener = loopback.listener
+    let clientConnection = loopback.client
+    let serverConnection = loopback.server
 
     let client = LoomAuthenticatedSession(
         connection: .tcp(clientConnection),
@@ -559,51 +518,11 @@ private func makeLoopbackPair(
     )
 }
 
-private actor AsyncPairBox<Value: Sendable> {
-    private var value: Value?
-    private var continuations: [CheckedContinuation<Value?, Never>] = []
-
-    func set(_ newValue: Value) {
-        if let continuation = continuations.first {
-            continuations.removeFirst()
-            continuation.resume(returning: newValue)
-            return
-        }
-        value = newValue
-    }
-
-    func take(after action: @escaping @Sendable () -> Void) async -> Value? {
-        action()
-        return await take()
-    }
-
-    func take() async -> Value? {
-        if let value {
-            self.value = nil
-            return value
-        }
-        return await withCheckedContinuation { continuation in
-            continuations.append(continuation)
-        }
-    }
-}
-
+/// Bounded wait that returns on its deadline even if `operation` ignores
+/// cancellation (a task-group timeout would wait for it forever).
 private func withTimeout<T: Sendable>(
     seconds: Int64,
     operation: @escaping @Sendable () async throws -> T
 ) async throws -> T {
-    try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask {
-            try await operation()
-        }
-        group.addTask {
-            try await Task.sleep(for: .seconds(seconds))
-            throw LoomError.timeout
-        }
-        guard let result = try await group.next() else {
-            throw LoomError.timeout
-        }
-        group.cancelAll()
-        return result
-    }
+    try await withLoomKitTestTimeout(.seconds(seconds), "a \(seconds)s test step", operation)
 }
