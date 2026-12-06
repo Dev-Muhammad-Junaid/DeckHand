@@ -123,6 +123,12 @@ actor LoomStore {
     private var hostIncomingTask: Task<Void, Never>?
     private var retryStates: [UUID: RetryState] = [:]
     private var manuallyCancelledConnectionIDs = Set<UUID>()
+    /// Monotonic time source for connection bookkeeping (registration time and
+    /// uptime). Injectable so tests can move time forward without sleeping.
+    private let now: @Sendable () -> ContinuousClock.Instant
+    /// Tail of the serial chain that admits incoming sessions one at a time.
+    /// See `enqueueIncomingAdmission(_:)`.
+    private var incomingAdmissionTail: Task<Void, Never>?
 
     init(
         configuration: LoomContainerConfiguration,
@@ -137,7 +143,8 @@ actor LoomStore {
         hostClient: LoomHostClient? = nil,
         wakeOnLANClient: any LoomWakeOnLANClient = LoomDefaultWakeOnLANClient(),
         bootstrapControlClient: any LoomBootstrapControlClient = LoomDefaultBootstrapControlClient(),
-        sshBootstrapClient: any LoomSSHBootstrapClient = LoomDefaultSSHBootstrapClient()
+        sshBootstrapClient: any LoomSSHBootstrapClient = LoomDefaultSSHBootstrapClient(),
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
         self.configuration = configuration
         self.deviceID = deviceID
@@ -152,7 +159,7 @@ actor LoomStore {
         self.wakeOnLANClient = wakeOnLANClient
         self.bootstrapControlClient = bootstrapControlClient
         self.sshBootstrapClient = sshBootstrapClient
-
+        self.now = now
     }
 
     func makeSnapshotStream() -> AsyncStream<LoomStoreSnapshot> {
@@ -638,7 +645,7 @@ actor LoomStore {
         let policy = configuration.retryPolicy
         let currentAttempt = retryStates[id]?.attempt ?? 0
 
-        let connectionUptime = managed?.registeredAt.duration(to: .now) ?? .zero
+        let connectionUptime = managed?.registeredAt.duration(to: now()) ?? .zero
         let wasEstablished = connectionUptime >= policy.minimumEstablishedDuration
 
         let shouldRetry = wasFailure
@@ -1065,11 +1072,41 @@ actor LoomStore {
         await notifyStateChanged()
     }
 
+    /// Runs `admission` after every previously enqueued incoming admission has
+    /// finished, so incoming sessions are admitted strictly one at a time.
+    ///
+    /// The dedup decision ("is there already a live connection for this
+    /// peer?") and the registration that follows it are separated by actor
+    /// suspension points (`resolveConnectedPeer`, `liveConnection`,
+    /// `replaceExistingConnection`). Without serialization, two sessions from
+    /// the same peer arriving together (the transport race this dedup exists
+    /// for) could interleave: both see no live connection and both register,
+    /// or the later one replaces the connection the earlier one just
+    /// registered. Chaining admissions makes the check-then-register step
+    /// atomic with respect to other incoming sessions.
+    private func enqueueIncomingAdmission(
+        _ admission: @escaping @Sendable () async -> Void
+    ) async {
+        let previous = incomingAdmissionTail
+        let task = Task {
+            await previous?.value
+            await admission()
+        }
+        incomingAdmissionTail = task
+        await task.value
+    }
+
     // Test seam: relaxed from `private` to `internal` so
     // `LoomStoreIncomingDedupTests` can drive the real incoming-session
     // dedup path ("established-connection-wins") with `@testable import`.
     // Runtime behavior is unchanged.
     func acceptIncomingSession(_ session: LoomAuthenticatedSession) async {
+        await enqueueIncomingAdmission { [self] in
+            await self.admitIncomingSession(session)
+        }
+    }
+
+    private func admitIncomingSession(_ session: LoomAuthenticatedSession) async {
         do {
             let peerSnapshot = try await resolveConnectedPeer(
                 preferredPeer: nil,
@@ -1107,6 +1144,14 @@ actor LoomStore {
     }
 
     private func handleHostIncomingConnection(
+        _ connection: LoomHostClientConnection
+    ) async {
+        await enqueueIncomingAdmission { [self] in
+            await self.admitHostIncomingConnection(connection)
+        }
+    }
+
+    private func admitHostIncomingConnection(
         _ connection: LoomHostClientConnection
     ) async {
         let peerSnapshot = snapshot(fromHostRecord: connection.descriptor.peer)
@@ -1228,7 +1273,7 @@ actor LoomStore {
             signalingSessionID: signalingSessionID,
             peerSnapshot: peerSnapshot,
             origin: origin,
-            registeredAt: .now,
+            registeredAt: now(),
             pinnedPeerIdentity: pinnedPeerIdentity
         )
         connectionSnapshots[connectionID] = LoomConnectionSnapshot(

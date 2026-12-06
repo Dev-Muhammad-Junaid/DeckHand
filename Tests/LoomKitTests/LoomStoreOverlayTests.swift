@@ -11,7 +11,7 @@ import Foundation
 import Network
 import Testing
 
-@Suite("LoomKit Overlay Store", .serialized)
+@Suite("LoomKit Overlay Store", .serialized, .timeLimit(.minutes(1)))
 struct LoomStoreOverlayTests {
     @MainActor
     @Test("Store merges nearby and overlay sightings into one peer snapshot and overlay queries can filter it")
@@ -182,32 +182,14 @@ private func firstMatchingSnapshot(
     }
 }
 
+/// Bounded wait that returns on its deadline even if `body` ignores
+/// cancellation (a task-group timeout would wait for it forever).
 private func withLoomKitTimeout<T: Sendable>(
     _ timeout: Duration,
     operation: String,
     _ body: @escaping @Sendable () async throws -> T
 ) async throws -> T {
-    try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask {
-            try await body()
-        }
-        group.addTask {
-            try await Task.sleep(for: timeout)
-            throw LoomKitTimeoutError(operation: operation)
-        }
-
-        let result = try await group.next()!
-        group.cancelAll()
-        return result
-    }
-}
-
-private struct LoomKitTimeoutError: Error, CustomStringConvertible {
-    let operation: String
-
-    var description: String {
-        "Timed out waiting for \(operation)"
-    }
+    try await withLoomKitTestTimeout(timeout, operation, body)
 }
 
 private func uniqueLoomKitServiceType(prefix: String) -> String {

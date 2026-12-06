@@ -2695,12 +2695,11 @@ private func collectBootstrapProgress(
 
 private actor AsyncBox<Value: Sendable> {
     private var value: Value?
-    private var continuations: [CheckedContinuation<Value?, Never>] = []
+    private var waiters: [(id: UUID, continuation: CheckedContinuation<Value?, Never>)] = []
 
     func set(_ newValue: Value) {
-        if let continuation = continuations.first {
-            continuations.removeFirst()
-            continuation.resume(returning: newValue)
+        if !waiters.isEmpty {
+            waiters.removeFirst().continuation.resume(returning: newValue)
             return
         }
         value = newValue
@@ -2711,14 +2710,34 @@ private actor AsyncBox<Value: Sendable> {
         return await take()
     }
 
-    func take() async -> Value? {
+    /// Returns the next value, or `nil` on timeout or cancellation. The
+    /// default bound makes a signal that never arrives fail the caller's
+    /// `#require` instead of hanging the run (`.timeLimit` cannot end a wait
+    /// that ignores cancellation).
+    func take(timeout: Duration = .seconds(20)) async -> Value? {
         if let value {
             self.value = nil
             return value
         }
-        return await withCheckedContinuation { continuation in
-            continuations.append(continuation)
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                waiters.append((id, continuation))
+                Task { [weak self] in
+                    try? await Task.sleep(for: timeout)
+                    await self?.expireWaiter(id)
+                }
+            }
+        } onCancel: {
+            Task { await self.expireWaiter(id) }
         }
+    }
+
+    private func expireWaiter(_ id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        waiters.remove(at: index).continuation.resume(returning: nil)
     }
 
     func take(timeoutSeconds: TimeInterval) async -> Value? {
@@ -2735,9 +2754,8 @@ private actor AsyncBox<Value: Sendable> {
 
     func increment() where Value == Int {
         let nextValue = (value ?? 0) + 1
-        if let continuation = continuations.first {
-            continuations.removeFirst()
-            continuation.resume(returning: nextValue)
+        if !waiters.isEmpty {
+            waiters.removeFirst().continuation.resume(returning: nextValue)
             return
         }
         value = nextValue

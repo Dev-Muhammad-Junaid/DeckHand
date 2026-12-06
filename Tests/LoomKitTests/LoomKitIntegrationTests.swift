@@ -11,7 +11,7 @@ import Foundation
 import Network
 import Testing
 
-@Suite("LoomKit Integration", .serialized)
+@Suite("LoomKit Integration", .serialized, .timeLimit(.minutes(1)))
 struct LoomKitIntegrationTests {
     @MainActor
     @Test("iOS-shaped peers exchange messages in both directions")
@@ -509,33 +509,10 @@ private func makeLoopbackPair(
         synchronizable: false
     )
 
-    let listener = try NWListener(using: .tcp, on: .any)
-    let acceptedConnection = AsyncBox<NWConnection>()
-    let readyPort = AsyncBox<UInt16>()
-
-    listener.newConnectionHandler = { connection in
-        Task {
-            await acceptedConnection.set(connection)
-        }
-    }
-    listener.stateUpdateHandler = { state in
-        if case .ready = state, let port = listener.port?.rawValue {
-            Task {
-                await readyPort.set(port)
-            }
-        }
-    }
-    listener.start(queue: .global(qos: .userInitiated))
-
-    let port = try #require(await readyPort.take())
-    let clientConnection = NWConnection(
-        host: "127.0.0.1",
-        port: NWEndpoint.Port(rawValue: port)!,
-        using: .tcp
-    )
-    let serverConnection = try #require(await acceptedConnection.take(after: {
-        clientConnection.start(queue: .global(qos: .userInitiated))
-    }))
+    let loopback = try await makeLoomKitLoopbackTCP()
+    let listener = loopback.listener
+    let clientConnection = loopback.client
+    let serverConnection = loopback.server
 
     let client = LoomAuthenticatedSession(
         connection: .tcp(clientConnection),
@@ -586,52 +563,11 @@ private final class AlwaysTrustProvider: LoomTrustProvider {
     func revokeTrust(for deviceID: UUID) async throws {}
 }
 
-private actor AsyncBox<Value: Sendable> {
-    private var value: Value?
-    private var continuations: [CheckedContinuation<Value?, Never>] = []
-
-    func set(_ newValue: Value) {
-        if let continuation = continuations.first {
-            continuations.removeFirst()
-            continuation.resume(returning: newValue)
-            return
-        }
-        value = newValue
-    }
-
-    func take(after action: @escaping @Sendable () -> Void) async -> Value? {
-        action()
-        return await take()
-    }
-
-    func take() async -> Value? {
-        if let value {
-            self.value = nil
-            return value
-        }
-        return await withCheckedContinuation { continuation in
-            continuations.append(continuation)
-        }
-    }
-}
-
+/// Bounded wait that returns on its deadline even if `operation` ignores
+/// cancellation (a task-group timeout would wait for it forever).
 private func withTimeout<T: Sendable>(
     seconds: Int64,
     operation: @escaping @Sendable () async throws -> T
 ) async throws -> T {
-    try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask {
-            try await operation()
-        }
-        group.addTask {
-            try await Task.sleep(for: .seconds(seconds))
-            throw LoomError.timeout
-        }
-
-        guard let result = try await group.next() else {
-            throw LoomError.timeout
-        }
-        group.cancelAll()
-        return result
-    }
+    try await withLoomKitTestTimeout(.seconds(seconds), "a \(seconds)s test step", operation)
 }

@@ -693,23 +693,15 @@ private enum LoomDiscoveryTestTimeout: Error {
     case timedOut
 }
 
+/// Bounded wait that returns on its deadline even if `operation` ignores
+/// cancellation (a task-group timeout would wait for it forever).
 private func withTimeout<T: Sendable>(
     _ timeout: Duration,
     operation: @escaping @Sendable () async throws -> T
 ) async throws -> T {
-    try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask {
-            try await operation()
-        }
-        group.addTask {
-            try await Task.sleep(for: timeout)
-            throw LoomDiscoveryTestTimeout.timedOut
-        }
-
-        guard let result = try await group.next() else {
-            throw LoomDiscoveryTestTimeout.timedOut
-        }
-        group.cancelAll()
-        return result
-    }
+    try await withLoomThrowingTimeout(
+        timeout,
+        timeoutError: { LoomDiscoveryTestTimeout.timedOut },
+        operation: operation
+    )
 }

@@ -224,24 +224,18 @@ private func firstValue<Element: Sendable>(
     }
 }
 
+/// Bounded wait that returns on its deadline even if `body` ignores
+/// cancellation (a task-group timeout would wait for it forever).
 private func withTimeout<T: Sendable>(
     _ timeout: Duration,
     operation: String,
     _ body: @escaping @Sendable () async throws -> T
 ) async throws -> T {
-    try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask {
-            try await body()
-        }
-        group.addTask {
-            try await Task.sleep(for: timeout)
-            throw TimeoutError(operation: operation)
-        }
-
-        let result = try await group.next()!
-        group.cancelAll()
-        return result
-    }
+    try await withLoomThrowingTimeout(
+        timeout,
+        timeoutError: { TimeoutError(operation: operation) },
+        operation: body
+    )
 }
 
 private struct TimeoutError: Error, CustomStringConvertible {
