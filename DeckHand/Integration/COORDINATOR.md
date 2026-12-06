@@ -48,7 +48,6 @@ weekly usage limit is close).
 
 
 
-| Loom: fix the intermittent `LoomStoreIncomingDedupTests` hang (started by the primary). Merge into build 37 if the Mac hasn't started it, else hold for 38. Loom code must stay product-agnostic | session_01H5HwAVQDdUn4Uu2ZUthNRK | claude/pixelhand-lane-loom-flaky | `LANE-loom-flaky.md` ends `Lane: READY TO MERGE` |
 
 ## Queue (start in order, max 3 running)
 
@@ -390,3 +389,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - **Build 37 queued** with the targeted walk list.
   - `test28` is only partly explained; the new logs should show the cause on the Mac run.
 - 2026-12-06 18:50 UTC: the primary started `loom-flaky` (the build 36 Loom test hang). It merges into build 37 if the Mac still hasn't started 37. Build 37 has waited 4 days for the Mac.
+- 2026-12-06 19:40 UTC: loom-flaky is READY; merged into build 37 at `0dae0dd` (the Mac hadn't started 37). The Loom diff has no product names and the public API is unchanged. Core and the type check are green. The STATUS build 37 entry asks for the Loom loop command.

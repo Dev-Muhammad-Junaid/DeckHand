@@ -3507,4 +3507,12 @@ names.
    - **`test31` last.**
 4. If the owner OKs the Mac time: the **visual guide pass** (`BRIEF-visual-guide.md` → `VISUAL-GUIDE-build37.md`) and **performance Part B** (`BRIEF-performance.md`). Both are still owed.
 
+**Added to build 37 before the Mac picked it up (2026-12-06):** `LANE-loom-flaky.md`, merged at `0dae0dd`.
+- It fixes the build 36 intermittent Loom hang in `LoomStoreIncomingDedupTests`.
+- LoomKit test waits are now bounded, so a missed signal fails within a minute instead of hanging.
+- `LoomConnectionHandle.disconnect()` delivers its goodbye within 2 s and then cancels anyway. The public API is unchanged.
+- The fragile-window test uses the injected clock.
+- Loom stays product-agnostic.
+- **Mac: after the normal tests, run the loop command in `LANE-loom-flaky.md` ("Mac command").** Expected results: dedup 200/200, LoomKit 50/50, full package 5/5 (481 tests per run).
+
 Status: READY FOR MAC BUILD (build 37)
