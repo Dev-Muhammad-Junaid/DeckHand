@@ -53,6 +53,16 @@ func withLoomKitTestTimeout<T: Sendable>(
     )
 }
 
+/// ``withLoomKitTestTimeout(_:_:_:)`` with the default step timeout. Swift
+/// can't skip a leading defaulted unlabeled argument, so callers that only
+/// name the step use this overload.
+func withLoomKitTestTimeout<T: Sendable>(
+    _ operation: String,
+    _ body: @escaping @Sendable () async throws -> T
+) async throws -> T {
+    try await withLoomKitTestTimeout(loomKitTestStepTimeout, operation, body)
+}
+
 /// A FIFO mailbox for handing values from callbacks to a waiting test.
 ///
 /// `receive()` resumes with `nil` when the mailbox is closed or the waiting
