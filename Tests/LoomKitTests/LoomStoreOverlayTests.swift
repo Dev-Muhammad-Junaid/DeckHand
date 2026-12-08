@@ -77,7 +77,7 @@ struct LoomStoreOverlayTests {
         let snapshots = await store.makeSnapshotStream()
 
         do {
-            try await withLoomKitTimeout(.seconds(5), operation: "store.start()") {
+            try await withLoomKitTimeout(loomKitTestStepTimeout, operation: "store.start()") {
                 try await store.start()
             }
 
@@ -107,7 +107,7 @@ struct LoomStoreOverlayTests {
             let snapshot = try #require(
                 await firstMatchingSnapshot(
                     from: snapshots,
-                    timeout: .seconds(5)
+                    timeout: loomKitTestStepTimeout
                 ) { snapshot in
                     snapshot.peers.contains { peer in
                         peer.id == localPeer.id &&
