@@ -39,9 +39,9 @@ weekly usage limit is close).
 | Coordinator (cloud, self-waking via `send_later`) | session_01H5HwAUp6YcDNLee7GQSMJp | claude/pixelhand-integration | programme complete |
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
-| Lane b38-shell | (starting) | claude/pixelhand-lane-b38-shell | `LANE-b38-shell.md` ends `Lane: READY TO MERGE` |
-| Lane b38-surfaces | (starting) | claude/pixelhand-lane-b38-surfaces | `LANE-b38-surfaces.md` ends `Lane: READY TO MERGE` |
-| Lane b38-sync | (starting) | claude/pixelhand-lane-b38-sync | `LANE-b38-sync.md` ends `Lane: READY TO MERGE` |
+| Lane b38-shell | session_01H5HwASwykSF35qhkv9fc5j | claude/pixelhand-lane-b38-shell | `LANE-b38-shell.md` ends `Lane: READY TO MERGE` |
+| Lane b38-surfaces | session_01H5HwARjuSxogCbMsfFikmA | claude/pixelhand-lane-b38-surfaces | `LANE-b38-surfaces.md` ends `Lane: READY TO MERGE` |
+| Lane b38-sync | session_01H5HwATn7T9A7pt5qMdE8ZM | claude/pixelhand-lane-b38-sync | `LANE-b38-sync.md` ends `Lane: READY TO MERGE` |
 
 
 
