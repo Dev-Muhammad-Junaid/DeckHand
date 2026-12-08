@@ -192,7 +192,17 @@ final class ControlSessionModel {
     /// Mac's focused field while it's open (`setLiveTextWanted`).
     let liveText = LiveTextSync()
     /// The Live field is open and on screen: watch the focus with text.
+    /// Build 38: follows `liveTextGate`, which keeps it through a short
+    /// gap (the panel leaving the screen and coming straight back).
     @ObservationIgnored var liveTextWanted = false
+    /// Build 38 (`test29`): Live leaving the screen takes effect only
+    /// after `LiveTextWatchGate.releaseDelay` with nothing wanting it.
+    @ObservationIgnored var liveTextGate = LiveTextWatchGate()
+    /// Runs the gate's pending release.
+    @ObservationIgnored var liveTextReleaseTask: Task<Void, Never>?
+    /// `watchFocus` messages go out one after another, in the order they
+    /// were asked for (separate tasks could overtake: "on" before "off").
+    @ObservationIgnored var focusWatchChain: Task<Void, Never>?
     /// The app this remote targets, kept while Universal Control or other
     /// transient system UI is in front, and whether sync waits meanwhile
     /// (build 31, bug 3; Core `FrontAppTarget`).

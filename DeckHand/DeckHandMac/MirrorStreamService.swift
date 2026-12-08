@@ -300,13 +300,21 @@ final class MirrorStreamService: NSObject {
             : kCVPixelFormatType_32BGRA
     }
 
+    /// The capture's minimum frame interval: 1 / fps with slack, so the
+    /// display refresh that lands at 1 / fps isn't skipped for the next one
+    /// (20 fps delivered 15 at 60 Hz, build 37 perf).
+    private static func captureInterval(fps: Int) -> CMTime {
+        let interval = MirrorCapturePacing.minimumFrameInterval(fps: fps)
+        return CMTime(value: interval.value, timescale: interval.timescale)
+    }
+
     private func configuration(for display: SCDisplay, fps: Int, maxWidth: Int) -> SCStreamConfiguration {
         let aspect = CGFloat(display.height) / CGFloat(display.width)
         let config = SCStreamConfiguration()
         // Even sizes: HEVC needs them, JPEG doesn't mind.
         config.width = MirrorVideoBitrate.evenDimension(maxWidth)
         config.height = MirrorVideoBitrate.evenDimension(Int((CGFloat(maxWidth) * aspect).rounded()))
-        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+        config.minimumFrameInterval = Self.captureInterval(fps: fps)
         let format = pixelFormat
         config.pixelFormat = format
         currentPixelFormat = format
@@ -331,7 +339,7 @@ final class MirrorStreamService: NSObject {
         let config = SCStreamConfiguration()
         config.width = size.width
         config.height = size.height
-        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+        config.minimumFrameInterval = Self.captureInterval(fps: fps)
         let format = pixelFormat
         config.pixelFormat = format
         currentPixelFormat = format

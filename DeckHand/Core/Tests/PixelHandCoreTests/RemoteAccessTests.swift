@@ -637,6 +637,8 @@ struct AwayQualityTests {
     func roundTripHysteresis() {
         var policy = AwayQualityPolicy()
         policy.setLink(.wifi)
+        let warmUp = policy.noteRoundTrip(0.050)
+        #expect(!warmUp)
         let a = policy.noteRoundTrip(0.100)
         #expect(!a && !policy.isAway)
         let b = policy.noteRoundTrip(0.130)
@@ -653,7 +655,10 @@ struct AwayQualityTests {
     func noDoubleChange() {
         var policy = AwayQualityPolicy()
         policy.setLink(.tunnel)
-        let changed = policy.noteRoundTrip(0.300)
+        var changed = false
+        for _ in 0..<AwayQualityPolicy.minimumRoundTripSamples {
+            changed = policy.noteRoundTrip(0.300) || changed
+        }
         #expect(!changed)
         #expect(policy.isAway)
         let backToWiFi = policy.setLink(.wifi)

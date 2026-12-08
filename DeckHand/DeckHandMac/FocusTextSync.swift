@@ -14,15 +14,18 @@
 //    through Core's `TextRevisionTracker` (field token, revision) and is
 //    sent as `system.textState` when it changed.
 //  - `input.textEdit`: one at a time. The Mac waits for keys it already
-//    posted to reach the field (two equal reads in a row), reads it fresh,
+//    posted to reach the field (two equal reads in a row; build 38: one
+//    read when nothing was posted since the field last settled, see
+//    Core's `TextSyncReadPacing`), reads it fresh,
 //    checks the edit's context (`TextEditCheck`: apply, rebase, conflict,
 //    refuse), then puts the caret there and **confirms it with a read**
 //    before typing (`TextSelectionPlacement`: Accessibility, else arrow
 //    keys from the caret it read, else nothing is typed and the edit is
 //    refused). Then it **types** the replacement through `TypingQueue`,
 //    the path Live already uses, and waits until the field shows it
-//    (`TextSelectionPlacement.landed`) before it sends the new
-//    `textState` and then `textEditResult`. `AXValue` is never set. The
+//    (`TextSelectionPlacement.landed`, polled quickly at first) before it
+//    sends the new `textState` (the read that saw it land) and then
+//    `textEditResult`. `AXValue` is never set. The
 //    Mac is the source of truth: on a conflict it types nothing and sends
 //    its own state ("MAC WINS" on the iPad). Build 29 bug 9: typing went
 //    out before the selection had taken, at the old caret.
@@ -83,10 +86,12 @@ final class FocusTextSync {
     }
 
     /// Reads taken while waiting for posted keys to reach the field.
-    private static let stableReads = 8
-    private static let stableInterval = Duration.milliseconds(25)
-    /// How long the Mac waits for its typing to show before answering.
-    private static let landedReads = 20
+    private static let stableReads = TextSyncReadPacing.stableReads
+    private static let stableInterval = TextSyncReadPacing.stableInterval
+    /// `InputInjector.textInputPostSerial` when the field was last seen
+    /// settled (a stable read, or typing seen landing). Build 38: with
+    /// nothing posted since, one read is enough (`TextSyncReadPacing`).
+    private var settledPostSerial: UInt64?
 
     private init() {
         observer.onChange = {
@@ -209,7 +214,9 @@ final class FocusTextSync {
         }
         readSequence += 1
         let sequence = readSequence
+        let readPerf = PixelHandPerf.begin(.macLiveSyncRead, id: UInt64(sequence))
         let result = await observer.read(front: Self.front(), lock: lock, previousStart: windowStart, allowList: WebTextAccess.shared.list)
+        PixelHandPerf.end(readPerf)
         // The Mac may have locked while the observer looked.
         if LockPolicy.withholdsText(MacLockMonitor.shared.state) {
             lastSelectionKnown = false
@@ -327,12 +334,13 @@ final class FocusTextSync {
         }
 
         var outcome = decision.outcome
+        var landed: FocusedTextState?
         switch decision {
         case let .apply(range), let .rebase(range):
             if let placed = await placeSelection(range, from: observed) {
                 type(request.replacement, replacing: range)
                 await TypingQueue.shared.idle()
-                await waitUntilLanded(range, replacement: request.replacement, lengthBefore: placed.state.length)
+                landed = await waitUntilLanded(range, replacement: request.replacement, lengthBefore: placed.state.length)
             } else {
                 // Never type at a guessed position: the iPad says so.
                 outcome = .refused(reason: .notEditable)
@@ -341,8 +349,15 @@ final class FocusTextSync {
             break
         }
         // The state for this revision goes out first (from `publish`, to
-        // every watcher, the requester among them), then the answer.
-        let after = await readNow()
+        // every watcher, the requester among them), then the answer. The
+        // read that saw the typing land already published it (build 38:
+        // no second read); otherwise read now.
+        let after: FocusedTextState
+        if let landed {
+            after = landed
+        } else {
+            after = await readNow()
+        }
         let result = TextEditResult(field: request.field, request: request.request, outcome: outcome, revision: after.revision)
         DeckHandLog.input.info("Focus text: \(TextSyncLog.describe(result), privacy: .public)")
         send(.system(.textEditResult(result: result)), to: [connection])
@@ -368,13 +383,23 @@ final class FocusTextSync {
     }
 
     /// Reads until two readings in a row agree (keys already posted have
-    /// reached the field), at most `stableReads` times.
+    /// reached the field), at most `stableReads` times. Build 38: one read
+    /// when nothing was posted since the field last settled, or long ago
+    /// (`TextSyncReadPacing.needsStableRead`).
     private func readStable() async -> Observed {
+        let injector = InputInjector.shared
+        let serial = injector.textInputPostSerial
+        let sinceLastPost = injector.lastTextInputPostAt.map { ContinuousClock.now - $0 }
         var previous = await readNow()
+        guard TextSyncReadPacing.needsStableRead(postSerial: serial, settledSerial: settledPostSerial, sinceLastPost: sinceLastPost) else {
+            if injector.textInputPostSerial == serial { settledPostSerial = serial }
+            return Observed(state: previous, selectionKnown: lastSelectionKnown)
+        }
         for _ in 1..<Self.stableReads {
             try? await Task.sleep(for: Self.stableInterval)
             let next = await readNow()
             if next.window == previous.window, next.length == previous.length, next.selection == previous.selection {
+                if injector.textInputPostSerial == serial { settledPostSerial = serial }
                 return Observed(state: next, selectionKnown: lastSelectionKnown)
             }
             previous = next
@@ -419,15 +444,26 @@ final class FocusTextSync {
     /// Waits (briefly) until the field shows the typed replacement, so the
     /// answer and the next edit never race keys still in the app's queue.
     /// The Mac's own autocorrect may change it: then it stops waiting.
-    private func waitUntilLanded(_ range: PixelHandCore.TextRange, replacement: String, lengthBefore: Int) async {
-        for _ in 0..<Self.landedReads {
+    /// Returns the published state that shows it, or `nil` if it never
+    /// showed. Build 38: reads come quickly at first, when typing usually
+    /// lands, then every 25 ms (`TextSyncReadPacing.landedDelays`).
+    private func waitUntilLanded(_ range: PixelHandCore.TextRange, replacement: String, lengthBefore: Int) async -> FocusedTextState? {
+        let serial = InputInjector.shared.textInputPostSerial
+        var index = 0
+        while true {
             let state = await readNow()
             if TextSelectionPlacement.landed(range: range, replacement: replacement, lengthBefore: lengthBefore, after: state) {
-                return
+                if InputInjector.shared.textInputPostSerial == serial { settledPostSerial = serial }
+                // A read racing this one may have published a newer state
+                // (`readNow` returns `lastSent` then): answer with that.
+                return lastSent?.revision == state.revision ? state : nil
             }
-            try? await Task.sleep(for: Self.stableInterval)
+            guard let delay = TextSyncReadPacing.landedDelay(after: index) else { break }
+            index += 1
+            try? await Task.sleep(for: delay)
         }
-        DeckHandLog.input.info("Focus text: typing not seen at \(range.start, privacy: .public) after \(Self.landedReads, privacy: .public) reads")
+        DeckHandLog.input.info("Focus text: typing not seen at \(range.start, privacy: .public) after \(TextSyncReadPacing.landedReads, privacy: .public) reads")
+        return nil
     }
 
     /// Types `replacement` over the selection: a deletion is one Delete

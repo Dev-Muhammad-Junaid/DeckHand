@@ -38,15 +38,25 @@ public struct AwayQualityPolicy: Equatable, Sendable {
     public static let awayMaxWidthHEVC = 1_280
     public static let awayMaxWidthJPEG = 960
 
+    /// Round-trip samples needed before a slow one counts. The first pong
+    /// of a session often waits on the app's own launch work, and the
+    /// smoothed value starts at that sample (build 37 perf).
+    public static let minimumRoundTripSamples = 3
+
     /// The link this session runs over (`KeepAliveGate.displayedLink`).
     public private(set) var link: LinkKind = .unknown
     /// Latched by the round trip, with hysteresis.
     public private(set) var slowRoundTrip = false
+    /// Round-trip samples seen this session.
+    public private(set) var roundTripSamples = 0
 
     public init() {}
 
+    /// Over loopback both ends share one machine: a long round trip is
+    /// CPU load, not a narrow pipe, and fewer frames wouldn't help it.
     public var isAway: Bool {
-        link == .tunnel || link == .cellular || slowRoundTrip
+        guard link != .loopback else { return false }
+        return link == .tunnel || link == .cellular || slowRoundTrip
     }
 
     /// Returns whether `isAway` changed.
@@ -62,9 +72,10 @@ public struct AwayQualityPolicy: Equatable, Sendable {
     public mutating func noteRoundTrip(_ smoothed: TimeInterval?) -> Bool {
         guard let smoothed else { return false }
         let before = isAway
+        roundTripSamples += 1
         if slowRoundTrip {
             if smoothed < Self.leaveRoundTrip { slowRoundTrip = false }
-        } else if smoothed >= Self.enterRoundTrip {
+        } else if smoothed >= Self.enterRoundTrip, roundTripSamples >= Self.minimumRoundTripSamples {
             slowRoundTrip = true
         }
         return before != isAway

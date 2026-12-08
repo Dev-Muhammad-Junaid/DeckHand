@@ -620,6 +620,10 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 10), "No Run after planning")
         snap("ask-plan")
         tapIfExists("ph.ask.run")
+        // Build 37: the plan leaves Mission Control open on the Mac, and
+        // every Mac walk after this one typed into it. Close it on the way
+        // out, whatever happens below.
+        defer { closeMacMissionControl() }
         // A confirmation may ask first.
         let confirm = app.buttons["Run"].firstMatch
         if confirm.waitForExistence(timeout: 1), confirm.isHittable, !element("ph.ask.run").isHittable { confirm.tap() }
@@ -657,6 +661,30 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertTrue(element("ph.ask.run").waitForExistence(timeout: 10), "Asking again didn't plan")
         snap("ask-again")
         closeAsk()
+    }
+
+    /// Build 38: presses Escape on the Mac (from the Type panel's esc key,
+    /// or a hardware Escape into Live, which sends it), so Mission Control
+    /// opened by `test19`'s plan closes before the next walk.
+    private func closeMacMissionControl() {
+        guard openTypePanel(required: false) else {
+            snap("mission-control-not-closed")
+            XCTFail("Couldn't open the Type panel to press Escape on the Mac: Mission Control may still be open")
+            return
+        }
+        sleep(1)
+        let escape = element("ph.type.key.escape")
+        if escape.waitForExistence(timeout: 2), escape.isHittable {
+            escape.tap()
+        } else {
+            let field = element("ph.type.field")
+            if field.exists, field.isHittable { field.tap() }
+            app.typeKey(XCUIKeyboardKey.escape, modifierFlags: [])
+        }
+        sleep(1)
+        snap("mission-control-closed")
+        tapIfExists("ph.type.close")
+        sleep(1)
     }
 
     /// OT-6 and OT-7 (owner testing, build 25): the Type panel moves,
@@ -2118,8 +2146,14 @@ final class PixelHandUITests: XCTestCase {
         // b34 bug E: Accept only once the typed text is answered (SYNC,
         // not Sending), so the walk times the Tab, not the edit before it.
         let inSync = NSPredicate(format: "label == %@", "In sync with the Mac")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: badge)], timeout: 5), .completed,
-                       "The typed text never settled to SYNC (\(badge.label))")
+        // Build 37 (iPhone): BLIND here, never back to SYNC. Build 38: the
+        // Live watch keeps through a moment's gap and goes out in order
+        // (`LiveTextWatchGate`). The wait is longer, and a failure says
+        // why the field is blind and what the Mac has in front.
+        let settled = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: badge)], timeout: 10)
+        if settled != .completed { snap("tab-accept-not-synced") }
+        XCTAssertEqual(settled, .completed,
+                       "The typed text never settled to SYNC (\(badge.label); \(badge.value as? String ?? "no reason"); field “\(fieldText(field))”). \(macFrontNote())")
         sleep(1)
         let before = fieldText(field)
         XCTAssertTrue(before.contains("accept"), "The field doesn't show the typed “accept” (“\(before)”)")

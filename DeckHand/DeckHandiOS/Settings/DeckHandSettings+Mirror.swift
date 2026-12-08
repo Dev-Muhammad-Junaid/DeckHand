@@ -11,7 +11,8 @@ import Foundation
 import SwiftUI
 
 /// Frames per second the iPad asks the Mac to stream. The host clamps to 30,
-/// so anything above that is wasted breath.
+/// so anything above that is wasted breath. The default is `.smooth`
+/// (`MirrorFrameRateDefault.fps`) from build 38.
 enum MirrorFrameRate: Int, CaseIterable, Identifiable, Codable {
     case economy = 15
     case standard = 20

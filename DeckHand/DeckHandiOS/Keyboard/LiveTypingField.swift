@@ -55,6 +55,7 @@
 //  `wantsFocus` goes off (the Numpad tab, the panel closing).
 //
 
+import os
 import SwiftUI
 import UIKit
 
@@ -282,6 +283,11 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     /// passed to UIKit either.
     private var handledPresses: Set<ObjectIdentifier> = []
     private let placeholderLabel = UILabel()
+    /// Build 38, bug B on the iPad: a single tap in synced Live is checked
+    /// after UIKit has handled it (`TextSyncTapPlacement`). Watches only:
+    /// never cancels or delays UIKit's own touches.
+    private let tapWatch = UITapGestureRecognizer()
+    private let tapWatchDelegate = LiveFieldTapWatchDelegate()
 
     init() {
         super.init(frame: .zero, textContainer: nil)
@@ -323,6 +329,14 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         ])
         caretMarkLayer.zPosition = -1
         layer.addSublayer(caretMarkLayer)
+        tapWatch.numberOfTapsRequired = 1
+        tapWatch.cancelsTouchesInView = false
+        tapWatch.delaysTouchesBegan = false
+        tapWatch.delaysTouchesEnded = false
+        tapWatch.delegate = tapWatchDelegate
+        tapWatch.addTarget(self, action: #selector(tapWatched(_:)))
+        tapWatchDelegate.onTouchDown = { [weak self] point in self?.tapTouchedDown(at: point) }
+        addGestureRecognizer(tapWatch)
         setMode(.live, draft: "")
     }
 
@@ -769,6 +783,56 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         TextRange(start: selectedRange.location, length: selectedRange.length)
     }
 
+    // MARK: - Tap placement (build 38, bug B on the iPad)
+
+    /// The selection when the watched tap's touch went down.
+    private var tapStartSelection: TextRange?
+
+    fileprivate func tapTouchedDown(at point: CGPoint) {
+        tapStartSelection = isSynced ? currentSelection : nil
+    }
+
+    @objc private func tapWatched(_ recognizer: UITapGestureRecognizer) {
+        guard recognizer.state == .ended, let before = tapStartSelection else { return }
+        tapStartSelection = nil
+        let point = recognizer.location(in: self)
+        // After UIKit's own tap has placed (or not placed) the caret.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.placeCaretAfterTap(at: point, before: before)
+        }
+    }
+
+    /// `TextSyncTapPlacement`: puts the caret where the tap was when UIKit
+    /// left it where it was, or put it on another line than the one tapped.
+    private func placeCaretAfterTap(at point: CGPoint, before: TextRange) {
+        guard isSynced, isFirstResponder, markedTextRange == nil, !floatingSynced,
+              let position = closestPosition(to: point) else { return }
+        let tapped = offset(from: beginningOfDocument, to: position)
+        let insetTop = Double(textContainerInset.top)
+        let lineHeight = Double(font?.lineHeight ?? 20)
+        let tappedLine = TextSyncTapPlacement.line(atContentY: Double(point.y), insetTop: insetTop, lineHeight: lineHeight)
+        var caretLine: Int?
+        if let end = selectedTextRange?.end {
+            let rect = caretRect(for: end)
+            if !rect.isNull, !rect.isInfinite, rect.midY.isFinite {
+                caretLine = TextSyncTapPlacement.line(atContentY: Double(rect.midY), insetTop: insetTop, lineHeight: lineHeight)
+            }
+        }
+        let after = currentSelection
+        guard let caret = TextSyncTapPlacement.correction(
+            before: before,
+            after: after,
+            tapped: tapped,
+            tappedLine: tappedLine,
+            caretLine: caretLine
+        ) else { return }
+        DeckHandLog.input.info("Live text: tap at \(caret, privacy: .public) (line \(tappedLine, privacy: .public)); UIKit left the caret at \(after.start, privacy: .public) (line \(caretLine ?? -1, privacy: .public)), placed it")
+        selectedRange = NSRange(location: caret, length: 0)
+        // The delegate may not hear a selection set in code: tell the
+        // sync (a repeat is no move to it).
+        textViewDidChangeSelection(self)
+    }
+
     func refreshPlaceholder() {
         placeholderLabel.isHidden = !(text ?? "").isEmpty
     }
@@ -1005,6 +1069,21 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     }
 }
 
+
+/// Lets the Live field's tap watch run beside UIKit's own text gestures
+/// (build 38, bug B on the iPad), and reports where each touch went down.
+final class LiveFieldTapWatchDelegate: NSObject, UIGestureRecognizerDelegate {
+    var onTouchDown: (CGPoint) -> Void = { _ in }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        onTouchDown(touch.location(in: gestureRecognizer.view))
+        return true
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        true
+    }
+}
 
 /// Synced Live's undo manager: the field keeps no undo of its own (the
 /// Mac's text replaces it), so undo and redo, from the shake, the

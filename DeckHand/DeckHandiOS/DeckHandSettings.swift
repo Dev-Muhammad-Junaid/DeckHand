@@ -219,8 +219,15 @@ final class DeckHandSettings: ObservableObject {
             .flatMap(HapticStrength.init(rawValue:))) ?? .full
         naturalScrolling = defaults.bool(forKey: Key.naturalScrolling)
 
-        mirrorFrameRate = MirrorFrameRate(rawValue: defaults.integer(forKey: Key.mirrorFrameRate))
-            ?? .standard
+        // Build 38: the default is 30 fps. A device that saved the old
+        // default (20) is raised once; any other choice is kept.
+        var storedFrameRate = defaults.integer(forKey: Key.mirrorFrameRate)
+        if !defaults.bool(forKey: MirrorFrameRateDefault.migrationKey) {
+            storedFrameRate = MirrorFrameRateDefault.migrated(storedFrameRate)
+            defaults.set(storedFrameRate, forKey: Key.mirrorFrameRate)
+            defaults.set(true, forKey: MirrorFrameRateDefault.migrationKey)
+        }
+        mirrorFrameRate = MirrorFrameRate(rawValue: storedFrameRate) ?? .smooth
         mirrorSharpness = (defaults.string(forKey: Key.mirrorSharpness)
             .flatMap(MirrorSharpness.init(rawValue:))) ?? .auto
         // Defaults to on: the mirror is pinchable to nearly full screen now,

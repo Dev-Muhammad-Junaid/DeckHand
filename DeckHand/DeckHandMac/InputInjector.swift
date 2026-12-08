@@ -58,6 +58,19 @@ final class InputInjector {
     /// are posted as drags. `DragGuard` decides when they go down and up.
     private(set) var heldButtons: Set<MouseButton> = []
 
+    /// Keys, chords and clicks posted since launch: anything that can
+    /// change a text field's text or caret. Live sync reads the field
+    /// once, not until it's stable, when nothing was posted since it last
+    /// settled (`TextSyncReadPacing`, build 38).
+    private(set) var textInputPostSerial: UInt64 = 0
+    /// When the last of those was posted.
+    private(set) var lastTextInputPostAt: ContinuousClock.Instant?
+
+    private func noteTextInputPosted() {
+        textInputPostSerial &+= 1
+        lastTextInputPostAt = .now
+    }
+
     /// Logs (≤1/sec) that an inbound input event was dropped because
     /// Accessibility isn't granted — the smoking gun for "received but
     /// not injected."
@@ -233,6 +246,7 @@ final class InputInjector {
             up?.setIntegerValueField(.mouseEventClickState, value: state)
             up?.post(tap: .cghidEventTap)
         }
+        noteTextInputPosted()
         noteInjectionActive("click")
     }
 
@@ -248,6 +262,7 @@ final class InputInjector {
                             mouseCursorPosition: currentCGCursorPosition(), mouseButton: cgButton)
         event?.setIntegerValueField(.mouseEventClickState, value: 1)
         event?.post(tap: .cghidEventTap)
+        noteTextInputPosted()
         noteInjectionActive("mouseDown")
     }
 
@@ -261,6 +276,7 @@ final class InputInjector {
                             mouseCursorPosition: currentCGCursorPosition(), mouseButton: cgButton)
         event?.setIntegerValueField(.mouseEventClickState, value: 1)
         event?.post(tap: .cghidEventTap)
+        noteTextInputPosted()
     }
 
     // MARK: - Loupe click and drag (live sync phase 3, input.pointAt)
@@ -277,6 +293,7 @@ final class InputInjector {
                             mouseCursorPosition: point, mouseButton: .left)
         event?.setIntegerValueField(.mouseEventClickState, value: Int64(max(1, clickCount)))
         event?.post(tap: .cghidEventTap)
+        noteTextInputPosted()
         noteInjectionActive("loupeButton")
     }
 
@@ -286,6 +303,7 @@ final class InputInjector {
         let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged,
                             mouseCursorPosition: point, mouseButton: .left)
         event?.post(tap: .cghidEventTap)
+        noteTextInputPosted()
     }
 
     /// The event type for a pointer move: a drag of the held button (left
@@ -319,6 +337,7 @@ final class InputInjector {
             event.flags = flags
             event.post(tap: .cghidEventTap)
         }
+        noteTextInputPosted()
         noteInjectionActive("typeText")
     }
 
@@ -331,6 +350,7 @@ final class InputInjector {
             event.flags = []
             event.post(tap: .cghidEventTap)
         }
+        noteTextInputPosted()
     }
 
     /// Types `text` (at most `TypingPlanner.maxUnicodeUnitsPerEvent` UTF-16
@@ -348,6 +368,7 @@ final class InputInjector {
             }
             event.post(tap: .cghidEventTap)
         }
+        noteTextInputPosted()
         noteInjectionActive("typeText")
     }
 
@@ -400,6 +421,7 @@ final class InputInjector {
                 up.post(tap: .cghidEventTap)
             }
         }
+        noteTextInputPosted()
         noteInjectionActive("shortcut")
     }
 
