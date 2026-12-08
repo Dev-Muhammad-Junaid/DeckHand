@@ -3515,4 +3515,51 @@ names.
 - Loom stays product-agnostic.
 - **Mac: after the normal tests, run the loop command in `LANE-loom-flaky.md` ("Mac command").** Expected results: dedup 200/200, LoomKit 50/50, full package 5/5 (481 tests per run).
 
-Status: READY FOR MAC BUILD (build 37)
+## Mac build results (build 37) — 2026-12-08
+
+- Integration head when built: `18ca00c`. XcodeGen ran; the Mac app, the iOS app and the UI tests all built (exit 0, Xcode 27.2).
+- **Loom compile fix:** `08bdde5`. `LoomStoreIncomingDedupTests` calls `withLoomKitTestTimeout("step") { … }`, and Swift can't skip the leading defaulted unlabeled timeout. I added an overload taking only the step name. It is test-only and names no product.
+- Core **1889 / 1889**. DeckHandTests **8 / 8**.
+- **Loom loop** (`LANE-loom-flaky.md`, Mac command). No hangs. The simulator walks were running at the same time, so the CPU was loaded.
+  - Dedup: **200 / 200**.
+  - LoomKit: **48 / 50**. Both failures were `LoomStoreOverlayTests.swift:17`: "Timed out after 5.0 seconds waiting for store.start()".
+  - Full package: **2 / 5**. Runs 1 and 5 failed `LoomTransferEngineTests.swift:448`, "Unmatched data streams expire instead of permanently consuming admission", where `waitUntil pendingDataStreamCount == 1` timed out. Runs 3 and 5 hit the same overlay timeout.
+  - So the hang is fixed, but two timing-sensitive waits are still tight under load. The 5 s overlay bound and the transfer-engine `waitUntil` look like the next places to widen or clock-inject.
+
+### Simulator walks (build 37): targeted run
+
+This run is targeted per the owner's rule: build 37's named walks plus build 36's failures. The Mac was unlocked; I checked before each group.
+
+- **iPad Pro 11"** ran everything.
+- **iPhone 17 Pro** ran everything except `test40`, `test41`, `test59` and `test71`, which are iPad-only.
+- The first live-sync pass was invalid and has been rerun. `test19`'s plan ("Show Mission Control") leaves Mission Control open, so the next walks' typing went nowhere. The QA script now presses Escape before each Mac group.
+
+| Walk | iPad | iPhone | Read |
+|---|---|---|---|
+| `test05`, `test09`, `test12`, `test35`, `test49` (Settings) | pass | pass | Fixed by the new `ph.header.*` IDs. |
+| `test22` Type panel fills its space, `test53` | pass | pass | |
+| `test41` Mac pill, `test71` panel swipe | pass | n/a | |
+| `test40` edge handles, `test59` sidebar handle | **fail** | n/a | iPad landscape: the left handle still doesn't open the Macs sidebar ("The left handle stayed with the sidebar open"). |
+| `test69` header menu items | **fail** | pass | iPad landscape: `ph.header.more` at (790, 38, 44×44) is there but not hittable. |
+| `test70` Ask field stays in view | pass | **fail** | iPhone portrait: "Ask didn't open". This is probably the tab-bar problem below. |
+| `test37`, `test58` More | **fail** | **fail** | "Search didn't filter" on both devices, portrait and landscape. iPhone also has More not hittable: portrait (325, 658) in `test37`, and "without scrolling" at x 731 in `test58` landscape. |
+| `test57` tab bar, `test47` Now page, `test16` picture pointer | n/a | **fail** | Every `ph.tab.*` is still "there but not hittable" in portrait and landscape. Unchanged from build 36. |
+| `test04`, `test19`, `test46`, `test61` | pass | pass | `test04`, `test19` and `test46` are fixed on the iPad. |
+| `test28` type on the Mac | **pass** | **pass** | Mac → iPad sync is fixed. The marker "typed on the Mac" showed in the Live field on both devices. |
+| `test29` Tab accept | pass | **fail** | iPhone: "The typed text never settled to SYNC (Typing blind: the Mac's text isn't shown)", and the Tab wasn't in the field. It passed on the iPad, so it may be flaky. Recheck next build. |
+| `test30` edit from the iPad | **fail** | **pass** | Bug B is fixed on the iPhone. On the iPad, a tap at the Live field's start doesn't move the caret. "pixel hand" landed where the opening tap left it, giving `Pixel Hand QA scratch: Xtyping from pixel handthe UI walk…` instead of the expected `Xpixel handPixel Hand QA scratch: typing from the UI walk…`. |
+| `test66` wrapped first-line tap | **fail** | **pass** | iPad: the same tap-at-start problem. "X" landed at the Mac's caret near the end instead of at the document's start. |
+| `test31` secure entry | pass | pass | The hidden-answer dialog gave up empty, as expected, because the walk clears it. |
+
+Findings:
+
+1. **Mac → iPad live sync is fixed** (`test28`, both devices).
+2. **Bug B is fixed on the iPhone but not on the iPad.** The iPad's tap at the Live field's start doesn't reposition the caret. Both `test30` and `test66` type at the old caret position.
+3. **The iPhone tab bar is still not hittable for XCTest.** This blocks `test57`, `test47` and `test16`, and probably `test70`.
+4. **More's search doesn't filter on either device** (`test37`, `test58`).
+5. **On iPad landscape, the left handle and `ph.header.more` don't work** (`test40`, `test59`, `test69`).
+6. **QA note:** `test19` leaves Mission Control open. Any Mac walk run after it must close Mission Control first.
+
+Not run: the visual guide pass and performance Part B. Both are still owed and need the owner's OK.
+
+Status: TESTED (build 37) — live sync fixed; bug B fixed on iPhone, still open on iPad; iPhone tab bar and More search still failing
