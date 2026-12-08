@@ -281,6 +281,7 @@ struct ShellHeader: View {
         .accessibilityValue(settings.defaultCapture.label)
         .accessibilityHint("Captures \(settings.defaultCapture.label.lowercased()). Touch and hold for full screen, window, region or text.")
         .accessibilityIdentifier("ph.header.capture")
+        .help("Capture: tap for \(settings.defaultCapture.label.lowercased()), touch and hold for more") // VG-020
         .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.standard / 2)
         .requiresPro(.capture, badge: .circle(.bottomTrailing))
     }

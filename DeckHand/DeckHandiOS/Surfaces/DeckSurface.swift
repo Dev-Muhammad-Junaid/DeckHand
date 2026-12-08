@@ -279,6 +279,7 @@ struct DeckSurface: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel(isPinned ? "Unpin page" : "Pin page")
         .accessibilityIdentifier("ph.deck.pin")
+        .help(isPinned ? "Unpin page" : "Pin page") // VG-020
         .accessibilityHint("A pinned page stays when the app in front changes")
     }
 
@@ -480,6 +481,7 @@ struct DeckSurface: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel("Page options")
         .accessibilityIdentifier("ph.deck.pageMenu")
+        .help("Page options") // VG-020
     }
 
     // MARK: Pages
@@ -807,6 +809,7 @@ struct DeckSurface: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel("Mac keys")
         .accessibilityIdentifier("ph.deck.macMenu")
+        .help("Mac keys") // VG-020
     }
 
     private func runMacKey(_ key: PixelHandCore.DeckKey) {

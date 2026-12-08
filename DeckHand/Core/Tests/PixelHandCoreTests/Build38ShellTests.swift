@@ -169,3 +169,34 @@ struct ColumnCollapseButtonTests {
         #expect(EdgeHandlePlan.columnShowsCollapseButton(form: .columns, column: column))
     }
 }
+
+@Suite("The screen tile and the pad's click strip (build 37, VG-031, VG-028)")
+struct Build38SurfaceChromeTests {
+    @Test("The tile's home is under the Deck's Now | Pages switch, which it keeps clear of")
+    func tileUnderTabs() {
+        let bounds = MirrorRect(x: 0, y: 0, width: 402, height: 600)
+        let tabs = MirrorRect(x: 16, y: 0, width: 370, height: 44)
+        let plan = MirrorTilePlacement.surfacePlan(bounds: bounds, deckTabs: tabs)
+        #expect(plan.keepOut.contains(tabs))
+        #expect(plan.anchor?.y == 44)
+    }
+
+    @Test("Under the lower of the switch and the page header")
+    func tileUnderLowest() {
+        let bounds = MirrorRect(x: 0, y: 0, width: 402, height: 600)
+        let tabs = MirrorRect(x: 16, y: 0, width: 370, height: 44)
+        let header = MirrorRect(x: 16, y: 52, width: 370, height: 44)
+        let plan = MirrorTilePlacement.surfacePlan(bounds: bounds, deckHeader: header, deckTabs: tabs)
+        #expect(plan.anchor?.y == 96)
+    }
+
+    @Test("A pane Split sized for the strip keeps it, inset included")
+    func stripInLandscape() {
+        // iPad landscape: Split gives the pad 240 pt; the surface measured
+        // 232 inside its 8 pt inset and dropped the strip.
+        #expect(!PointerSurfaceLayout.showsClickStrip(enabled: true, padHeight: 232))
+        #expect(PointerSurfaceLayout.showsClickStrip(enabled: true, paneHeight: 232, bottomInset: 8))
+        #expect(PaneSplit.minimumPadHeight <= 232 + 8)
+        #expect(!PointerSurfaceLayout.showsClickStrip(enabled: false, paneHeight: 600, bottomInset: 8))
+    }
+}

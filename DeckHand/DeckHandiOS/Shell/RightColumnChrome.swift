@@ -19,10 +19,10 @@ import SwiftUI
 
 /// Now · Pages · Ask (`08-Deck-Rethink.md` §7: Now and Pages both show
 /// the column's Deck mode, Pages being the Deck as it was), then the
-/// collapse button where the arrangement allows it (portrait). In
-/// landscape (`swipeCloses`) the row has no button: swiping it toward the
-/// trailing edge collapses the column, and VoiceOver gets "Hide the
-/// column" on each segment (layout A). The segments' capsule keeps the old
+/// collapse button wherever the column can collapse (build 38, VG-029:
+/// landscape too). In landscape (`swipeCloses`) swiping the row toward
+/// the trailing edge also collapses the column, and VoiceOver gets "Hide
+/// the column" on each segment (layout A). The segments' capsule keeps the old
 /// `ph.column.deck` ID as a container, so tapping it lands on Pages.
 struct RightColumnSwitch: View {
     @Binding var mode: RightColumnMode
@@ -151,6 +151,8 @@ struct EdgeHandle: View {
                 }
         )
         .phosphorFocusable(cornerRadius: CGFloat(EdgeHandlePlan.barWidth) / 2)
+        // VG-029: the thin bar names itself on hover.
+        .help(EdgeHandlePlan.label(side))
         .accessibilityLabel(EdgeHandlePlan.label(side))
         .accessibilityIdentifier(EdgeHandlePlan.identifier(side))
     }
@@ -260,6 +262,7 @@ struct ShowColumnCircleButton: View {
         .accessibilityLabel(mode == .ask ? "Show Ask" : "Show the deck")
         .accessibilityHint("Opens the column beside the pad")
         .accessibilityIdentifier("ph.column.expand")
+        .help(mode == .ask ? "Show Ask" : "Show the deck") // VG-020
     }
 }
 

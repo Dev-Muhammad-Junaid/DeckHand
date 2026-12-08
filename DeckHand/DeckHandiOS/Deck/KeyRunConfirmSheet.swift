@@ -44,9 +44,15 @@ struct KeyRunConfirmSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(PixelHandTheme.raised.ignoresSafeArea())
         .presentationBackground(PixelHandTheme.raised)
-        .presentationDetents(typeSize.typeBand == .standard ? [.height(250), .medium] : [.large])
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("ph.deck.confirm")
+    }
+
+    /// Small at standard sizes; large at accessibility sizes, so nothing
+    /// is cut.
+    private var detents: Set<PresentationDetent> {
+        typeSize.typeBand == .standard ? [.height(250), .medium] : [.large]
     }
 
     /// Cancel, then Run: side by side, or stacked when the words don't fit.

@@ -57,7 +57,8 @@ struct MacsSidebar: View {
                         Button {
                             pick(listing)
                         } label: {
-                            CompactMacCard(listing: listing, activeSubtitle: currentSubtitle)
+                            // VG-056: one Mac gets its whole name, on two lines.
+                            CompactMacCard(listing: listing, activeSubtitle: currentSubtitle, nameLines: switcher.listings.count == 1 ? 2 : 1)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableButtonStyle())
@@ -67,6 +68,32 @@ struct MacsSidebar: View {
                         // VoiceOver's "Hide the Macs sidebar" lives on each
                         // card, not on the sidebar (see `edgeSwipeOut` below).
                         .accessibilityAction(named: Text(EdgeHandlePlan.closeActionName(.leading)), onCollapse)
+                    }
+
+                    // VG-056: with one Mac the sidebar offers the next one.
+                    // (Not "Add another Mac": the walks read that as My Macs.)
+                    if switcher.listings.count == 1 {
+                        Button {
+                            guard !swipeGuard.suppressesTap(at: Date().timeIntervalSinceReferenceDate) else { return }
+                            onOpenMacs()
+                        } label: {
+                            HStack(spacing: PixelHandTheme.Space.sm) {
+                                PHGlyph(glyph: PixelGlyphs.add, pitch: PixelPitch.chip)
+                                    .foregroundStyle(PixelHandTheme.accent)
+                                    .accessibilityHidden(true)
+                                Text("Pair another Mac")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(PixelHandTheme.accent)
+                                    .lineLimit(2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(.horizontal, PixelHandTheme.Space.xs + 2)
+                            .frame(maxWidth: .infinity, minHeight: PixelHandTheme.ControlHeight.hit, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.chip)
+                        .accessibilityIdentifier("ph.sidebar.addMac")
                     }
 
                     if let notice = switcher.notice {
@@ -129,6 +156,9 @@ struct MacsSidebar: View {
 struct CompactMacCard: View {
     let listing: MacListing
     var activeSubtitle: String?
+    /// The name's lines at the standard band (2 when it's the only Mac,
+    /// VG-056).
+    var nameLines = 1
 
     @Environment(\.entitlements) private var entitlements
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -187,8 +217,9 @@ struct CompactMacCard: View {
                 Text(listing.name)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PixelHandTheme.ink)
-                    .lineLimit(1)
+                    .lineLimit(nameLines)
                     .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: nameLines > 1)
                 Text(statusLine)
                     .font(.caption)
                     .foregroundStyle(statusColor)
@@ -307,6 +338,7 @@ struct AskShortcutButton: View {
         .accessibilityHint("Type what you want \(macName) to do. Command K.")
         .accessibilityAddTraits(state.isSelected ? .isSelected : [])
         .accessibilityIdentifier("ph.ask")
+        .help("Ask your Mac") // VG-020
         .accessibilityShowsLargeContentViewer {
             Label { Text(HeaderAskButton.tooltip) } icon: { PHGlyph(glyph: PixelGlyphs.ask, pitch: PixelPitch.tabBar) }
         }
@@ -334,6 +366,7 @@ struct AskCircleButton: View {
         .accessibilityLabel("Ask")
         .accessibilityHint("Type what you want your Mac to do")
         .accessibilityIdentifier("ph.ask")
+        .help("Ask your Mac") // VG-020
         .accessibilityShowsLargeContentViewer {
             Label { Text("Ask") } icon: { PHGlyph(glyph: PixelGlyphs.ask, pitch: PixelPitch.tabBar) }
         }

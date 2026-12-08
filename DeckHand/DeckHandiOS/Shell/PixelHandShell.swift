@@ -38,7 +38,8 @@
 //  Panels fade; nothing slides in.
 //
 //  Layout A + C (`08-Deck-Rethink.md` §8): on iPad landscape the header has
-//  no sidebar or column buttons. A thin edge handle on each side opens the
+//  no sidebar or column buttons (the open column has its own collapse
+//  button again, build 38 VG-029). A thin edge handle on each side opens the
 //  hidden panel (tap or swipe in), and swiping the open panel back out
 //  closes it (`EdgeHandle`, `EdgeHandlePlan`). Tapping the Mac pill opens
 //  the Macs sidebar (`MacPillTap`). Portrait, iPhone and narrow Stage
@@ -1221,7 +1222,8 @@ struct PixelHandShell: View {
         // the inset still applies.
         let _ = columns
         if inColumn {
-            DeckTabContent(session: session, sender: sender, tab: deckTab.wrappedValue)
+            // VG-014: Now's empty state opens Pages here too.
+            DeckTabContent(session: session, sender: sender, tab: deckTab.wrappedValue, onOpenPages: { deckTab.wrappedValue = .pages })
                 .padding(.horizontal, inset)
         } else {
             DeckTabbedSurface(session: session, sender: sender, tab: deckTab)

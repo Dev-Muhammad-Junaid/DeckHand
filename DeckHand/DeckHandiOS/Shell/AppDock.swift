@@ -120,6 +120,7 @@ struct AppDock: View {
                 .accessibilityLabel("Find an app")
                 .accessibilityHint("Searches the Mac's apps and opens one.")
                 .accessibilityIdentifier("ph.dock.search")
+                .help("Find an app") // VG-020
             }
 
             Rectangle()
@@ -141,6 +142,7 @@ struct AppDock: View {
             .accessibilityLabel(isKeyboardShown ? "Hide keyboard" : "Show keyboard")
             .accessibilityAddTraits(isKeyboardShown ? .isSelected : [])
             .accessibilityIdentifier("ph.dock.keyboard")
+            .help(isKeyboardShown ? "Hide keyboard" : "Show keyboard") // VG-020
             .padding(.trailing, PixelHandTheme.Space.xs)
         }
         .frame(height: PixelHandTheme.ControlHeight.dock)
