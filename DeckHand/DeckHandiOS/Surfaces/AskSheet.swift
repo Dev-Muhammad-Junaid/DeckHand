@@ -83,17 +83,22 @@ private struct AskTitle: View {
     }
 }
 
-/// "On device" while Apple Intelligence plans.
+/// "Plans on this iPad" while Apple Intelligence plans: a plain status
+/// line in the status strip's style, not a capsule that reads as a button
+/// (VG-039, build 37).
 private struct OnDevicePill: View {
+    private var device: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+    }
+
     var body: some View {
-        Text("On device")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(PixelHandTheme.ink2)
+        Text("Plans on this \(device)")
+            .font(.caption)
+            .foregroundStyle(PixelHandTheme.ink3)
             .lineLimit(1)
-            .padding(.horizontal, PixelHandTheme.Space.sm)
-            .padding(.vertical, PixelHandTheme.Space.xs)
-            .background(PixelHandTheme.fill, in: Capsule())
-            .accessibilityLabel("Plans on this device with Apple Intelligence")
+            .minimumScaleFactor(0.8)
+            .accessibilityLabel("Plans on this \(device) with Apple Intelligence")
+            .accessibilityIdentifier("ph.ask.onDevice")
     }
 }
 
@@ -177,6 +182,10 @@ struct AskPanel: View {
                     OnDevicePill()
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
+                // VG-009 (build 37): the field stays at the top and the
+                // palette's results open under it, so Return's row is right
+                // below what's typed and the field never jumps.
+                field
                 if showsPalette {
                     PaletteResultsList(
                         query: model.request,
@@ -188,7 +197,6 @@ struct AskPanel: View {
                         }
                     )
                 }
-                field
                 if isUnlocked {
                     if let lock = session.macLockState.bannerText(macName: macName) {
                         banner(lock, tint: PixelHandTheme.warningTint)
@@ -197,7 +205,12 @@ struct AskPanel: View {
                 }
             }
             .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // VG-004 (build 37): the plan's buttons are pinned under the steps,
+        // which scroll above them, so Run and Save as key are never cut by
+        // the column's bottom edge.
+        .safeAreaInset(edge: .bottom, spacing: 0) { pinnedActions }
         // VQ-104: room to scroll the last row above the keyboard in the
         // column (the sheet gets it from the system, and this is 0 there).
         .contentMargins(.bottom, keyboardInset, for: .scrollContent)
@@ -377,6 +390,9 @@ struct AskPanel: View {
     private func runPalette(_ item: PaletteItem) {
         guard let sender = session.sender else { return }
         isFieldFocused = false
+        // VG-008 (build 37): the result's text leaves the field once it
+        // runs, so the next request doesn't join it ("go to apple.comnew tab").
+        model.request = ""
         let apps = session.installedApps
         let front = frontAppName
         Task { _ = await palette.run(item, asker: AskMePresenter.shared, sender: sender, apps: apps, frontApp: front) }
@@ -432,6 +448,11 @@ struct AskPanel: View {
     private func planView(_ plan: AskPlan) -> some View {
         VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
             label(planLabel(plan))
+            // VG-008: what was dropped from the request comes first, as a
+            // warning, not a grey line under the buttons.
+            ForEach(Array(plan.warningNotes.enumerated()), id: \.offset) { _, note in
+                warningNote(note)
+            }
             VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                 if plan.steps.isEmpty {
                     Text("No steps. Try saying it another way, or add a step.")
@@ -444,24 +465,22 @@ struct AskPanel: View {
                 if isEditing { addStepMenu }
                 if let name = model.flow.namingName {
                     namingRow(name)
-                } else {
-                    actions(plan)
                 }
             }
             .padding(PixelHandTheme.Space.md)
             .background(PixelHandTheme.elevated, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
 
-            ForEach(Array(plan.notes.enumerated()), id: \.offset) { _, note in
+            ForEach(Array(plan.infoNotes.enumerated()), id: \.offset) { _, note in
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(PixelHandTheme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if case .result = model.flow.stage, let outcome = model.outcome {
-                banner(outcome.message(macName: macName), tint: outcomeTint(outcome))
+                banner(outcomeMessage(outcome, plan: plan), tint: outcomeTint(outcome))
                     .accessibilityIdentifier("ph.ask.result")
             } else if case let .naming(_, back) = model.flow.stage, case .result = back, let outcome = model.outcome {
-                banner(outcome.message(macName: macName), tint: outcomeTint(outcome))
+                banner(outcomeMessage(outcome, plan: plan), tint: outcomeTint(outcome))
                     .accessibilityIdentifier("ph.ask.result")
             }
             if let note = model.flow.note {
@@ -485,7 +504,6 @@ struct AskPanel: View {
 
     private func stepRow(index: Int, step: AskStep, plan: AskPlan) -> some View {
         let invalid = plan.issues.contains { $0.stepIndex == index }
-        let needsConfirm = AskSafety.reason(for: step) != nil
         return HStack(spacing: PixelHandTheme.Space.sm) {
             stepNumber(index)
             VStack(alignment: .leading, spacing: 2) {
@@ -501,11 +519,15 @@ struct AskPanel: View {
                         .foregroundStyle(invalid ? PixelHandTheme.danger : PixelHandTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if needsConfirm, !isEditing {
-                    Text("Asks first")
+                // VG-007: only the step that stops to ask says so.
+                if !isEditing, let caption = AskStepCaption.caption(at: index, in: plan) {
+                    Text(caption)
                         .font(.caption2)
                         .foregroundStyle(PixelHandTheme.ink3)
                 }
+                // VG-004 (AX sizes): the chord goes under the label so the
+                // row keeps to the column's width.
+                if typeSize.isAccessibilitySize, !isEditing { chordBadge(step) }
                 // OT-8: a step that runs but can't be kept on a key says
                 // why here, next to it, not as a dead end after Save.
                 if !invalid, let reason = AskPlanValidation.saveReason(for: step) {
@@ -517,11 +539,7 @@ struct AskPanel: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let chord = step.chord {
-                PHKbd(text: ChordText.glyphs(chord))
-            } else if case .action(.menuCommand) = step {
-                kbdLabel("menu")
-            }
+            if !typeSize.isAccessibilitySize || isEditing { chordBadge(step) }
             if isEditing {
                 Button { model.edit { $0.move(from: index, by: -1) } } label: { Image(systemName: "chevron.up") }
                     .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
@@ -563,6 +581,15 @@ struct AskPanel: View {
             .background(isCurrent ? PixelHandTheme.accent : PixelHandTheme.fill, in: Circle())
     }
 
+    @ViewBuilder
+    private func chordBadge(_ step: AskStep) -> some View {
+        if let chord = step.chord {
+            PHKbd(text: ChordText.glyphs(chord))
+        } else if case .action(.menuCommand) = step {
+            kbdLabel("menu")
+        }
+    }
+
     private func kbdLabel(_ text: String) -> some View {
         PHKbd(text: text, monospaced: false)
     }
@@ -599,31 +626,52 @@ struct AskPanel: View {
 
     private var isEditing: Bool { model.flow.isEditing }
 
-    /// The stage's buttons (Core's `AskFlow.actions`): the first is the
-    /// primary, the rest secondary; New request sits at the trailing end.
+    /// The plan's buttons, pinned at the bottom of Ask (VG-004) while a
+    /// plan shows and Save as key isn't being named.
+    @ViewBuilder
+    private var pinnedActions: some View {
+        if isUnlocked, model.flow.showsPlan, model.flow.namingName == nil, let plan = model.plan {
+            actions(plan)
+                .padding(.horizontal, padding)
+                .padding(.vertical, PixelHandTheme.Space.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(PixelHandTheme.canvas)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(PixelHandTheme.hairline).frame(height: 1)
+                }
+        }
+    }
+
+    /// The stage's buttons in Core's fixed order (`AskFlow.actions`); only
+    /// `AskFlow.primaryAction` is filled (VG-005). One row when it fits,
+    /// two rows in the narrow column, one per row at AX sizes (VG-004).
     private func actions(_ plan: AskPlan) -> some View {
         let actions = model.flow.actions
+        let primary = model.flow.primaryAction(droppedPart: plan.droppedPart)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: PixelHandTheme.Space.sm) {
-                actionButtons(actions, plan: plan)
+                actionButtons(actions, primary: primary, plan: plan)
             }
             // The narrow column: two rows.
             VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                 HStack(spacing: PixelHandTheme.Space.sm) {
-                    actionButtons(Array(actions.prefix(2)), plan: plan)
+                    actionButtons(Array(actions.prefix(2)), primary: primary, plan: plan)
                 }
                 HStack(spacing: PixelHandTheme.Space.sm) {
-                    actionButtons(Array(actions.dropFirst(2)), plan: plan)
+                    actionButtons(Array(actions.dropFirst(2)), primary: primary, plan: plan)
                 }
             }
+            // AX sizes: stacked, full width.
+            VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
+                actionButtons(actions, primary: primary, plan: plan, fullWidth: true)
+            }
         }
-        .padding(.top, PixelHandTheme.Space.xs)
     }
 
     @ViewBuilder
-    private func actionButtons(_ actions: [AskFlow.Action], plan: AskPlan) -> some View {
-        ForEach(Array(actions.enumerated()), id: \.element) { index, action in
-            let isPrimary = index == 0 && action != .stop
+    private func actionButtons(_ actions: [AskFlow.Action], primary: AskFlow.Action?, plan: AskPlan, fullWidth: Bool = false) -> some View {
+        ForEach(actions, id: \.self) { action in
+            let isPrimary = action == primary
             Button {
                 perform(action)
             } label: {
@@ -633,7 +681,7 @@ struct AskPanel: View {
                     Text(action.title)
                 }
             }
-            .buttonStyle(.ph(isPrimary ? .primary : .secondary, size: .small))
+            .buttonStyle(.ph(isPrimary ? .primary : .secondary, size: .small, fullWidth: fullWidth))
             .disabled(!isEnabled(action, plan: plan))
             .accessibilityHint(action == .run || action == .runAgain ? (isMacLocked ? "\(macName) is locked" : "") : "")
             .accessibilityIdentifier(action.accessibilityID)
@@ -780,6 +828,32 @@ struct AskPanel: View {
             .padding(PixelHandTheme.Space.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(tint, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous))
+    }
+
+    /// VG-006: a run that finished names what ran.
+    private func outcomeMessage(_ outcome: AskModel.RunOutcome, plan: AskPlan) -> String {
+        if case .done = outcome {
+            return AskRunSummary.done(plan: plan, macName: macName) { catalog.name(for: $0) }
+        }
+        return outcome.message(macName: macName)
+    }
+
+    private func warningNote(_ note: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: PixelHandTheme.Space.sm) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(PixelHandTheme.warning)
+                .accessibilityHidden(true)
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(PixelHandTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(PixelHandTheme.Space.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PixelHandTheme.warningTint, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.chip, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("ph.ask.warning")
     }
 
     private func outcomeTint(_ outcome: AskModel.RunOutcome) -> Color {

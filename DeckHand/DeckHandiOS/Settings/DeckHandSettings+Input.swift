@@ -53,9 +53,9 @@ enum HapticStrength: String, CaseIterable, Identifiable, Codable {
 /// Settings copy for typing, drags, gestures, Pencil hover and the
 /// clipboard (iOS interaction lane).
 enum TrackpadInputCopy {
-    static let gesturesCaption = "Three fingers: up for Mission Control, down for App Exposé, sideways for Spaces."
+    static let gesturesCaption = GestureCopy.threeFingerSettings
     static let clickStripCaption = "Click and Right-click along the bottom of the trackpad."
     static let pencilCaption = "Hover the Pencil over the trackpad to aim, then tap to click."
-    static let dragFooter = "To drag, rest a finger until it buzzes, then move; put a second finger down to lock the drag, and tap to drop."
+    static let dragFooter = GestureCopy.dragSettings
     static let clipboardFooter = "Text you copy on the Mac is ready to paste here, never while it’s locked and never marked passwords. Pixel Hand reads this device’s clipboard only when you tap Paste to Mac."
 }

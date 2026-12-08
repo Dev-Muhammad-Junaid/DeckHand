@@ -86,7 +86,8 @@ final class PixelHandUITests: XCTestCase {
         launch(onboarded: false)
         sleep(1)
         snap("welcome-landscape")
-        for _ in 0..<5 {
+        // Six pages since build 38 (VG-024 added "Buttons, Ask and typing").
+        for _ in 0..<6 {
             let next = element("ph.onboarding.continue")
             guard next.waitForExistence(timeout: 4) else { break }
             if next.label == "Find my Mac" { break }

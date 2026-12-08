@@ -48,9 +48,18 @@ struct AskMeSheet: View {
                             .foregroundStyle(PixelHandTheme.ink3)
                     }
                 }
+                // VG-040 (build 37): the same rounded field as Ask's, not a
+                // stock thin-bordered rectangle.
                 TextField("Answer", text: Binding(get: { state.answer }, set: { state.answer = $0 }))
-                    .textFieldStyle(.roundedBorder)
                     .font(.body)
+                    .foregroundStyle(PixelHandTheme.ink)
+                    .padding(.horizontal, PixelHandTheme.Space.lg)
+                    .frame(minHeight: PixelHandTheme.ControlHeight.primary)
+                    .background(PixelHandTheme.raised, in: RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
+                            .strokeBorder(PixelHandTheme.hairline)
+                    )
                     .focused($isFocused)
                     .submitLabel(state.isLast ? .go : .next)
                     .onSubmit(primary)
@@ -141,7 +150,12 @@ final class AskMePresenter: ActionQuestionAsking {
             host = controller
             controller.modalPresentationStyle = .formSheet
             if let sheetController = controller.sheetPresentationController {
-                sheetController.detents = [.medium(), .large()]
+                // VG-040: sized to its content (question, field, footnote,
+                // buttons), not a half-empty medium sheet; large for AX sizes.
+                let fitted = UISheetPresentationController.Detent.custom(identifier: .init("ph.askme.fitted")) { context in
+                    min(340, context.maximumDetentValue)
+                }
+                sheetController.detents = [fitted, .large()]
                 sheetController.prefersGrabberVisible = true
             }
             let watcher = DismissWatcher { [weak self] in

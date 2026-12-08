@@ -16,7 +16,9 @@ struct SettingsMultiMacSection: View {
             SettingsToggle(
                 "Swipe between Macs",
                 glyph: PixelGlyphs.spaceRight,
-                subtitle: "Three fingers left or right switch Macs. Off, they switch Spaces.",
+                // VG-019: the switch only acts with two or more Macs in
+                // reach (`MacRoster.swipeSwitchesMacs`), and says so.
+                subtitle: GestureCopy.swipeBetweenMacs,
                 isOn: $settings.swipeBetweenMacs
             )
             SettingsToggle(

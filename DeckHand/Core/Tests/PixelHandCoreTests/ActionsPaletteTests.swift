@@ -384,14 +384,15 @@ struct AskDraftActionTests {
         #expect(!plan.isDraft)
     }
 
-    @Test("A draft offers Save as key first")
+    @Test("A draft makes Save as key the primary, in the same button order")
     func flow() {
         var flow = AskFlow()
         flow.apply(.submit("make a key that …"))
         flow.apply(.planReady)
-        #expect(flow.actions.first == .run)
+        #expect(flow.primaryAction() == .run)
         flow.isDraft = true
-        #expect(flow.actions.first == .saveAsKey)
+        #expect(flow.primaryAction() == .saveAsKey)
+        #expect(flow.actions == [.run, .saveAsKey, .edit, .newRequest])
     }
 }
 

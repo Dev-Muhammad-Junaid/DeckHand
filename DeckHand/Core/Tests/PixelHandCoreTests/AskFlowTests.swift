@@ -23,11 +23,12 @@ struct AskFlowTests {
         return flow
     }
 
-    @Test("Ask → plan → run → result offers New request, Run again, Save as key and Edit")
+    @Test("Ask → plan → run → result offers Run again, Save as key, Edit and New request, New request filled")
     func afterRun() {
         let flow = ranOnce()
         #expect(flow.stage == .result(succeeded: true))
-        #expect(flow.actions == [.newRequest, .runAgain, .saveAsKey, .edit])
+        #expect(flow.actions == [.runAgain, .saveAsKey, .edit, .newRequest])
+        #expect(flow.primaryAction() == .newRequest)
         #expect(flow.canSubmitRequest)
         #expect(flow.showsPlan)
     }
