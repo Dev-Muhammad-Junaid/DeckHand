@@ -3562,4 +3562,77 @@ Findings:
 
 Not run: the visual guide pass and performance Part B. Both are still owed and need the owner's OK.
 
-Status: TESTED (build 37) — live sync fixed; bug B fixed on iPhone, still open on iPad; iPhone tab bar and More search still failing
+## Performance (build 37), Part B — 2026-12-08
+
+**Setup.**
+- Builds: the Mac app installed in `/Applications` and the iPad Pro 11" (M5) simulator app, both build 37 Debug builds.
+- Link: loopback between the simulator and the Mac. There is no Wi-Fi hop, so latencies are the apps' own share. The Wi-Fi budgets still need the real iPad.
+- **Signposts:**
+  - iPad side: `log stream --signpost` in the simulator.
+  - Mac side: `xctrace record --template Logging --attach` on the Mac app. `PointsOfInterest` signposts only fire while a tracer is attached, so a plain `log stream` on the Mac records nothing.
+  - The simulator and the Mac share one clock. Cross-device intervals pair the iPad's send with the Mac's post, in order. Trace alignment is good to about ±1 ms.
+- **CPU:** each process's CPU time, sampled every second, as the change per second.
+- **Memory:** `footprint`, not RSS. The simulator's RSS counts shared system libraries: 341 MB RSS against a 43 MB footprint.
+- **Leaks:** `leaks`.
+- **Load:** walks drove the app (`test04`, `test27`, `test51`, `test29`, `test30`, `test06`, `test14`, `test16`, `test61`, plus the visual-guide tour).
+
+| What | Budget | Measured | Verdict |
+| --- | --- | --- | --- |
+| key press → Mac event | ≤ 30 ms p95 (Wi-Fi) | p50 0.2 ms, p95 2.8 ms, max 26.6 ms (n 45, loopback) | Meets on loopback. Wi-Fi not measured. |
+| pointer move → Mac event | ≤ 20 ms p95 | p50 ≈ 0 ms, p95 10.3 ms, max 21.5 ms (n 29, loopback). The iPad flushes pointer moves at 60 Hz. | Meets on loopback. |
+| live-sync edit round trip | ≤ 120 ms p95 | `liveSync.roundTrip` p50 84–108 ms, p95 114–137 ms (n 12 over three runs). The Mac's `liveSync.apply` alone is p50 90 ms, p95 106 ms. | **Over (P2).** Almost all of it is the Mac's type-then-read-back. |
+| mirror glass-to-glass | ≤ 120 ms p95 at ≥ 30 fps | capture → display p50 14–19 ms, p95 75 ms, max 245–955 ms. Encode p95 11–22 ms, send p95 0.9 ms, decode p95 2.9–6.8 ms (JPEG). | Latency meets, but **only 15 fps was delivered** (capture interval 67 ms). The iPad asked for 15 fps, from its frame-rate setting or the "away" quality policy. **P2:** check the default and recheck at 30 fps on the real iPad. |
+| Mac idle CPU, nothing connected | < 1 % | 0.15–0.22 %; about 1 idle wake-up per 10 s | Meets. |
+| Mac CPU, connected, mirror off | < 5 % | 0.26 % (60 s connected idle) | Meets. |
+| Mac CPU, mirror on | < 25 % of one core | average 12.3 %, max 23 % across the mirror walks (at 15 fps) | Meets at 15 fps. 30 fps not measured. |
+| iPad CPU, Pointer surface idle | < 3 % | 2.86 % (simulator, Debug) | Meets, narrowly. Recheck on the device. |
+| iPad memory with the mirror | < 250 MB | footprint peak 158 MB across the whole visual-guide tour, mirror included | Meets. |
+| cold launch to interactive | < 1.5 s | `launch.firstInteractive` (from `App.init`) p50 727–949 ms, p95 888–1333 ms, max 1.64 s while walks loaded the Mac. Pre-main time is not included. | Meets at p50. The p95 is close; needs the App Launch template on the device. |
+| reconnect after a Wi-Fi blip | < 2 s | Not measured: a blip needs the real iPad. A first `connect` is p50 168–177 ms, p95 200–316 ms. | Not measured. |
+| no leaks over 10 minutes | — | Mac: 0 leaks after more than 1 h of walks. iPad: 0 leaks after launch, connect and 60 s idle. | Meets. The iPad was not checked after 10 minutes of use. |
+
+**Hot spots seen in the traces:**
+- `message.handle` on the Mac is p95 1.3 ms, but has 118 ms and 21 ms outliers. These are probably live-sync edits handled inline.
+- `mirror.encode` p95 reached 22 ms while walks loaded the Mac.
+- The mirror's send-to-display tail (max 945 ms) came while XCUITest relaunched the app.
+
+**New P2s:**
+1. **Live-sync round trip over budget:** p95 about 130 ms against 120 ms. The Mac's apply step is about 90 ms of it.
+2. **The mirror runs at 15 fps:** find out why the iPad requests 15 fps here (the default frame-rate setting, or the away policy on loopback).
+
+**Still owed (needs the real iPad on Wi-Fi):**
+- key and pointer latency over Wi-Fi;
+- mirror glass-to-glass at 30 fps;
+- reconnect after a blip;
+- Energy Log;
+- cold launch with pre-main time;
+- 10 minutes of use with Leaks.
+
+## Visual guide (build 37) — 2026-12-08
+
+`VISUAL-GUIDE-build37.md` has **57 findings: 3 P1, 35 P2, 19 P3**, a feature reachability matrix and the coverage gaps. The gallery is at https://claude.ai/artifact/BTV9CC7WjdqhTCWZ6u41WV (private).
+- It shows only the screens that can't contain the Mac's screen. Vision-based blurring missed the mirror in about a third of the connected shots, so those weren't published.
+- The full set of 339 shots stays on the build Mac in `~/Developer/DeckHand-review-notes/visual-qa/build37/`.
+
+**Coverage:**
+- iPad Pro 11": light (24 walks), and dark at AX3 (12).
+- iPhone 17 Pro: light (12), and dark at AX3 (5).
+- iPad Pro 13", iPhone 17e and iPad mini: onboarding and the picker only. These simulators are unpaired; the iPad mini lost its pairing.
+
+**Fix first:**
+1. **VG-003 (iPhone tab bar):** the tab bar's glass capsule is drawn over the Pointer, Screen and Deck buttons. It washes their labels out and is very likely the cause of the long-running "tab not hittable" walk failures (`test57`, `test47`, `test16`, `test70`).
+2. **VG-001 (onboarding buttons):** they aren't pinned above the bottom edge. At AX3 on iPad and iPhone, Continue sits under the home indicator; the iPad AX3 walk never got past page 2. The iPhone 17e in landscape has the same problem at the default text size.
+3. **VG-002 (AX3 trackpad hint on iPhone):** in landscape its "Got it" is off-screen.
+4. **VG-004 (Ask's action row):** Run and Save as key are cut in half in iPad portrait.
+5. **VG-020 and VG-024 (discoverability):** controls are glyph-only, and onboarding never introduces the Deck, Ask, the Type panel or Send.
+
+**Also seen in the walks:** at AX3, the header's More menu doesn't show Settings on screen (`test04`, `test09` and `test12` fail on that), and More is the only way to Settings.
+
+Not covered:
+- the Mac app's own UI (screen capture would need a screen-recording permission the owner hasn't granted);
+- Split View and a small Stage Manager window;
+- a hardware keyboard and Reduce Motion;
+- widgets, Control Center, Shortcuts and the Lock Screen;
+- multiple Macs.
+
+Status: TESTED (build 37) — visual guide done (57 findings, 3 P1); perf Part B on the simulator: live-sync round trip and mirror fps over budget; Wi-Fi measurements need the real iPad
