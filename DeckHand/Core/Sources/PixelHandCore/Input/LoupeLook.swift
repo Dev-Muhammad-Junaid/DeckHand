@@ -97,6 +97,15 @@ public enum LoupeLook {
     /// `rect` kept inside 0…1 (shrunk to fit first).
     static func inside(_ rect: LoupeRect) -> LoupeRect {
         var r = rect
+        // VG-049 (build 37): a crop wider or taller than the display
+        // shrinks on both axes, keeping the loupe's aspect, so the picture
+        // still fills the loupe; trimming one axis alone left an empty
+        // dark band past the picture's edge after a pan.
+        let over = max(r.width, r.height)
+        if over > 1, over.isFinite {
+            r.width /= over
+            r.height /= over
+        }
         r.width = min(r.width, 1)
         r.height = min(r.height, 1)
         r.x = min(max(0, r.x), 1 - r.width)

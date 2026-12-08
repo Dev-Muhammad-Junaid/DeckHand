@@ -202,6 +202,20 @@ struct AskPanel: View {
                         banner(lock, tint: PixelHandTheme.warningTint)
                     }
                     content
+                } else {
+                    // VG-018 (build 37): the free plan says what Ask is and
+                    // that it's Pro, like the Deck and Screen empty states.
+                    PixelSurface(cornerRadius: PixelHandTheme.Radius.pane) {
+                        PHEmptyState(
+                            glyph: PixelGlyphs.ask,
+                            title: "Ask",
+                            message: "Say what to do on your Mac. Ask plans the steps, and you check them before anything runs.",
+                            primaryTitle: "Try Pro",
+                            primaryAction: {},
+                            primaryRequires: .ai
+                        )
+                    }
+                    .accessibilityIdentifier("ph.ask.locked")
                 }
             }
             .padding(padding)

@@ -31,11 +31,21 @@ struct InboxPanel: View {
             if arriving.isEmpty && center.inbox.items.isEmpty {
                 // Nothing yet: the empty state centred in the panel, both
                 // ways (OT-15: inside a list row it sat high and to one side).
-                PHEmptyState(
-                    glyph: PixelGlyphs.send,
-                    title: "Nothing yet",
-                    message: TransferCopy.emptyInbox
-                )
+                // VG-022 (build 37): drawn for the sheet's light `canvas`,
+                // title in `ink` and message in `ink2` (PHEmptyState is
+                // white-on-navy and vanished here in light mode).
+                VStack(spacing: PixelHandTheme.Space.md) {
+                    PHGlyph(glyph: PixelGlyphs.send, pitch: PixelPitch.emptyState, showsUnlit: true)
+                        .foregroundStyle(PixelHandTheme.accent)
+                        .accessibilityHidden(true)
+                    Text("Nothing yet")
+                        .phText(.displaySmall)
+                        .foregroundStyle(PixelHandTheme.ink)
+                    Text(TransferCopy.emptyInbox)
+                        .font(.subheadline)
+                        .foregroundStyle(PixelHandTheme.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
                 .padding(.horizontal, margin)

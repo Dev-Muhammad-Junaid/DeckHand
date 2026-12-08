@@ -659,7 +659,7 @@ struct TypePanel: View {
             target.guardrail.typed(into: target.frontApp)
             sendKeys(TypeKey.remote(.tab).chord(with: modifiers))
         } label: {
-            KeyCap(legend: .stacked(symbol: "⇥", word: "ACCEPT"), style: .tint)
+            KeyCap(legend: .stacked(symbol: "⇥", word: "Accept"), style: .tint)
         }
         .buttonStyle(ChipPressStyle())
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.kbd)
@@ -701,7 +701,7 @@ struct TypePanel: View {
     private var sendButton: some View {
         let enabled = ComposeSend.canSend(draft: model.draft, withReturn: model.sendsReturn)
         return Button(action: sendDraft) {
-            KeyCap(legend: .dots("SEND"), style: enabled ? .accent : .plain)
+            KeyCap(legend: .dots("Send"), style: enabled ? .accent : .plain)
                 .opacity(enabled ? 1 : 0.5)
         }
         .buttonStyle(ChipPressStyle())
@@ -872,7 +872,7 @@ struct TypePanel: View {
         guard joystick.isEngaged else { return nil }
         if joystick.heldKey == arrow { return .dots("") }
         guard terminal, arrow == .up || arrow == .down, let glyph = KeyCap.arrowGlyph(arrow) else { return nil }
-        return .glyphWord(glyph, word: "HISTORY", label: key.spokenName)
+        return .glyphWord(glyph, word: "History", label: key.spokenName)
     }
 
     /// One joystick or caret-stepper press.
@@ -897,7 +897,7 @@ struct TypePanel: View {
             GestureHaptic.selection.trigger()
             model.presence.showsFunctionKeys.toggle()
         } label: {
-            KeyCap(legend: .dots("FN"), style: isOn ? .tint : .plain)
+            KeyCap(legend: .dots("Fn"), style: isOn ? .tint : .plain)
         }
         .buttonStyle(ChipPressStyle())
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.kbd)
@@ -1137,6 +1137,9 @@ private struct ModeSwitch: View {
         }
         .padding(2)
         .background(PixelHandTheme.fill, in: Capsule())
+        // VG-036 (build 37): capped like the key caps, so at AX3 the
+        // switch doesn't squeeze the app chip to "Te…".
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .fixedSize()
         .frame(minHeight: PixelHandTheme.ControlHeight.secondary)
     }
@@ -1167,6 +1170,7 @@ private struct CompactModeSwitch: View {
         }
         .buttonStyle(.plain)
         .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.segment / 2)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityLabel("Mode")
         .accessibilityValue(mode.title)
         .accessibilityHint(mode.compactToggleHint)
@@ -1290,7 +1294,7 @@ private struct KeyCap: View {
         case glyphWord(GlyphBitmap, word: String, label: String)
 
         init(_ key: TypeKey) {
-            if let legend = key.dotMatrixLegend {
+            if let legend = key.wordLegend {
                 self = .dots(legend)
                 return
             }
@@ -1350,7 +1354,13 @@ private struct KeyCap: View {
                 .fill(plate)
             switch legend {
             case let .dots(text):
-                DotMatrixText(text, pitch: 1.4 * scale, label: text, glows: false, stepsWithType: false)
+                // VG-048 (build 37): key legends are words in semibold, not
+                // dot-matrix (kept for status, never buttons).
+                Text(text)
+                    .font(.system(size: 13 * scale, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityLabel(text)
             case let .glyph(glyph, label):
                 PHGlyph(glyph: glyph, pitch: 1.6 * scale)
                     .accessibilityLabel(label)
@@ -1362,7 +1372,10 @@ private struct KeyCap: View {
             case let .glyphWord(glyph, word, label):
                 VStack(spacing: 2 * scale) {
                     PHGlyph(glyph: glyph, pitch: 1.2 * scale)
-                    DotMatrixText(word, pitch: 0.9 * scale, label: word, glows: false, stepsWithType: false)
+                    Text(word)
+                        .font(.system(size: 10 * scale, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)
@@ -1370,7 +1383,10 @@ private struct KeyCap: View {
                 VStack(spacing: 2 * scale) {
                     Text(symbol)
                         .font(.system(size: 15 * scale, weight: .semibold, design: .rounded))
-                    DotMatrixText(word, pitch: 0.9 * scale, label: word, glows: false, stepsWithType: false)
+                    Text(word)
+                        .font(.system(size: 10 * scale, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
             }
         }
@@ -1443,10 +1459,17 @@ private struct NumpadKeyButton: View {
                         .foregroundStyle(PixelHandTheme.ink)
                 } else if key == .enter {
                     // Three cells tall: the word stands up the key.
-                    DotMatrixText("ENT", pitch: 1.4 * scale, label: key.spokenName, glows: false, stepsWithType: false)
+                    // VG-048: words and digits in semibold, not dot-matrix.
+                    Text("Enter")
+                        .font(.system(size: 13 * scale, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(Color.white)
                 } else {
-                    DotMatrixText(key.cap, pitch: 2 * scale, label: key.spokenName, glows: false, stepsWithType: false)
+                    Text(key.cap)
+                        .font(.system(size: 20 * scale, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(key.isOperator ? PixelHandTheme.accentInk : PixelHandTheme.ink)
                 }
             }
@@ -1487,7 +1510,14 @@ private struct TypePanelPill: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(PixelHandTheme.ink)
                 .lineLimit(1)
+                // VG-037 (build 37): a long app name truncates instead of
+                // growing the pill over the header or the sidebar title.
+                .truncationMode(.middle)
+                .frame(maxWidth: 240, alignment: .leading)
         }
+        // VG-037: capped like the key caps, so at AX3 the parked pill stays
+        // one 44 pt row instead of growing over the Mac pill.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, PixelHandTheme.Space.lg)
         .frame(minHeight: PixelHandTheme.ControlHeight.hit)
         .background(Capsule().fill(PixelHandTheme.raised).shadow(color: .black.opacity(0.12), radius: 12, y: 3))
@@ -1562,7 +1592,12 @@ struct TypePanelHost: View {
                 windowWidth: Double(windowSize.width),
                 windowHeight: Double(windowSize.height),
                 keyboardMinY: model.keyboardMinY,
-                dockMinY: showsDock ? model.dockMinY.map { Double($0) } : nil
+                dockMinY: showsDock ? model.dockMinY.map { Double($0) } : nil,
+                // VG-035 / VG-037 (build 37): open, and park, under the
+                // shell header so the Mac pill and link state stay in view.
+                headerKeepOut: MirrorTileKeepOut.shared.frames([.shellHeader], for: session.sender)
+                    .map { max(0, Double($0.maxY - container.minY)) }
+                    .max() ?? TypePanelGeometry.shellHeaderKeepOut
             )
             let width = liveFrame?.width ?? geometry.width(for: placement)
             // OT-11: the panel's height is the person's too; the layout
@@ -1625,7 +1660,7 @@ struct TypePanelHost: View {
                 // the panel (iPhone landscape).
                 if model.isShown, !model.isCollapsed, showsLoupe, entitlements.allows(.mirror),
                    let loupe = geometry.loupeFrame(panel: frame, keepClear: loupeKeepClear, controlsHeight: layout.controlsBandHeight) {
-                    FocusLoupeView(session: session)
+                    FocusLoupeView(session: session, onClose: { showsLoupe = false })
                         .frame(width: CGFloat(loupe.width), height: CGFloat(loupe.height))
                         .offset(x: CGFloat(loupe.x) - container.minX, y: CGFloat(loupe.y) - container.minY)
                         .transition(.opacity)
@@ -1698,7 +1733,9 @@ struct TypePanelHost: View {
 
     /// What the loupe keeps clear of, in global points (build 31 bug 9).
     private var loupeKeepClear: [PanelRect] {
-        MirrorTileKeepOut.shared.frames([.shellHeader, .mirrorStatus], for: session.sender).map { rect in
+        // VG-023: the deck's header row too, so the loupe stays off the
+        // column's Now / Pages / Ask row where it can.
+        MirrorTileKeepOut.shared.frames([.shellHeader, .mirrorStatus, .deckHeader], for: session.sender).map { rect in
             PanelRect(x: Double(rect.minX), y: Double(rect.minY), width: Double(rect.width), height: Double(rect.height))
         }
     }

@@ -48,7 +48,9 @@ public enum LinkKind: String, Codable, Sendable, CaseIterable {
         case .peerToPeer: "Direct"
         case .tunnel: "VPN"
         case .cellular: "Cellular"
-        case .loopback: "This device"
+        // VG-033 (build 37): the Simulator's link to a Mac on the same
+        // machine; "This device" read as jargon.
+        case .loopback: "Local"
         case .other: "Network"
         case .unknown: "Checking…"
         }

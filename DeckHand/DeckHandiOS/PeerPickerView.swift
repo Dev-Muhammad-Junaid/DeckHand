@@ -174,7 +174,9 @@ struct PeerPickerView: View {
                 // Labelled, not a bare glyph (07 §5.6, VQ-007).
                 Button { present(.pair) } label: {
                     HStack(spacing: PixelHandTheme.Space.sm) {
-                        PHGlyph(glyph: PixelGlyphs.lock, pitch: CGFloat(PixelPitch.chip), stepsWithType: true)
+                        // VG-052 (build 37): an add glyph, not a lock that
+                        // reads as "locked".
+                        PHGlyph(glyph: PixelGlyphs.add, pitch: CGFloat(PixelPitch.chip), stepsWithType: true)
                         Text("Pair")
                             .font(.subheadline.weight(.semibold))
                     }
@@ -623,8 +625,7 @@ private struct PeerCard: View {
     }
 
     private var statusLine: String {
-        let place = peer.isNearby ? "Nearby" : "Remote"
-        return isPaired ? "Paired · \(place)" : place
+        PickerCardCopy.statusLine(isPaired: isPaired, isNearby: peer.isNearby, isSameICloud: peer.isSameICloudDevice)
     }
 
     /// The whole card as one spoken line: "Studio, my Mac, paired, nearby".
@@ -642,6 +643,7 @@ private struct PeerCard: View {
 
     private var statusAccessibility: String {
         let place = peer.isNearby ? "Nearby" : "Remote"
-        return isPaired ? "Paired: connects without asking. \(place)" : place
+        if isPaired { return "Paired: connects without asking. \(place)" }
+        return PickerCardCopy.statusLine(isPaired: false, isNearby: peer.isNearby, isSameICloud: peer.isSameICloudDevice)
     }
 }

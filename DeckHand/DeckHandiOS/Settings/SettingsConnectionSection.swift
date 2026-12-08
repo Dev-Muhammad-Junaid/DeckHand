@@ -19,10 +19,16 @@ struct SettingsConnectionSection: View {
     var body: some View {
         Section {
             if let link = linkStatus.current {
+                // VG-033 (build 37): the link named as the header badge
+                // names it, with the pixel glyph rather than a stock symbol.
                 LabeledContent {
-                    Label(link.displayName, systemImage: link.systemImage)
-                        .labelStyle(.titleAndIcon)
-                        .foregroundStyle(link == .wired ? AnyShapeStyle(PixelHandTheme.accent) : AnyShapeStyle(PixelHandTheme.ink2))
+                    HStack(spacing: PixelHandTheme.Space.sm) {
+                        PHGlyph(glyph: Self.glyph(for: link), pitch: PixelPitch.chip)
+                            .accessibilityHidden(true)
+                        Text(link.displayName)
+                    }
+                    .foregroundStyle(link == .wired ? AnyShapeStyle(PixelHandTheme.accent) : AnyShapeStyle(PixelHandTheme.ink2))
+                    .accessibilityIdentifier("ph.settings.link")
                 } label: {
                     Text("Link")
                 }
@@ -61,10 +67,23 @@ struct SettingsConnectionSection: View {
         case .tunnel:
             return "Connected over a VPN to a paired Mac. The Screen uses fewer frames and a smaller picture so it stays responsive.\n\n" + CloudRecognitionStatus.footer
         default:
+            // VG-033: says what the Screen is doing, not that a link the
+            // card shows as Wi-Fi "is slow". Shown only while the mirror's
+            // away policy is on (`AwayQualityPolicy`).
             if isAway {
-                return "The link is slow, so the Screen uses fewer frames and a smaller picture.\n\n" + CloudRecognitionStatus.footer
+                return "The round trip to the Mac is long right now, so the Screen uses fewer frames and a smaller picture to stay responsive.\n\n" + CloudRecognitionStatus.footer
             }
             return CloudRecognitionStatus.footer
+        }
+    }
+
+    /// The pixel glyph for a link (VG-033).
+    static func glyph(for link: LinkKind) -> GlyphBitmap {
+        switch link {
+        case .wired, .ethernet: PixelGlyphs.wired
+        case .tunnel: PixelGlyphs.vpn
+        case .loopback: PixelGlyphs.mac
+        case .wifi, .peerToPeer, .cellular, .other, .unknown: PixelGlyphs.wifi
         }
     }
 }

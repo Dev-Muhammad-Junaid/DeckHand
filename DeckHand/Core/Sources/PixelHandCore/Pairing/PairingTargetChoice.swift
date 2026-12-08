@@ -172,9 +172,17 @@ public enum PairingSheetLayout {
         !isPhone && isKeypadUp
     }
 
-    /// The line under the code field: names the Mac, or asks for one.
+    /// The line under the code field: where on the Mac the code is, or
+    /// asks for a Mac. VG-026 (build 37): it used to repeat the title ("The
+    /// code showing on …"); now it says where to look.
     public static func fieldCaption(targetName: String?) -> String {
         guard let targetName, !targetName.isEmpty else { return "Choose the Mac that shows the code." }
-        return "The code showing on \(targetName)"
+        return menuBarInstruction(targetName: targetName)
+    }
+
+    /// Where the code appears: "On Studio, click Pixel Hand in the menu bar
+    /// to see the code." (onboarding says "its menu bar" too).
+    public static func menuBarInstruction(targetName: String) -> String {
+        "On \(targetName), click Pixel Hand in the menu bar to see the code."
     }
 }

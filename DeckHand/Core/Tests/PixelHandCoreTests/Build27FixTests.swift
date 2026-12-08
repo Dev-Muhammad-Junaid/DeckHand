@@ -283,7 +283,7 @@ struct PairingFieldCaptionTests {
         #expect(PairingSheetLayout.showsFieldCaption(isPhone: false, isKeypadUp: true))
         #expect(!PairingSheetLayout.showsFieldCaption(isPhone: false, isKeypadUp: false))
         #expect(!PairingSheetLayout.showsFieldCaption(isPhone: true, isKeypadUp: true))
-        #expect(PairingSheetLayout.fieldCaption(targetName: "Studio") == "The code showing on Studio")
+        #expect(PairingSheetLayout.fieldCaption(targetName: "Studio") == "On Studio, click Pixel Hand in the menu bar to see the code.")
         #expect(PairingSheetLayout.fieldCaption(targetName: nil) == "Choose the Mac that shows the code.")
         #expect(PairingSheetLayout.fieldCaption(targetName: "") == "Choose the Mac that shows the code.")
     }

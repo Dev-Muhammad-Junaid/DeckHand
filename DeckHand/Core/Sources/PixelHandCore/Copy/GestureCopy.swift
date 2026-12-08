@@ -48,3 +48,8 @@ public enum MacAppLink {
     public static let shareButtonTitle = "Send the link to my Mac"
     public static let copyButtonTitle = "Copy link"
 }
+
+/// The loupe's caption (VG-023, build 37): it had no title or hint.
+public enum LoupeCopy {
+    public static let caption = "Loupe · tap to place the caret, drag to select"
+}

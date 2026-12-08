@@ -74,6 +74,10 @@ struct PaywallView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            // VG-027 (build 37): the close button sits in its own header
+            // band, so scrolled plans pass under the band, never under ✕.
+            .toolbarBackground(PixelHandTheme.Brand.screen, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 // Always visible: the paywall never hides its close button.
                 ToolbarItem(placement: .cancellationAction) {
@@ -92,6 +96,9 @@ struct PaywallView: View {
             }
         }
         .preferredColorScheme(.dark)
+        // VG-027: on a tall iPad the sheet fills the window instead of a
+        // card that cut the first price in half on first view.
+        .modifier(PaywallPageSizing())
         .onChange(of: store.entitlement.isPro) { _, isPro in
             // Bought here, restored, or approved by a parent while open.
             if isPro { finish() }
@@ -332,7 +339,9 @@ struct PaywallView: View {
             ))
             .font(.caption)
             .foregroundStyle(.white.opacity(0.66))
-            .multilineTextAlignment(.center)
+            // VG-051: body copy is leading-aligned (07 §5.8).
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
 
             ViewThatFits(in: .horizontal) {
@@ -428,5 +437,16 @@ private struct PlanRadio: View {
         }
         .frame(width: 22, height: 22)
         .accessibilityHidden(true)
+    }
+}
+
+/// Page sizing for the paywall on iPad (iOS 18+); the default elsewhere.
+private struct PaywallPageSizing: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.presentationSizing(.page)
+        } else {
+            content.presentationDetents([.large])
+        }
     }
 }

@@ -316,6 +316,9 @@ struct PHEmptyState: View {
     var primaryRequires: ProFeature?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.entitlements) private var entitlements
+    @State private var isPaywallPresented = false
 
     var body: some View {
         // When it can't fit (AX3+, short panes) the glyph, title and message
@@ -361,13 +364,17 @@ struct PHEmptyState: View {
 
     private var texts: some View {
         VStack(spacing: PixelHandTheme.Space.lg) {
-            PHGlyph(glyph: glyph, pitch: PixelPitch.emptyState, showsUnlit: true)
-                .foregroundStyle(PixelHandTheme.Brand.phosphor)
-                .phaseAnimator(reduceMotion ? [1.0] : [0.4, 1.0]) { content, opacity in
-                    content.opacity(0.6 + 0.4 * opacity)
-                } animation: { _ in
-                    .easeInOut(duration: PixelHandMotion.breathe / 2)
-                }
+            // VG-017 (build 37): at AX sizes the art goes, so the copy and
+            // the button stack instead of overlapping.
+            if !typeSize.isAccessibilitySize {
+                PHGlyph(glyph: glyph, pitch: PixelPitch.emptyState, showsUnlit: true)
+                    .foregroundStyle(PixelHandTheme.Brand.phosphor)
+                    .phaseAnimator(reduceMotion ? [1.0] : [0.4, 1.0]) { content, opacity in
+                        content.opacity(0.6 + 0.4 * opacity)
+                    } animation: { _ in
+                        .easeInOut(duration: PixelHandMotion.breathe / 2)
+                    }
+            }
             VStack(spacing: PixelHandTheme.Space.xs) {
                 Text(title)
                     .phText(.displaySmall)
@@ -393,7 +400,28 @@ struct PHEmptyState: View {
     @ViewBuilder
     private var actions: some View {
         if let primaryTitle, let primaryAction {
-            if let primaryRequires {
+            if let primaryRequires, !entitlements.allows(primaryRequires) {
+                // VG-017 (build 37): the locked button is the upsell, so it
+                // is a full-strength cobalt button with the lock inline
+                // before its label (07 §10: never over the label), not a
+                // dimmed control with a badge covering its last letter.
+                Button {
+                    isPaywallPresented = true
+                } label: {
+                    HStack(spacing: PixelHandTheme.Space.sm) {
+                        ProLockBadge(side: 16)
+                        Text(primaryTitle)
+                    }
+                }
+                .buttonStyle(.ph(.primary, size: .small))
+                .accessibilityLabel("\(primaryTitle), \(SubscriptionCopy.productName)")
+                .accessibilityHint("Opens \(SubscriptionCopy.productName)")
+                .accessibilityIdentifier("ph.emptyState.pro")
+                .sheet(isPresented: $isPaywallPresented) {
+                    PaywallView(reason: .feature(primaryRequires))
+                        .controlBadgeScope()
+                }
+            } else if let primaryRequires {
                 Button(primaryTitle, action: primaryAction)
                     .buttonStyle(.ph(.primary, size: .small))
                     .requiresPro(primaryRequires)

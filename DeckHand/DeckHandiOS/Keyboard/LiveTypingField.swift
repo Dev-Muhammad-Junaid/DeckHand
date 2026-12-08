@@ -286,7 +286,13 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     init() {
         super.init(frame: .zero, textContainer: nil)
         delegate = self
-        font = .preferredFont(forTextStyle: .body)
+        // VG-036 (build 37): body text that scales, but capped (like the
+        // key caps) so at AX sizes a line still fits the field the layout
+        // sizes for ~22 pt lines, instead of being sliced in half.
+        font = UIFontMetrics(forTextStyle: .body).scaledFont(
+            for: .systemFont(ofSize: 17),
+            maximumPointSize: TypePanelLayout.fieldMaximumPointSize
+        )
         adjustsFontForContentSizeCategory = true
         backgroundColor = .clear
         isScrollEnabled = false

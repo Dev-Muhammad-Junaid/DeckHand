@@ -87,7 +87,7 @@ public enum DeckColumnTab: String, Sendable, Hashable, CaseIterable {
 /// Settings › Deck and the Now page's own copy.
 public enum NowPageCopy {
     public static let learnTitle = "Learn from what I use"
-    public static let learnSubtitle = "Now suggests apps and keys from what you do"
+    public static let learnSubtitle = "The Now tab suggests apps and keys from what you do."
     public static let clearTitle = "Clear what Pixel Hand learned"
     public static let clearConfirmTitle = "Clear what Pixel Hand learned?"
     public static let clearConfirmMessage = "Now forgets which apps you open next and which keys you use when, and the Deck's ranking starts over. Your pages and pinned keys stay."
