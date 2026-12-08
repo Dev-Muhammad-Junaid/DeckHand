@@ -1001,7 +1001,9 @@ final class PixelHandUITests: XCTestCase {
         key.tap()
         let run = app.buttons["Run"].firstMatch
         XCTAssertTrue(run.waitForExistence(timeout: 3), "The typing key didn't ask first")
-        let message = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Types into")).firstMatch
+        // Build 38: `matching`, not `containing` (a static text has no
+        // descendants to match); the confirmation is now the Deck's sheet.
+        let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Types into")).firstMatch
         XCTAssertTrue(message.exists, "The confirmation doesn't say where the text goes")
         snap("deck-typed-key-confirm")
         if runs {
@@ -1419,7 +1421,11 @@ final class PixelHandUITests: XCTestCase {
         sleep(2)
         snap("edges-landscape")
         XCTAssertFalse(element("ph.header.sidebar").exists, "No sidebar button in the header")
-        XCTAssertFalse(element("ph.column.collapse").exists, "No column collapse button in landscape")
+        // Build 38 (VG-029): the open column shows its collapse button in
+        // landscape too (iPad; the iPhone rail's column never collapses).
+        if isPad {
+            XCTAssertTrue(element("ph.column.collapse").waitForExistence(timeout: 3), "The open column has a collapse button in landscape")
+        }
 
         let card = element("ph.sidebar.mac")
         if card.waitForExistence(timeout: 3) {
@@ -1437,10 +1443,12 @@ final class PixelHandUITests: XCTestCase {
         if left.waitForExistence(timeout: 3) {
             XCTAssertGreaterThanOrEqual(left.frame.width, 44, "44 pt touch target: \(left.frame)")
             XCTAssertLessThan(left.frame.minX, 40, "On the leading edge: \(left.frame)")
+            if !left.isHittable { reportCover(of: left, tag: "ph.edge.left-test40") }
             left.tap()
             sleep(1)
             snap("edges-sidebar-shown")
             XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The left handle opens the Macs sidebar")
+            XCTAssertFalse(element("ph.edge.left").exists, "The left handle stayed with the sidebar open")
         } else {
             snap("edges-no-left-handle")
         }
@@ -1673,6 +1681,16 @@ final class PixelHandUITests: XCTestCase {
         let window = windowFrame()
         let all = app.descendants(matching: .any).matching(identifier: "ph.chip.more").allElementsBoundByIndex
         return all.first { isOnScreen($0, in: window) }
+    }
+
+    /// Build 38 (`test37`, `test58`): whether the Shortcuts sheet shows
+    /// its "No shortcuts match" line. The walks asked
+    /// `app.staticTexts.containing(…)`, which matches a static text with a
+    /// *descendant* that fits, and a text has none, so it never matched,
+    /// even when the sheet had filtered.
+    private func searchFiltered(timeout: TimeInterval = 3) -> Bool {
+        if element("ph.apps.shortcuts.noMatch").waitForExistence(timeout: timeout) { return true }
+        return app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No shortcuts match")).firstMatch.exists
     }
 
     /// Every `ph.chip.more` and its frame, for a failure message.
@@ -2574,6 +2592,8 @@ final class PixelHandUITests: XCTestCase {
             XCTAssertTrue(more.isHittable, "More isn't hittable: \(more.frame) in the window \(windowFrame()) (\(tag))")
             guard more.isHittable else {
                 snap("not-hittable-ph.chip.more-\(tag)")
+                // Build 38: name what the hit test lands on instead.
+                reportCover(of: more, tag: "ph.chip.more-\(tag)")
                 continue
             }
             more.tap()
@@ -2587,8 +2607,7 @@ final class PixelHandUITests: XCTestCase {
                 search.tap()
                 search.typeText("zzzq")
                 sleep(1)
-                XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "No shortcuts match")).firstMatch.exists,
-                              "Search didn't filter (\(tag))")
+                XCTAssertTrue(searchFiltered(), "Search didn't filter (\(tag)): the field reads \"\(search.value as? String ?? "")\"")
                 snap("more-sheet-search-\(tag)")
             }
             dismissSheet()
@@ -3323,6 +3342,7 @@ final class PixelHandUITests: XCTestCase {
             let window = windowFrame()
             XCTAssertTrue(window.contains(CGPoint(x: more.frame.midX, y: more.frame.midY)), "More is off screen: \(more.frame) in \(window) (\(tag))")
             XCTAssertTrue(more.isHittable, "More isn't hittable without scrolling: \(more.frame) (\(tag))")
+            if !more.isHittable { reportCover(of: more, tag: "ph.chip.more-\(tag)") }
             // More ends the strip: nothing but the margin after it.
             XCTAssertGreaterThanOrEqual(more.frame.maxX, strip.frame.maxX - 40, "More isn't at the strip's end: \(more.frame) in the strip \(strip.frame) (\(tag))")
             // Build 36 (x 1548 on iPad, 714 on iPhone): the chips scrolled
@@ -3349,8 +3369,7 @@ final class PixelHandUITests: XCTestCase {
                 search.typeText("zzzq")
                 sleep(1)
                 snap("more-search-\(tag)")
-                XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "No shortcuts match")).firstMatch.exists,
-                              "Search didn't filter (\(tag))")
+                XCTAssertTrue(searchFiltered(), "Search didn't filter (\(tag)): the field reads \"\(search.value as? String ?? "")\"")
             }
             dismissSheet()
             sleep(1)
@@ -3715,6 +3734,152 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertTrue(now.isSelected, "The swipe on the column's row also switched it to Pages")
     }
 
+
+    // MARK: - Build 38 (b38-shell): test72–test75
+
+    /// Build 38 (VG-032): at AX3 the header's More menu shows Settings on
+    /// screen and first, and Disconnect on screen, on both devices, portrait
+    /// and landscape. The folded circles are one submenu. Sends nothing.
+    func test72_SettingsReachableAtAX3() {
+        launch(extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        guard connect() else { return }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            guard requireTap("ph.header.more", "the header's More at AX3 (\(tag))") else { continue }
+            sleep(1)
+            snap("ax3-more-menu-\(tag)")
+            let settings = element("ph.header.settings")
+            let disconnect = element("ph.header.disconnect")
+            XCTAssertTrue(settings.waitForExistence(timeout: 2) && isOnScreen(settings) && settings.isHittable,
+                          "At AX3, Settings isn't on screen in More: \(settings.frame) (\(tag))")
+            XCTAssertTrue(disconnect.exists && isOnScreen(disconnect),
+                          "At AX3, Disconnect isn't on screen in More: \(disconnect.frame) (\(tag))")
+            if settings.exists, disconnect.exists {
+                XCTAssertLessThan(settings.frame.minY, disconnect.frame.minY, "Settings doesn't lead the menu (\(tag))")
+            }
+            closeMenu(openedBy: "ph.header.more", item: "ph.header.disconnect")
+            XCTAssertTrue(isConnected(), "Closing the More menu disconnected (\(tag))")
+        }
+        // And Settings opens from there.
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        XCTAssertTrue(openSettings(), "Settings didn't open from More at AX3")
+        snap("ax3-settings-open")
+    }
+
+    /// Build 38 (`test40`, `test59`, third build): iPad landscape. With the
+    /// sidebar hidden, the left handle is a member of the columns row and
+    /// opens the Macs sidebar; the handle goes with the sidebar's return.
+    /// Hidden through VoiceOver's "Hide the Macs sidebar" on a card, so no
+    /// swipe or tap is shared with it. Sends nothing.
+    func test73_LeftHandleOpensSidebar() {
+        launch()
+        guard connect() else { return }
+        guard isPad else {
+            snap("left-handle-iphone-has-none")
+            return
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(2)
+        if element("ph.edge.left").exists { tapIfExists("ph.edge.left"); sleep(1) }
+        let card = element("ph.sidebar.mac")
+        guard card.waitForExistence(timeout: 3) else {
+            snap("left-handle-no-card")
+            XCTFail("No Mac card in the sidebar")
+            return
+        }
+        card.swipeLeft()
+        sleep(1)
+        checkSwipeOpenedNoSheet("test73")
+        let handle = element("ph.edge.left")
+        guard handle.waitForExistence(timeout: 3) else {
+            snap("left-handle-missing")
+            XCTFail("Hiding the sidebar didn't leave the left handle")
+            return
+        }
+        snap("left-handle-shown")
+        XCTAssertGreaterThanOrEqual(handle.frame.minX, -1, "The handle's target starts on screen: \(handle.frame)")
+        XCTAssertTrue(handle.isHittable, "The left handle isn't hittable: \(handle.frame)")
+        if !handle.isHittable { reportCover(of: handle, tag: "ph.edge.left-test73") }
+        guard requireTap("ph.edge.left", "the left handle") else { return }
+        sleep(1)
+        snap("left-handle-opened")
+        XCTAssertTrue(element("ph.sidebar.mac").waitForExistence(timeout: 3), "The left handle didn't open the Macs sidebar")
+        XCTAssertFalse(element("ph.edge.left").exists, "The left handle stayed with the sidebar open")
+        XCTAssertFalse(element("ph.macs.done").exists, "The handle opened My Macs, not the sidebar")
+    }
+
+    /// Build 38 (VG-015): a key that asks first opens an opaque sheet with
+    /// Cancel and Run, both in view. The Mac menu's Lock Screen asks
+    /// first; the walk taps Cancel, so nothing runs on the Mac.
+    func test74_KeyConfirmSheet() {
+        launch()
+        guard connect() else { return }
+        guard openDeckPages() else { return }
+        sleep(1)
+        guard tapIfExists("ph.deck.macMenu") else {
+            snap("confirm-no-mac-menu")
+            XCTContext.runActivity(named: "SKIPPED: no Mac menu in this header (narrow)") { _ in }
+            return
+        }
+        sleep(1)
+        let lock = app.buttons["Lock Screen"].firstMatch
+        guard lock.waitForExistence(timeout: 2), lock.isHittable else {
+            snap("confirm-no-lock")
+            dismissMenu()
+            XCTFail("The Mac menu has no Lock Screen")
+            return
+        }
+        lock.tap()
+        let sheet = element("ph.deck.confirm")
+        let run = element("ph.deck.confirm.run")
+        let cancel = element("ph.deck.confirm.cancel")
+        guard run.waitForExistence(timeout: 3) else {
+            // Lock Screen ran without asking on this deck: nothing to check.
+            snap("confirm-not-asked")
+            XCTContext.runActivity(named: "SKIPPED: Lock Screen doesn't ask first on this deck") { _ in }
+            return
+        }
+        snap("confirm-sheet")
+        XCTAssertTrue(sheet.exists, "The confirmation isn't the Deck's sheet")
+        XCTAssertTrue(run.isHittable && isOnScreen(run), "Run isn't in view: \(run.frame)")
+        XCTAssertTrue(cancel.isHittable && isOnScreen(cancel), "Cancel isn't in view: \(cancel.frame)")
+        XCTAssertEqual(run.label, "Run", "The walks find Run by its label")
+        cancel.tap()
+        sleep(1)
+        XCTAssertFalse(run.exists && run.isHittable, "Cancel didn't close the confirmation")
+        XCTAssertTrue(isConnected(), "Cancelling disconnected")
+    }
+
+    /// Build 38 (VG-029): in iPad landscape the open column has a visible
+    /// collapse button; it collapses the column to the right handle, and
+    /// the handle brings it back. iPhone landscape (the rail) has no
+    /// collapse: its column holds the header. Sends nothing.
+    func test75_ColumnCollapseButtonLandscape() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(2)
+        guard isPad else {
+            snap("column-rail")
+            XCTAssertFalse(element("ph.column.collapse").exists, "The iPhone rail's column can't collapse")
+            return
+        }
+        if element("ph.edge.right").exists { tapIfExists("ph.edge.right"); sleep(1) }
+        guard requireTap("ph.column.collapse", "the column's collapse button (landscape)") else { return }
+        sleep(1)
+        snap("column-collapsed-by-button")
+        XCTAssertTrue(element("ph.edge.right").waitForExistence(timeout: 3), "The collapse button didn't collapse the column")
+        guard requireTap("ph.edge.right", "the right handle") else { return }
+        sleep(1)
+        snap("column-back")
+        XCTAssertTrue(element("ph.column.deck").waitForExistence(timeout: 3), "The right handle didn't bring the column back")
+        XCTAssertTrue(element("ph.column.collapse").exists, "The column came back without its collapse button")
+    }
 
     /// Switches the Type panel to Live when Compose is on (build 33
     /// fixes). With no header (iPhone landscape with the keyboard up) it

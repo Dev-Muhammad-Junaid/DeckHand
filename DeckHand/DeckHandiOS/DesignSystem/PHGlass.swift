@@ -78,25 +78,23 @@ extension View {
         modifier(PHGlassBackground(shape: shape, interactive: interactive, tint: tint))
     }
 
-    /// Groups neighbouring glass so it morphs together on iOS 26. The
-    /// group also draws its controls' badges in one layer above the glass
-    /// (OT-14: inside the container an overlay on a control sat under the
-    /// combined glass and was cut off), so a badge in a glass group is
-    /// never clipped or covered.
+    /// A row of glass controls (the tab bar, the header, the mirror's
+    /// toolbar). It draws its controls' badges in one layer above the glass
+    /// (OT-14), so a badge is never clipped or covered.
+    ///
+    /// Build 38 (VG-003, `test57`, `test47`, `test16`, `test69`): this no
+    /// longer wraps the row in a `GlassEffectContainer`. The container
+    /// renders every glass shape inside it in one combined layer *above*
+    /// the row's other content: OT-14's badges sat under it, the tab bar's
+    /// labels were washed out under the tabs' capsule, and neighbouring
+    /// glass within `spacing` merged into one shape that took the hit test
+    /// for all of it (Ask's interactive glass answered for the tabs beside
+    /// it; the header's for More in iPad landscape). Each control's glass
+    /// is now its own, drawn behind its content. They no longer morph
+    /// into each other; nothing else changes. `spacing` is kept for the
+    /// callers and unused.
     func phGlassGroup(spacing: CGFloat = PixelHandTheme.Space.sm) -> some View {
-        glassContainer(spacing: spacing).controlBadgeLayer()
-    }
-
-    @ViewBuilder
-    private func glassContainer(spacing: CGFloat) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: spacing) { self }
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
+        _ = spacing
+        return controlBadgeLayer()
     }
 }

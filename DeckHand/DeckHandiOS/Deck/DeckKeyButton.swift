@@ -5,8 +5,8 @@
 //  One deck key (UX-020): the design system's `DeckKey` (or `DeckKeyRow`
 //  at AX3+) drawn from a stored `PixelHandCore.DeckKey`. Glyph from the
 //  9 × 9 set, the user's 8 × 8 drawing or the app's real icon; the chord;
-//  the "?" corner for Ask before running; the delivery dots from the Mac's
-//  receipt. In edit mode it shows the dotted outline and the remove badge,
+//  the "Asks first" mark for Ask before running (build 38, VG-012); the
+//  delivery receipt from the Mac. In edit mode it shows the dotted outline and the remove badge,
 //  and a tap opens the inspector instead of running.
 //
 
@@ -116,11 +116,13 @@ struct DeckKeyFace {
             glyph = PixelGlyphs.mac
             icon = DeckAppIcons.image(for: bundleID, in: apps)
         }
+        // Build 38 (VG-012): the navy face is the Navy colour only. Mac
+        // actions (Mission Control, Show Desktop) were navy on their own
+        // while Lock Screen and Spotlight stayed white, with no reason a
+        // person could see.
         if editing {
             kind = .editing
-        } else if tintToken == .navy {
-            kind = .system
-        } else if case .system = key.action, key.appearance.tint == nil {
+        } else if DeckKeyFacePlan.usesSystemFace(tint: tintToken.token) {
             kind = .system
         } else {
             kind = .standard
@@ -162,7 +164,19 @@ struct DeckKeyButton: View {
         let chord = holds ? nil : face.chord
         Group {
             if asRow {
-                DeckKeyRow(title: face.title, glyph: face.glyph, chord: chord, delivery: tracker.state, icon: face.icon, tint: face.tint, action: tap)
+                // Build 38 (VG-013): the AX3–AX5 row carries the Asks first
+                // mark and, in edit mode, its remove button, like the key.
+                DeckKeyRow(
+                    title: face.title,
+                    glyph: face.glyph,
+                    chord: chord,
+                    asksFirst: key.asksFirst,
+                    delivery: tracker.state,
+                    icon: face.icon,
+                    tint: face.tint,
+                    onRemove: isEditing ? onRemove : nil,
+                    action: tap
+                )
                     .overlay {
                         if isEditing {
                             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.key, style: .continuous)
@@ -199,12 +213,15 @@ struct DeckKeyButton: View {
         }
         .onDisappear { scroller?.end() }
         .accessibilityHint(isEditing ? "Opens the key’s settings" : scrollHint ?? key.action.summary())
-        .confirmationDialog("Run “\(key.label)”?", isPresented: $isConfirming, titleVisibility: .visible) {
-            Button("Run") { run() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            // A key that types says where the text goes (OT-8).
-            Text(KeyRunConfirmation.message(for: key.action, appName: { apps[$0]?.displayName }, frontApp: TypingTarget.shared.frontApp))
+        // Build 38 (VG-015): an opaque sheet with Cancel and a cobalt Run,
+        // not the system's translucent popover. A key that types says
+        // where the text goes (OT-8).
+        .sheet(isPresented: $isConfirming) {
+            KeyRunConfirmSheet(
+                title: "Run “\(key.label)”?",
+                message: KeyRunConfirmation.message(for: key.action, appName: { apps[$0]?.displayName }, frontApp: TypingTarget.shared.frontApp),
+                onRun: run
+            )
         }
     }
 

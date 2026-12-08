@@ -146,6 +146,9 @@ struct AppShortcutsSheet: View {
                                 .foregroundStyle(PixelHandTheme.ink2)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 32)
+                                // Build 38 (`test37`, `test58`): an ID the
+                                // walks find it by.
+                                .accessibilityIdentifier("ph.apps.shortcuts.noMatch")
                         } else {
                             ForEach(sections) { section in
                                 sectionView(section)

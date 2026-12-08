@@ -4,7 +4,8 @@
 //
 //  The iPad layout presets (UX-007): Split, Screen and Pointer as one glass
 //  capsule of 44 pt glyph segments, in the header where the tab bar would
-//  be. The lit segment carries the 4 pt selection dot like the tab bar. At
+//  be. The lit segment shows by colour and fill only, like the tab bar;
+//  each segment names itself in a tooltip (VG-020). At
 //  AX1+ labels never show (they don't at standard either: the glyphs are
 //  the board's); long-press shows the Large Content Viewer.
 //  Board: `padLand` toolbar (`.tabs` with layers / screen / pointer).
@@ -26,7 +27,16 @@ struct LayoutPresetPicker: View {
         }
         .padding(2)
         .frame(height: PixelHandTheme.ControlHeight.standard)
-        .phGlass(in: Capsule(), interactive: true)
+        // Build 38: the glass is a shape behind the segments, not their
+        // container, as the tab bar's (VG-003): the segments are the top of
+        // their own hit tests.
+        .background {
+            Capsule()
+                .fill(Color.clear)
+                .phGlass(in: Capsule())
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout")
     }

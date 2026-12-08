@@ -69,11 +69,12 @@ public enum EdgeHandlePlan {
         }
     }
 
-    /// The right column keeps its own collapse button only where there are
-    /// no handles (portrait). In landscape the trailing handle and the
-    /// swipe replace it.
+    /// The right column shows its collapse button wherever it can collapse.
+    /// Build 38 (VG-029): in landscape the swipe alone left no visible way
+    /// to close the column, so the button is back beside Now · Pages · Ask;
+    /// the swipe and the trailing handle still work.
     public static func columnShowsCollapseButton(form: CanvasPlan.Form, column: RightColumnPlan) -> Bool {
-        column.canCollapse && !usesHandles(form)
+        column.canCollapse
     }
 
     /// A sideways drag on `side`'s handle (panel closed) or on its open

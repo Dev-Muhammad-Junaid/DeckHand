@@ -115,12 +115,32 @@ struct KeyInspectorSheet: View {
                 // that types always asks first: the switch shows on and
                 // can't be turned off, with why.
                 Section {
-                    Toggle("Ask before running", isOn: Binding(
-                        get: { key.asksFirst },
-                        set: { key.confirm = $0 }
-                    ))
-                    .disabled(key.asksFirstLockReason != nil)
-                    .accessibilityIdentifier("ph.inspector.asksFirst")
+                    if key.asksFirstLockReason != nil {
+                        // Build 38 (VG-016): a key that types always asks
+                        // first. A disabled switch read as off; this row
+                        // says it's on, locked, and (in the footer) why.
+                        HStack(spacing: PixelHandTheme.Space.md) {
+                            PHGlyph(glyph: PixelGlyphs.lock, pitch: PixelPitch.chip)
+                                .foregroundStyle(PixelHandTheme.accent)
+                                .accessibilityHidden(true)
+                            Text("Asks before running")
+                                .foregroundStyle(PixelHandTheme.ink)
+                            Spacer(minLength: 0)
+                            Text("Always")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(PixelHandTheme.accent)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityValue("On, always for a key that types")
+                        .accessibilityIdentifier("ph.inspector.asksFirst")
+                    } else {
+                        Toggle("Ask before running", isOn: Binding(
+                            get: { key.asksFirst },
+                            set: { key.confirm = $0 }
+                        ))
+                        .tint(PixelHandTheme.accent)
+                        .accessibilityIdentifier("ph.inspector.asksFirst")
+                    }
                 } footer: {
                     Text(key.asksFirstFootnote)
                 }

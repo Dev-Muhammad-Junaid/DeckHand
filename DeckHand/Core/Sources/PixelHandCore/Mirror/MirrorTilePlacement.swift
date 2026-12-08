@@ -117,17 +117,22 @@ public enum MirrorTilePlacement {
         deckHeader: MirrorRect? = nil,
         deckEditGrid: MirrorRect? = nil,
         deckEmptyState: MirrorRect? = nil,
+        deckTabs: MirrorRect? = nil,
         band: TypeBand = .standard
     ) -> MirrorTileSurfacePlan {
         var keepOut = pointerKeepOut(pad: pad, clickStrip: clickStrip, caption: caption, keyboard: keyboard)
         if let deckHeader { keepOut.append(deckHeader) }
+        // Build 38 (VG-031): the Deck's Now | Pages switch, above its page.
+        if let deckTabs { keepOut.append(deckTabs) }
         if let deckEditGrid { keepOut.append(deckEditGrid) }
         if let deckEmptyState { keepOut.append(deckEmptyState) }
         let stepsAside = deckEditGrid != nil
             || (deckEmptyState != nil && emptyStateStepsAside(band: band))
         if let pad { return MirrorTileSurfacePlan(anchor: pad, keepOut: keepOut, stepsAsideWhenCrowded: stepsAside) }
-        if let deckHeader {
-            let top = min(max(deckHeader.y + deckHeader.height, bounds.y), bounds.y + bounds.height)
+        // The tile's home is under the lowest of the Deck's top rows.
+        let topRows = [deckHeader, deckTabs].compactMap { $0 }
+        if let lowest = topRows.max(by: { $0.y + $0.height < $1.y + $1.height }) {
+            let top = min(max(lowest.y + lowest.height, bounds.y), bounds.y + bounds.height)
             let below = MirrorRect(x: bounds.x, y: top, width: bounds.width, height: bounds.y + bounds.height - top)
             return MirrorTileSurfacePlan(anchor: below, keepOut: keepOut, stepsAsideWhenCrowded: stepsAside)
         }

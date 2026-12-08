@@ -34,6 +34,8 @@ struct ActionStepsEditor: View {
 
     @Environment(\.actionSender) private var sender
     @State private var testing: Int?
+    /// Build 38 (VG-016): Add step opens the step picker as a sheet.
+    @State private var isPickingStep = false
 
     private var appsByID: [String: InstalledAppInfo] { InstalledAppInfo.byBundleID(apps) }
 
@@ -55,19 +57,21 @@ struct ActionStepsEditor: View {
                 .foregroundStyle(PixelHandTheme.danger)
         }
         if ActionEditing.canAdd(steps) {
-            Menu {
-                ForEach(ActionStepKind.allCases) { kind in
-                    Button {
-                        steps = ActionEditing.insert(kind, into: steps, frontBundleID: frontBundleID)
-                    } label: {
-                        Text(kind.title)
-                        Text(kind.help)
-                    }
-                }
+            // Build 38 (VG-016): tapping Add step changed nothing on screen
+            // (a menu in a form row). It opens the step picker now, and the
+            // picked step is added at the end.
+            Button {
+                isPickingStep = true
             } label: {
                 Label("Add step", systemImage: "plus.circle")
             }
             .accessibilityIdentifier("ph.action.addStep")
+            .sheet(isPresented: $isPickingStep) {
+                StepKindPicker { kind in
+                    steps = ActionEditing.insert(kind, into: steps, frontBundleID: frontBundleID)
+                    isPickingStep = false
+                }
+            }
         }
     }
 
@@ -82,20 +86,37 @@ struct ActionStepsEditor: View {
                 content(index: index, step: step)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if sender != nil, canTest(step) {
+                    // VG-016: says what it does ("Test"), not a bare ▷.
                     Button {
                         test(index)
                     } label: {
-                        PHGlyph(glyph: PixelGlyphs.run, pitch: PixelPitch.chip)
-                            .frame(width: 32, height: 32)
-                            // 32 pt visual, 44 pt target (DA-046).
-                            .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
-                            .contentShape(Rectangle())
+                        HStack(spacing: 4) {
+                            PHGlyph(glyph: PixelGlyphs.run, pitch: 1.6)
+                            Text("Test")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(PixelHandTheme.accent)
+                        .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .disabled(testing != nil)
                     .accessibilityLabel("Test step \(index + 1)")
                     .accessibilityIdentifier("ph.action.test")
                 }
+                // VG-016: move and delete in reach, not only by a long
+                // press or a swipe nobody sees.
+                Menu {
+                    rowMenu(index)
+                } label: {
+                    PHGlyph(glyph: ShellGlyphs.more, pitch: 1.6)
+                        .foregroundStyle(PixelHandTheme.ink2)
+                        .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Step \(index + 1) options")
+                .accessibilityIdentifier("ph.action.stepMenu")
             }
             if let issue {
                 Text(issue)
@@ -133,7 +154,8 @@ struct ActionStepsEditor: View {
                 }
                 .navigationTitle("Step \(index + 1)")
             } label: {
-                label(index: index, kind: ActionStepKind(step), title: ActionStepText.short(step) { appsByID[$0]?.displayName })
+                // VG-016: in words and sentence case ("Press Return").
+                label(index: index, kind: ActionStepKind(step), title: ActionStepText.rowTitle(step) { appsByID[$0]?.displayName })
             }
         case let .delay(milliseconds):
             Stepper(
@@ -141,7 +163,7 @@ struct ActionStepsEditor: View {
                 in: 0...ActionLimits.maxDelayMilliseconds,
                 step: 100
             ) {
-                label(index: index, kind: .wait, title: "Wait " + ActionStepText.seconds(milliseconds))
+                label(index: index, kind: .wait, title: ActionStepText.rowTitle(.delay(milliseconds: milliseconds)))
             }
         case let .ask(prompt):
             HStack(spacing: PixelHandTheme.Space.md) {
@@ -244,5 +266,45 @@ struct ActionStepsEditor: View {
                 frontApp: TypingTarget.shared.frontApp
             )
         }
+    }
+}
+
+/// The step kinds, with what each does, for Add step (VG-016).
+private struct StepKindPicker: View {
+    let onPick: (ActionStepKind) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(ActionStepKind.allCases) { kind in
+                Button {
+                    onPick(kind)
+                } label: {
+                    HStack(spacing: PixelHandTheme.Space.md) {
+                        PHGlyph(glyph: PixelGlyphs.named(kind.glyphName) ?? PixelGlyphs.keyboard, pitch: PixelPitch.chip)
+                            .foregroundStyle(PixelHandTheme.accent)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(kind.title)
+                                .foregroundStyle(PixelHandTheme.ink)
+                            Text(kind.help)
+                                .font(.caption)
+                                .foregroundStyle(PixelHandTheme.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("ph.action.stepKind")
+            }
+            .navigationTitle("Add step")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

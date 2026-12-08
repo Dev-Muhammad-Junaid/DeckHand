@@ -408,6 +408,7 @@ struct PixelHandShell: View {
     private func columnsLayout(plan: CanvasPlan) -> some View {
         let metrics = plan.metrics
         let preset = presetBinding(plan)
+        let showsLeadingHandle = EdgeHandlePlan.handles(plan: plan, column: rightColumn(plan)).contains(.leading)
         HStack(alignment: .top, spacing: CGFloat(CanvasPlan.columnGap)) {
             if plan.showsSidebar {
                 MacsSidebar(
@@ -418,6 +419,20 @@ struct PixelHandShell: View {
                     onOpenMacs: { isMyMacsPresented = true }
                 )
                 .transition(.opacity) // Glyph rule: panels fade, never slide.
+            } else if showsLeadingHandle {
+                // Layout A: the leading edge handle, in the sidebar's place.
+                // Build 38 (`test40`, `test59`, third build): it was an
+                // overlay laid over the whole columns row, the only panel
+                // control not in the row itself. The trailing handle, the
+                // same `EdgeHandle` as a member of this row, has worked in
+                // every build; the leading one in the overlay didn't open
+                // the sidebar. Both are now members of the row, and both
+                // swap with their panel in one place (an if / else), so
+                // the handle can't outlive the panel's return.
+                EdgeHandle(side: .leading) { setSidebarCollapsed(false) }
+                    .frame(width: CGFloat(RightColumnPlan.handleWidth), alignment: .leading)
+                    .frame(maxHeight: .infinity)
+                    .transition(.opacity)
             }
 
             // Centre column.
@@ -452,19 +467,11 @@ struct PixelHandShell: View {
         }
         .animation(Animation.phPanelFade(reduceMotion: reduceMotion), value: rightColumn(plan).isCollapsed)
         .animation(Animation.phPanelFade(reduceMotion: reduceMotion), value: columnMode.wrappedValue)
-        .padding(.leading, plan.showsSidebar ? 0 : CGFloat(metrics.margin))
+        // The handle's slot (20 pt and the 16 pt gap) stands in for the
+        // margin when the sidebar is hidden.
+        .padding(.leading, plan.showsSidebar || showsLeadingHandle ? 0 : CGFloat(metrics.margin))
         .padding(.trailing, CGFloat(metrics.margin))
         .padding(.bottom, PixelHandTheme.Space.sm)
-        // Layout A: the leading edge handle, in the margin the hidden
-        // sidebar leaves, centred on the window's height.
-        .overlay(alignment: .leading) {
-            if EdgeHandlePlan.handles(plan: plan, column: rightColumn(plan)).contains(.leading) {
-                EdgeHandle(side: .leading) { setSidebarCollapsed(false) }
-                    .frame(width: CGFloat(RightColumnPlan.handleWidth))
-                    .frame(maxHeight: .infinity)
-                    .transition(.opacity)
-            }
-        }
     }
 
     /// Shows or hides the Macs sidebar (the edge handle, the pill, the
