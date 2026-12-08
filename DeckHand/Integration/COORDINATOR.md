@@ -2,7 +2,7 @@
 
 > **Owner: the next Mac pass needs your Mac.** Builds 27 and 28 still owe the walks that type and click on the Mac, the protocol 16 checks and the final QA pass. When you can spare the Mac, unlock it, keep a scratch TextEdit document in front, keep the iPad unlocked on Wi-Fi, and let the Mac build loop run them.
 
-> **Build 37 queued (2026-12-02):** build 36 plus b37-livesync (bug B fixed; `test28` partly, with logs on both sides) and b37-shell (iPhone tab bar, iPad pill/handle → sidebar, walk fixes). Targeted walks are listed in STATUS. The visual guide and perf Part B are still owed (they need the owner's OK on the Mac). No lanes are running. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
+> **Build 37 tested (2026-12-08):** Mac build green (Core 1889, app 8). The targeted walks, the visual guide (57 findings: 3 P1, 35 P2; `VISUAL-GUIDE-build37.md`) and perf Part B on the simulator are done. Three fix lanes are running for **build 38**: `b38-shell`, `b38-surfaces` and `b38-sync`. Still owed on the real iPad over Wi-Fi: key and pointer latency, 30 fps mirror, reconnect, Energy Log, cold launch, 10-minute Leaks. **Plan to finish (owner, DECISIONS.md 2026-11-30 `60be328`; max 3 lanes at once):**
 1. ~~Build 34 results →~~ merge live-sync-web and live-sync-loupe → **build 35** (done 2026-12-01; supersedes 34). Its "Mac should do" includes the **visual guide pass** (`BRIEF-visual-guide.md`: screenshots, the gallery Artifact, `VISUAL-GUIDE-build35.md`).
 2. (started 2026-12-01) Once build 35 is merged and green on Linux: start the `perf` lane (`BRIEF-performance.md` Part A) and the `design-audit` lane (the code side of `BRIEF-visual-guide.md`), both from integration.
 3. Merge perf and design-audit, then fix lanes for the VG, DA and perf findings → **build 36**. Its "Mac should do" adds `BRIEF-performance.md` Part B (Instruments against the budgets) and a re-check of the VG P1/P2 findings.
@@ -12,7 +12,9 @@
 
 ## Needs the owner
 
-- **Keep the Mac unlocked and awake for walks** (it auto-locked again at 15:35 during the build 36 rerun). The visual guide pass and perf Part B also need your OK to use the Mac.
+- **Keep the Mac unlocked and awake for walks.** The visual guide and perf Part B are done (build 37).
+- **Real-iPad perf on Wi-Fi** (after build 38 is green): key and pointer latency, 30 fps mirror, reconnect after a blip, Energy Log, cold launch with pre-main, and 10 minutes of use with Leaks.
+- **Mac app UI screenshots** would need a screen-recording permission; the visual guide skipped the Mac app's own UI.
 
 - **Developer portal:** nothing needed. Automatic signing registered the App Group and the widget and share App IDs (builds 15 and 16).
 
@@ -37,6 +39,9 @@ weekly usage limit is close).
 | Coordinator (cloud, self-waking via `send_later`) | session_01H5HwAUp6YcDNLee7GQSMJp | claude/pixelhand-integration | programme complete |
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
+| Lane b38-shell | (starting) | claude/pixelhand-lane-b38-shell | `LANE-b38-shell.md` ends `Lane: READY TO MERGE` |
+| Lane b38-surfaces | (starting) | claude/pixelhand-lane-b38-surfaces | `LANE-b38-surfaces.md` ends `Lane: READY TO MERGE` |
+| Lane b38-sync | (starting) | claude/pixelhand-lane-b38-sync | `LANE-b38-sync.md` ends `Lane: READY TO MERGE` |
 
 
 
@@ -391,3 +396,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
 - 2026-12-06 18:50 UTC: the primary started `loom-flaky` (the build 36 Loom test hang). It merges into build 37 if the Mac still hasn't started 37. Build 37 has waited 4 days for the Mac.
 - 2026-12-06 19:40 UTC: loom-flaky is READY; merged into build 37 at `0dae0dd` (the Mac hadn't started 37). The Loom diff has no product names and the public API is unchanged. Core and the type check are green. The STATUS build 37 entry asks for the Loom loop command.
 - 2026-12-08 07:45 UTC: the Mac side pushed `08bdde5` (a LoomKit test-wait overload so the loom-flaky dedup tests compile). This is a sign that build 37 is in progress on the Mac. Test-only Loom change, with no product names. Waiting for the "Mac build results (build 37)" section.
+- 2026-12-08 11:15 UTC: build 37 results are in (`e186a16`, `ec9ec14`). The Mac build is green. The walks fixed `test28` (Mac → iPad sync), bug B on iPhone, and the Settings walks. Still failing: the iPhone tab bar hit test, More search, the iPad landscape handle and `header.more`, iPad bug B, and `test29` on iPhone. The visual guide has 57 findings (3 P1). Perf has two P2s (live-sync round trip p95 about 130 ms, mirror at 15 fps). The Loom loop has no hangs, but two waits are tight. Briefs: `BRIEF-b38-shell.md`, `BRIEF-b38-surfaces.md` and `BRIEF-b38-sync.md`.
