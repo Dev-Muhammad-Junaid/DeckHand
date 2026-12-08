@@ -436,7 +436,10 @@ struct LoomTransferEngineTests {
             session: pair.server,
             configuration: LoomTransferConfiguration(
                 maxPendingDataStreams: 1,
-                pendingDataStreamTimeout: .milliseconds(50)
+                // Long enough that a poll under a loaded CPU still sees the
+                // stream pending before it expires; far below the 10 s default,
+                // so the test still proves expiry.
+                pendingDataStreamTimeout: .seconds(2)
             )
         )
         await Task.yield()
@@ -769,8 +772,10 @@ struct LoomTransferEngineTests {
         #expect(await receiver.incomingTransferCount == 0)
     }
 
+    /// Polls `condition` until it holds or `timeout` elapses. The bound only
+    /// matters when a test fails, so it is generous enough for a loaded CPU.
     private func waitUntil(
-        timeout: Duration = .seconds(1),
+        timeout: Duration = .seconds(10),
         condition: @escaping @Sendable () async -> Bool
     ) async -> Bool {
         let clock = ContinuousClock()

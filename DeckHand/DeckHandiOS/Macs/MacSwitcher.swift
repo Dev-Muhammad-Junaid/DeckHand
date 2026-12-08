@@ -89,7 +89,16 @@ final class MacSwitcher {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        book = MacMemoryBook(storage: defaults.data(forKey: MultiMacSettingsKey.macMemory))
+        var stored = MacMemoryBook(storage: defaults.data(forKey: MultiMacSettingsKey.macMemory))
+        // Build 38: Macs remembered with the old default frame rate (20)
+        // move to the new one (30), once.
+        if !defaults.bool(forKey: MirrorFrameRateDefault.bookMigrationKey) {
+            if stored.raiseOldDefaultMirrorFrameRate() {
+                defaults.set(stored.encoded(), forKey: MultiMacSettingsKey.macMemory)
+            }
+            defaults.set(true, forKey: MirrorFrameRateDefault.bookMigrationKey)
+        }
+        book = stored
     }
 
     // MARK: - Settings

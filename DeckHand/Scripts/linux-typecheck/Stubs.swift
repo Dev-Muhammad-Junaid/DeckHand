@@ -147,6 +147,9 @@ func CGGetActiveDisplayList(_ max: UInt32, _ ids: UnsafeMutablePointer<CGDirectD
     func cursorPosition() -> CGPoint { .zero }
     func moveCursor(to point: CGPoint) {}
     func displayIDUnderCursor() -> CGDirectDisplayID { 0 }
+    // b38-sync: live sync's read pacing
+    private(set) var textInputPostSerial: UInt64 = 0
+    private(set) var lastTextInputPostAt: ContinuousClock.Instant?
     // iOS interaction lane
     private(set) var heldButtons: Set<MouseButton> = []
     func mouseDown(button: MouseButton) {}

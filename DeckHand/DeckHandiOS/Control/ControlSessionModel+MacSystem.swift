@@ -57,20 +57,50 @@ extension ControlSessionModel {
     /// The Type panel's Live field opened (`true`) or closed / left the
     /// screen: the Mac sends its focused field's text only while it's
     /// open (`watchFocus(wantsText:)`), so nothing is read otherwise.
+    ///
+    /// Build 38 (`test29`, iPhone): "not wanted" waits
+    /// `LiveTextWatchGate.releaseDelay`; Live back within it keeps the
+    /// Mac's watch and the field's synced state (nothing typed is lost,
+    /// no BLIND flash).
     func setLiveTextWanted(_ wanted: Bool) {
-        guard liveTextWanted != wanted else { return }
-        liveTextWanted = wanted
-        if !wanted { liveText.reset() }
-        updateFocusWatch()
+        applyLiveTextWatch(liveTextGate.set(wanted, now: ProcessInfo.processInfo.systemUptime))
+        liveTextReleaseTask?.cancel()
+        liveTextReleaseTask = nil
+        guard let releaseAt = liveTextGate.releaseAt else { return }
+        let delay = max(0, releaseAt - ProcessInfo.processInfo.systemUptime) + 0.01
+        liveTextReleaseTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !Task.isCancelled else { return }
+            self.liveTextReleaseTask = nil
+            self.applyLiveTextWatch(self.liveTextGate.tick(now: ProcessInfo.processInfo.systemUptime))
+        }
+    }
+
+    private func applyLiveTextWatch(_ effects: [LiveTextWatchGate.Effect]) {
+        for effect in effects {
+            switch effect {
+            case .reset:
+                liveText.reset()
+            case let .watch(on):
+                guard liveTextWanted != on else { continue }
+                liveTextWanted = on
+                updateFocusWatch()
+            }
+        }
     }
 
     /// One `watchFocus` for the loupe (geometry) and the Live field
-    /// (geometry and text).
+    /// (geometry and text). Build 38: sent in order, behind the one before
+    /// (`focusWatchChain`).
     func updateFocusWatch() {
         liveText.sender = sender
         guard let sender else { return }
         let on = mirrorLoupeActive || liveTextWanted
         let wantsText = liveTextWanted
-        Task { await sender.watchFocus(on, wantsText: wantsText) }
+        let previous = focusWatchChain
+        focusWatchChain = Task {
+            await previous?.value
+            await sender.watchFocus(on, wantsText: wantsText)
+        }
     }
 }
