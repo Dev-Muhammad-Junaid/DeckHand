@@ -416,7 +416,7 @@ struct PHEmptyState: View {
                 .buttonStyle(.ph(.primary, size: .small))
                 .accessibilityLabel("\(primaryTitle), \(SubscriptionCopy.productName)")
                 .accessibilityHint("Opens \(SubscriptionCopy.productName)")
-                .accessibilityIdentifier("ph.emptyState.pro")
+                .accessibilityIdentifier("ph.paywall.unlock")
                 .sheet(isPresented: $isPaywallPresented) {
                     PaywallView(reason: .feature(primaryRequires))
                         .controlBadgeScope()

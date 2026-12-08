@@ -3716,6 +3716,119 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertTrue(now.isSelected, "The swipe on the column's row also switched it to Pages")
     }
 
+    // MARK: - Build 38 surfaces (b38-surfaces, test76–test79)
+
+    /// VG-001 (build 37, P1): at AX3, Continue was under the home indicator
+    /// and the iPad walk never left page 2. Every page's Continue (and Back
+    /// from page 2) must be hittable without scrolling, in portrait and
+    /// landscape, until "Find my Mac" leaves onboarding. Sends nothing to
+    /// the Mac.
+    func test76_OnboardingButtonsPinnedAtAX3() {
+        useFullScreenAppsIfAsked()
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            launch(onboarded: false, extraArguments: [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            ])
+            sleep(1)
+            var reachedEnd = false
+            for page in 1...8 {
+                let next = element("ph.onboarding.continue")
+                guard next.waitForExistence(timeout: 4) else {
+                    snap("\(tag)-missing-continue-\(page)")
+                    XCTFail("No Continue on page \(page) (\(tag))")
+                    break
+                }
+                snap("\(tag)-page-\(page)")
+                XCTAssertTrue(next.isHittable, "Continue isn't hittable on page \(page) (\(tag), AX3)")
+                if page > 1 {
+                    XCTAssertTrue(element("ph.onboarding.back").isHittable, "Back isn't hittable on page \(page) (\(tag), AX3)")
+                }
+                if next.label == "Find my Mac" {
+                    // VG-025: the link to the Mac app can be sent or copied.
+                    XCTAssertTrue(element("ph.onboarding.shareMacLink").exists, "No way to send the Mac app link")
+                    reachedEnd = true
+                    break
+                }
+                next.tap()
+                sleep(1)
+            }
+            XCTAssertTrue(reachedEnd, "Onboarding never reached Find my Mac (\(tag), AX3)")
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// VG-024: onboarding names the Deck, Ask, the Type panel and Send, on a
+    /// page of its own that Skip still skips. Sends nothing to the Mac.
+    func test77_OnboardingIntroducesDeckAndAsk() {
+        launch(onboarded: false)
+        var titles: [String] = []
+        for _ in 0..<8 {
+            let title = element("ph.onboarding.title")
+            if title.waitForExistence(timeout: 3) { titles.append(title.label) }
+            let next = element("ph.onboarding.continue")
+            guard next.waitForExistence(timeout: 3), next.label != "Find my Mac" else { break }
+            next.tap()
+            sleep(1)
+        }
+        snap("onboarding-last-page")
+        XCTAssertTrue(titles.contains("Buttons, Ask and typing"), "No page introduces the Deck and Ask: \(titles)")
+        XCTAssertEqual(titles.count, 6, "Expected six onboarding pages: \(titles)")
+        // Skip from the first page still leaves at once.
+        app.terminate()
+        launch(onboarded: false)
+        XCTAssertTrue(tapIfExists("ph.onboarding.skip"), "No Skip on the first page")
+        sleep(2)
+        XCTAssertFalse(element("ph.onboarding.continue").exists, "Skip didn't leave onboarding")
+    }
+
+    /// VG-004 / VG-005 / VG-008 (Ask): once a plan shows, Run, Save as key,
+    /// Edit and New request are all hittable without scrolling (iPad
+    /// portrait cut them in half), and after a palette result runs, the
+    /// field is empty. Plans only; runs nothing on the Mac.
+    func test78_AskActionsPinned() {
+        launch()
+        guard connect() else { return }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+        guard openAsk() else { snap("no-ask"); return }
+        let field = element("ph.ask.field")
+        guard field.waitForExistence(timeout: 3) else { snap("no-ask-field"); return }
+        if !hasKeyboardFocus(field) { field.tap() }
+        field.typeText("open safari, wait 1 second, press return, open notes")
+        _ = tapIfExists("ph.ask.submit")
+        sleep(3)
+        snap("ask-plan-portrait")
+        for id in ["ph.ask.run", "ph.ask.saveAsKey", "ph.ask.edit", "ph.ask.newRequest"] {
+            let button = element(id)
+            XCTAssertTrue(button.waitForExistence(timeout: 3), "\(id) is missing under the plan")
+            XCTAssertTrue(button.isHittable, "\(id) isn't hittable without scrolling (VG-004)")
+        }
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "{answer}")).firstMatch.exists, "A raw {answer} token shows (VG-007)")
+        closeAsk()
+    }
+
+    /// VG-023 (loupe): the loupe names itself and closes from its own
+    /// button. Uses the QA stand-in mirror (`-qa.fakeLoupeMirror`), so no
+    /// click reaches the Mac.
+    func test79_LoupeCaptionAndClose() {
+        launch(extraArguments: ["-qa.fakeLoupeMirror", "YES"])
+        guard connect() else { return }
+        guard openTypePanel() else { return }
+        guard tapIfExists("ph.type.target") else { snap("loupe-missing-target"); return }
+        let loupe = element("ph.type.loupe")
+        guard loupe.waitForExistence(timeout: 3) else { snap("loupe-paywall"); return }
+        sleep(1)
+        snap("loupe-caption")
+        XCTAssertTrue(element("ph.type.loupe.caption").exists, "The loupe has no caption (VG-023)")
+        guard requireTap("ph.type.loupe.close", "the loupe's close button") else { return }
+        sleep(1)
+        snap("loupe-closed")
+        XCTAssertFalse(loupe.exists, "The loupe's close button didn't close it")
+    }
+
 
     /// Switches the Type panel to Live when Compose is on (build 33
     /// fixes). With no header (iPhone landscape with the keyboard up) it
