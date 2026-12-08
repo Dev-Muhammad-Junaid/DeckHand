@@ -281,6 +281,7 @@ struct ShellHeader: View {
         .accessibilityValue(settings.defaultCapture.label)
         .accessibilityHint("Captures \(settings.defaultCapture.label.lowercased()). Touch and hold for full screen, window, region or text.")
         .accessibilityIdentifier("ph.header.capture")
+        .help("Capture: tap for \(settings.defaultCapture.label.lowercased()), touch and hold for more") // VG-020
         .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.standard / 2)
         .requiresPro(.capture, badge: .circle(.bottomTrailing))
     }
@@ -295,54 +296,19 @@ struct ShellHeader: View {
         }
     }
 
-    /// More: the circles that didn't fit, Settings, and Disconnect at the
-    /// end, away from the rest. Labels never wrap (VQ-035).
+    /// More: Settings first, then the circles that didn't fit, and
+    /// Disconnect at the end, away from the rest. Labels never wrap
+    /// (VQ-035).
+    ///
+    /// Build 38 (VG-032, `test04`, `test09`, `test12` at AX3): More is the
+    /// only way to Settings without a hardware keyboard, and at AX3 the
+    /// folded circles pushed Settings past the menu's end with no scroll
+    /// cue. Settings now leads at every size, and at the Huge band the
+    /// folded circles go into one submenu (`ShellMoreMenuPlan`), so the
+    /// menu is Settings, that submenu and Disconnect. The ⋯ glyph means
+    /// More; the sliders are Settings' glyph (VG-021).
     private func moreMenu(folded actions: ShellHeaderPlan.Actions) -> some View {
         Menu {
-            if actions != .full {
-                Section {
-                    if showsMirrorToggle {
-                        lockable(.mirror) {
-                            Button(action: onToggleMirror) {
-                                Label(isMirrorActive ? "Hide screen" : "Show screen", systemImage: "rectangle.inset.topright.filled")
-                            }
-                        }
-                    }
-                    if actions == .moreOnly {
-                        lockable(.capture) {
-                            Menu {
-                                Button("Full screen", action: onFullScreen)
-                                Button("Region", action: onRegion)
-                                Button("Window", action: onWindow)
-                                Button("Read text", action: onOCR)
-                            } label: {
-                                Label("Capture", systemImage: "camera.viewfinder")
-                            }
-                        }
-                    }
-                    lockable(.sharing) {
-                        Button {
-                            transferRequest += 1
-                        } label: {
-                            Label("Send and Inbox", systemImage: "paperplane")
-                        }
-                    }
-                    if let onAsk {
-                        Button(action: onAsk) {
-                            Label("Ask", systemImage: "text.magnifyingglass")
-                        }
-                    }
-                    if let presets {
-                        Picker(selection: presets) {
-                            ForEach(LayoutPreset.allCases, id: \.self) { preset in
-                                Text(preset.title).tag(preset)
-                            }
-                        } label: {
-                            Label("Layout", systemImage: "rectangle.split.2x1")
-                        }
-                    }
-                }
-            }
             // Build 36: IDs for the walks. A hidden ⌘, command is also a
             // "Settings" button (`ShellKeyCommandsView`, frame {inf, inf}),
             // and `app.buttons["Settings"]` found it first.
@@ -350,6 +316,20 @@ struct ShellHeader: View {
                 Label("Settings", systemImage: "gearshape")
             }
             .accessibilityIdentifier("ph.header.settings")
+            if actions != .full {
+                if ShellMoreMenuPlan.groupsFoldedItems(band: typeSize.typeBand) {
+                    Menu {
+                        foldedItems(actions)
+                    } label: {
+                        Label(ShellMoreMenuPlan.foldedSubmenuTitle, systemImage: "ellipsis.circle")
+                    }
+                    .accessibilityIdentifier("ph.header.moreActions")
+                } else {
+                    Section {
+                        foldedItems(actions)
+                    }
+                }
+            }
             Divider()
             Button(role: .destructive, action: onDisconnect) {
                 Label("Disconnect", systemImage: "xmark.circle")
@@ -357,15 +337,66 @@ struct ShellHeader: View {
             .accessibilityLabel("Disconnect from \(peerName)")
             .accessibilityIdentifier("ph.header.disconnect")
         } label: {
-            PHGlyph(glyph: PixelGlyphs.settings, pitch: PixelPitch.header)
+            PHGlyph(glyph: ShellGlyphs.more, pitch: PixelPitch.header)
                 .foregroundStyle(PixelHandTheme.ink)
                 .frame(width: PixelHandTheme.ControlHeight.standard, height: PixelHandTheme.ControlHeight.standard)
                 .phGlass(in: Circle(), interactive: true)
                 .contentShape(Circle())
         }
+        .menuOrder(.fixed)
         .accessibilityLabel("More")
+        .accessibilityHint("Settings, disconnect, and what doesn’t fit in the header")
         .accessibilityIdentifier("ph.header.more")
+        .help("More")
+        .accessibilityShowsLargeContentViewer {
+            Label { Text("More") } icon: { PHGlyph(glyph: ShellGlyphs.more, pitch: PixelPitch.chip) }
+        }
         .phosphorFocusable(cornerRadius: PixelHandTheme.ControlHeight.standard / 2)
+    }
+
+    /// The circles that didn't fit in the row, as menu items.
+    @ViewBuilder
+    private func foldedItems(_ actions: ShellHeaderPlan.Actions) -> some View {
+        if showsMirrorToggle {
+            lockable(.mirror) {
+                Button(action: onToggleMirror) {
+                    Label(isMirrorActive ? "Hide screen" : "Show screen", systemImage: "rectangle.inset.topright.filled")
+                }
+            }
+        }
+        if actions == .moreOnly {
+            lockable(.capture) {
+                Menu {
+                    Button("Full screen", action: onFullScreen)
+                    Button("Region", action: onRegion)
+                    Button("Window", action: onWindow)
+                    Button("Read text", action: onOCR)
+                } label: {
+                    Label("Capture", systemImage: "camera.viewfinder")
+                }
+            }
+        }
+        lockable(.sharing) {
+            Button {
+                transferRequest += 1
+            } label: {
+                Label("Send and Inbox", systemImage: "paperplane")
+            }
+        }
+        if let onAsk {
+            Button(action: onAsk) {
+                Label("Ask", systemImage: "text.magnifyingglass")
+            }
+        }
+        if let presets {
+            Picker(selection: presets) {
+                ForEach(LayoutPreset.allCases, id: \.self) { preset in
+                    Text(preset.title).tag(preset)
+                }
+            } label: {
+                Label("Layout", systemImage: "rectangle.split.2x1")
+            }
+        }
     }
 
     /// A folded item for a Pro feature: as is when unlocked, otherwise a

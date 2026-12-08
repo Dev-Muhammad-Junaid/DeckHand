@@ -41,6 +41,8 @@ enum MirrorTileKeepOutPart: Hashable {
     case shellHeader
     /// The mirror pane's status line. Only the loupe reads it.
     case mirrorStatus
+    /// The Deck's Now | Pages switch above its page (build 38, VG-031).
+    case deckTabs
 }
 
 @MainActor
@@ -104,6 +106,7 @@ final class MirrorTileKeepOut {
             deckHeader: local(.deckHeader),
             deckEditGrid: local(.deckEditGrid),
             deckEmptyState: local(.deckEmptyState),
+            deckTabs: local(.deckTabs),
             band: band
         )
     }

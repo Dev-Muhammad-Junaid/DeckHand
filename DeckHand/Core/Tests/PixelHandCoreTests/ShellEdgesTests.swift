@@ -75,8 +75,9 @@ struct EdgeHandlePlanTests {
         #expect(!EdgeHandlePlan.closes(.leading, plan: landscapeNoSidebar, column: column(landscapeNoSidebar, collapsed: false)))
         #expect(EdgeHandlePlan.closes(.trailing, plan: landscape, column: column(landscape, collapsed: false)))
         #expect(!EdgeHandlePlan.closes(.trailing, plan: landscape, column: column(landscape, collapsed: true)))
-        // Landscape loses the column's collapse button; portrait keeps it.
-        #expect(!EdgeHandlePlan.columnShowsCollapseButton(form: .columns, column: column(landscape, collapsed: false)))
+        // Build 38 (VG-029): landscape shows the column's collapse button
+        // again, as portrait does.
+        #expect(EdgeHandlePlan.columnShowsCollapseButton(form: .columns, column: column(landscape, collapsed: false)))
         #expect(EdgeHandlePlan.columnShowsCollapseButton(form: .sideBySide, column: column(portrait, collapsed: false)))
         #expect(!EdgeHandlePlan.columnShowsCollapseButton(form: .sideBySide, column: column(portrait, collapsed: false, preset: .screen)))
         #expect(!EdgeHandlePlan.closesOnTapOutside(.columns))

@@ -14,7 +14,7 @@
 //  Redo and the page menu in the header. Decks are Pro: in the free plan
 //  the surface is one empty state whose button carries the Pro lock.
 //  The header goes to two rows when one would crush it (`DeckHeaderPlan`);
-//  the page number is only in the dot-matrix counter.
+//  the page number is only in the page dots (build 38, VG-043).
 //
 //  Suggestions (UX-021, D7): under an app page's grid (and the Context
 //  page's, for the front app), `DeckSuggestionsPanel` offers ghost keys
@@ -87,7 +87,7 @@ struct DeckSurface: View {
                         }
                     }
                     // The whole header row, centred as before: the floating
-                    // screen tile keeps clear of its counter, pin and Edit
+                    // screen tile keeps clear of its pin and Edit
                     // (build 19, `MirrorTilePlacement.surfaceLayout`).
                     .frame(maxWidth: .infinity)
                     .mirrorTileKeepOut(.deckHeader, owner: sender)
@@ -164,16 +164,13 @@ struct DeckSurface: View {
         .sheet(item: $moreApp) { app in
             AppShortcutsSheet(app: app, sender: sender) { moreApp = nil }
         }
-        .confirmationDialog(
-            "Run “\(macConfirm?.label ?? "")”?",
-            isPresented: Binding(get: { macConfirm != nil }, set: { if !$0 { macConfirm = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Run") {
-                if let key = macConfirm { runMacKey(key) }
-                macConfirm = nil
-            }
-            Button("Cancel", role: .cancel) { macConfirm = nil }
+        // Build 38 (VG-015): the same opaque confirm sheet as the keys.
+        .sheet(item: $macConfirm) { key in
+            KeyRunConfirmSheet(
+                title: "Run “\(key.label)”?",
+                message: key.action.summary { apps[$0]?.displayName },
+                onRun: { runMacKey(key) }
+            )
         }
         .confirmationDialog("Delete “\(shownTitle)”?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete page", role: .destructive) { model.deleteShownPage() }
@@ -204,17 +201,18 @@ struct DeckSurface: View {
 
     // MARK: Header
 
-    /// Name, counter, pin and Edit: one row when `DeckHeaderPlan` says it
+    /// Name, pin and Edit: one row when `DeckHeaderPlan` says it
     /// fits, otherwise the name on its own row and the controls under it
     /// (iPad deck columns, Large and Huge type; VQ-024, VQ-065).
     @ViewBuilder
     private func header(grid: DeckGrid, plan: DeckHeaderPlan, showsMacMenu: Bool) -> some View {
         Group {
             if plan.isOneRow {
+                // Build 38 (VG-043): the page dots are the one page
+                // indicator; the counter repeated them.
                 HStack(spacing: PixelHandTheme.Space.md) {
                     pageBadge
                     pageTitle
-                    if plan.showsCounter { counter }
                     if showsMacMenu { macMenu }
                     pinButton
                     editButton
@@ -225,12 +223,22 @@ struct DeckSurface: View {
                         pageBadge
                         pageTitle
                     }
-                    HStack(spacing: PixelHandTheme.Space.sm) {
-                        if plan.showsCounter { counter }
-                        Spacer(minLength: 0)
-                        if showsMacMenu { macMenu }
-                        pinButton
-                        editButton
+                    // VG-013: at AX sizes Edit was cut by the column's edge;
+                    // the controls wrap onto a second line instead.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: PixelHandTheme.Space.sm) {
+                            Spacer(minLength: 0)
+                            if showsMacMenu { macMenu }
+                            pinButton
+                            editButton
+                        }
+                        VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
+                            HStack(spacing: PixelHandTheme.Space.sm) {
+                                if showsMacMenu { macMenu }
+                                pinButton
+                            }
+                            editButton
+                        }
                     }
                 }
             }
@@ -256,12 +264,6 @@ struct DeckSurface: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The page number, in dot-matrix only (the subtitle no longer repeats
-    /// it; VQ-082).
-    private var counter: some View {
-        PageCounter(current: shownIndex + 1, total: pages.count)
-    }
-
     private var pinButton: some View {
         Button {
             model.togglePin()
@@ -277,6 +279,7 @@ struct DeckSurface: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel(isPinned ? "Unpin page" : "Pin page")
         .accessibilityIdentifier("ph.deck.pin")
+        .help(isPinned ? "Unpin page" : "Pin page") // VG-020
         .accessibilityHint("A pinned page stays when the app in front changes")
     }
 
@@ -345,11 +348,20 @@ struct DeckSurface: View {
                 VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
                     editTitle
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: PixelHandTheme.Space.sm) {
-                        undoButton(glyphOnly: plan.undoIsGlyphOnly)
-                        Spacer(minLength: 0)
-                        pageMenu
-                        doneButton
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: PixelHandTheme.Space.sm) {
+                            undoButton(glyphOnly: plan.undoIsGlyphOnly)
+                            Spacer(minLength: 0)
+                            pageMenu
+                            doneButton
+                        }
+                        VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
+                            HStack(spacing: PixelHandTheme.Space.sm) {
+                                undoButton(glyphOnly: plan.undoIsGlyphOnly)
+                                pageMenu
+                            }
+                            doneButton
+                        }
                     }
                 }
             }
@@ -469,6 +481,7 @@ struct DeckSurface: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel("Page options")
         .accessibilityIdentifier("ph.deck.pageMenu")
+        .help("Page options") // VG-020
     }
 
     // MARK: Pages
@@ -518,12 +531,10 @@ struct DeckSurface: View {
                             ForEach(keys) { shown in keyView(shown, page: page, grid: grid, asRow: false, caption: shelved.captions[shown.id]) }
                             if let more = shelved.more { moreKey(more, size: grid.keySize) }
                             if editing {
+                                // Build 38 (VG-042): "Add key" is the one
+                                // empty slot. The grey dashed slots after it
+                                // looked tappable and did nothing visible.
                                 addKey(size: grid.keySize)
-                                // Fill the row with dashed ghost slots, so an
-                                // empty page reads as editable (VQ-048).
-                                ForEach(0..<ghostSlots(keyCount: keys.count, columns: grid.columns), id: \.self) { _ in
-                                    ghostSlot(size: grid.keySize)
-                                }
                             }
                         }
                     }
@@ -662,23 +673,6 @@ struct DeckSurface: View {
         .accessibilityHint("Opens the action library")
     }
 
-    /// Empty dashed slots after "Add key" up to the end of its row (a full
-    /// first row on an empty page).
-    private func ghostSlots(keyCount: Int, columns: Int) -> Int {
-        let columns = max(1, columns)
-        let used = (keyCount + 1) % columns
-        return used == 0 ? 0 : columns - used
-    }
-
-    private func ghostSlot(size: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: PixelHandTheme.Radius.key, style: .continuous)
-            .strokeBorder(PixelHandTheme.ink3.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-            .frame(width: size, height: size)
-            .contentShape(Rectangle())
-            .onTapGesture { isLibraryPresented = true }
-            .accessibilityHidden(true)
-    }
-
     private var addRow: some View {
         DeckKeyRow(title: "Add key", glyph: PixelGlyphs.add) {
             isLibraryPresented = true
@@ -815,6 +809,7 @@ struct DeckSurface: View {
         .phosphorFocusable(cornerRadius: PixelHandTheme.Radius.key)
         .accessibilityLabel("Mac keys")
         .accessibilityIdentifier("ph.deck.macMenu")
+        .help("Mac keys") // VG-020
     }
 
     private func runMacKey(_ key: PixelHandCore.DeckKey) {

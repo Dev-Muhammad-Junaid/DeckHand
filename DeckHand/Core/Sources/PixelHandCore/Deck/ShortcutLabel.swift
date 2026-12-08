@@ -168,6 +168,12 @@ extension DeckGlyphs {
     /// key).
     public static func resolveForDisplay(_ key: DeckKey) -> ResolvedKeyGlyph {
         let resolved = resolve(key)
+        // Build 38 (VG-011): an Action draws its own kind (an app's icon,
+        // Ask, Type, a Mac action), not the Type or Build placeholder that
+        // every Action key had.
+        if ActionKeyGlyph.usesActionGlyph(key, resolved: resolved), case let .sequence(steps) = key.action {
+            return ActionKeyGlyph.glyph(for: steps)
+        }
         guard case let .pixel(bitmap) = resolved, bitmap == PixelGlyphs.keyboard else { return resolved }
         switch key.action {
         case .shortcut, .appShortcut, .menuCommand:

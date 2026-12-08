@@ -92,4 +92,14 @@ public enum PointerSurfaceLayout {
     public static func showsClickStrip(enabled: Bool, padHeight: Double) -> Bool {
         enabled && padHeight >= minimumPadHeightForStrip
     }
+
+    /// Build 38 (VG-028): the same rule for the pad's whole pane, inset
+    /// included. Split gives the pad's pane at least
+    /// `minimumPadHeightForStrip` (`PaneSplit.minimumPadHeight`), but the
+    /// surface measured itself inside its own bottom inset, so iPad
+    /// landscape's pad read about 230 pt and lost Click and Right-click on
+    /// rotation. A pane Split sized for the strip keeps it.
+    public static func showsClickStrip(enabled: Bool, paneHeight: Double, bottomInset: Double) -> Bool {
+        showsClickStrip(enabled: enabled, padHeight: paneHeight + max(0, bottomInset))
+    }
 }

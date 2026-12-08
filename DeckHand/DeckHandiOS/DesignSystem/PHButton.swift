@@ -139,6 +139,12 @@ struct GlassCircleButton: View {
         .frame(minWidth: PixelHandTheme.ControlHeight.hit, minHeight: PixelHandTheme.ControlHeight.hit)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        // Build 38 (VG-020): a glyph-only circle names itself on hover
+        // (pointer) and, at accessibility sizes, on a long press.
+        .help(label)
+        .accessibilityShowsLargeContentViewer {
+            Label { Text(label) } icon: { PHGlyph(glyph: glyph, pitch: PixelPitch.chip) }
+        }
     }
 }
 

@@ -80,8 +80,15 @@ struct SurfaceTabBar: View {
         // Now the glass is a shape behind the tabs, and the tabs are plain
         // buttons above it. The capsule still groups them for VoiceOver
         // (`.contain`; each tab says its name and whether it is selected).
-        // It looks the same: the same glass, in the same capsule, morphing
-        // with Ask's in the glass group.
+        // Build 38 (VG-003): that wasn't enough either. The glass group
+        // was a `GlassEffectContainer`, which draws all its glass in one
+        // layer above everything else in it: the capsule covered the tabs
+        // (their labels washed out, almost invisible in dark), and the
+        // tabs' glass merged with Ask's interactive glass beside it, so
+        // the hit test at a tab answered Ask's glass. `phGlassGroup` no
+        // longer makes a container (see `PHGlass.swift`): the capsule is
+        // drawn behind the tabs, and each tab is the top of its own hit
+        // test. The capsule and Ask's circle no longer morph together.
         .background {
             Capsule()
                 .fill(Color.clear)

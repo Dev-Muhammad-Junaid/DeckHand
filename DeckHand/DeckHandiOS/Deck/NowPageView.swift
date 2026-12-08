@@ -27,6 +27,8 @@ import SwiftUI
 struct NowPageView: View {
     let session: ControlSessionModel
     let sender: TrackpadSender
+    /// Shows the Deck's Pages tab (the empty state's button, VG-014).
+    var onOpenPages: (() -> Void)?
 
     @ObservedObject private var store = DeckStore.shared
     @ObservedObject private var habits = NowHabitStore.shared
@@ -59,6 +61,13 @@ struct NowPageView: View {
                             identifier: "ph.now.habitRow",
                             empty: nil
                         )
+                        // VG-012: what the Asks first mark means, said once.
+                        if (plan.appRow + plan.habitRow).contains(where: { $0?.key.asksFirst == true }) {
+                            Text(DeckKeyFacePlan.asksFirstExplanation)
+                                .font(.footnote)
+                                .foregroundStyle(PixelHandTheme.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .padding(.leading, CGFloat(grid.leadingMargin))
                     .padding(.trailing, CGFloat(grid.trailingMargin))
@@ -100,16 +109,31 @@ struct NowPageView: View {
         let lastFilled = slots.lastIndex { $0 != nil }
         let shown: [Int] = lastFilled.map { Array(0...$0) } ?? []
         VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
+            // VG-030: two lines at accessibility sizes ("Your usual next
+            // st…" was cut at AX3).
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(PixelHandTheme.ink2)
-                .lineLimit(1)
+                .lineLimit(typeSize.typeBand == .standard ? 1 : 2)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if let empty, shown.isEmpty {
                 Text(empty)
                     .font(.footnote)
                     .foregroundStyle(PixelHandTheme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
+                    // VG-031: the floating screen tile keeps clear of it.
+                    .mirrorTileKeepOut(.deckEmptyState, owner: sender)
+                // VG-014: the empty state leads somewhere: the front app's
+                // page in Pages, in edit mode (made if there is none).
+                if let front = session.activeBundleID {
+                    Button(NowEmptyStateCopy.addKeysTitle(appName: apps[front]?.displayName)) {
+                        openPage(for: front)
+                    }
+                    .buttonStyle(.ph(.secondary, size: .small))
+                    .accessibilityIdentifier("ph.now.addKeys")
+                }
             } else if asRows {
                 VStack(spacing: PixelHandTheme.Space.sm) {
                     ForEach(shown, id: \.self) { index in
@@ -138,6 +162,20 @@ struct NowPageView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+    }
+
+    /// Opens `bundleID`'s page in Pages, in edit mode, making the page
+    /// first when the deck has none for the app (VG-014).
+    private func openPage(for bundleID: String) {
+        GestureHaptic.light.trigger()
+        let model = DeckSurfaceModel.shared
+        if let page = store.document.appPage(for: bundleID) {
+            model.select(pageID: page.id)
+        } else {
+            _ = model.addPage(title: apps[bundleID]?.displayName ?? "", kind: .app(bundleID: bundleID))
+        }
+        model.isEditing = true
+        onOpenPages?()
     }
 
     private func keyView(_ item: NowKey, size: CGFloat, asRow: Bool) -> some View {

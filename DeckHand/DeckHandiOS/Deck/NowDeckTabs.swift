@@ -19,11 +19,13 @@ struct DeckTabContent: View {
     let session: ControlSessionModel
     let sender: TrackpadSender
     let tab: DeckTab
+    /// Switches to Pages (Now's empty state, VG-014).
+    var onOpenPages: (() -> Void)?
 
     var body: some View {
         switch tab {
         case .now:
-            NowPageView(session: session, sender: sender)
+            NowPageView(session: session, sender: sender, onOpenPages: onOpenPages)
         case .pages:
             DeckSurface(session: session, sender: sender)
         }
@@ -39,7 +41,9 @@ struct DeckTabbedSurface: View {
     var body: some View {
         VStack(spacing: PixelHandTheme.Space.sm) {
             DeckTabSwitch(tab: $tab)
-            DeckTabContent(session: session, sender: sender, tab: tab)
+                // VG-031: the floating screen tile keeps clear of Now | Pages.
+                .mirrorTileKeepOut(.deckTabs, owner: sender)
+            DeckTabContent(session: session, sender: sender, tab: tab, onOpenPages: { tab = .pages })
         }
     }
 }

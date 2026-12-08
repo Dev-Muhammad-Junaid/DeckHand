@@ -6,7 +6,8 @@
 //  the canvas and the app dock. What it shows comes from
 //  `ContextStripPlan`: a dialog's buttons first (default first on compact),
 //  otherwise the front app's chips, then text editing when a field has focus,
-//  then "More" (the rest of the app's shortcuts, in the Shortcuts sheet).
+//  then "More" (the rest of the app's shortcuts, in the Shortcuts sheet):
+//  a solid chip with the ⋯ glyph, pinned after the row (build 38, VG-034).
 //  The app's chips are its ranked essentials (`ShortcutStore.stripBindings`,
 //  `08-Deck-Rethink.md` §2–§4): at most 6, short titles, a category glyph,
 //  never a Mac key; a press is counted on the device for the ranking. Free plan:
@@ -60,8 +61,12 @@ struct ContextStrip: View {
                     // whenever the chips filled the width.
                     if pinsMore {
                         StripChip(item: .moreShortcuts, sender: sender, frontApp: frontApp, onOpenAppSheet: onOpenAppSheet)
+                            .fixedSize()
                             .padding(.trailing, margin)
                             .padding(.vertical, PixelHandTheme.Space.xs)
+                            // Build 38 (VG-034): nothing of the row shows
+                            // through or beside it; above the row in z.
+                            .zIndex(1)
                     }
                 }
             }
@@ -184,7 +189,11 @@ struct ContextStrip: View {
             let leading = actions.prefix(limit).map(StripItem.action)
             var result = leading + bindings.prefix(max(0, limit - leading.count)).map(StripItem.shortcut)
             if let editing {
-                result += TextFieldAction.actions(for: editing).map(StripItem.edit)
+                // Build 38 (VG-057): only the editing chips the keyboard
+                // doesn't cover (`ContextStripPlan.editingActionIDs`).
+                let kept = ContextStripPlan.editingActionIDs(for: editing)
+                let actions = TextFieldAction.actions(for: editing)
+                result += kept.compactMap { id in actions.first { $0.id == id } }.map(StripItem.edit)
             }
             if frontApp != nil {
                 result.append(.moreShortcuts)
@@ -270,16 +279,22 @@ private struct StripChip: View {
             // Labelled, so they read as media keys, not navigation (VQ-056).
             chip(title: Self.shortTitle(for: key), glyph: Self.glyph(for: key), spokenTitle: item.title)
         case .moreShortcuts:
+            // Build 38 (VG-034, VG-021): a solid chip with the ⋯ glyph. The
+            // dashed outline had no fill, so the faded chip scrolling under
+            // the row's end showed through it, and dashed means a ghost or
+            // a suggestion, which More isn't.
             ContextChip(
                 title: "More",
-                kind: .suggestion,
+                glyph: ShellGlyphs.more,
+                kind: .standard,
                 accessibilityTitle: frontApp.map { "More shortcuts for \($0.displayName)" } ?? "More shortcuts",
                 identifier: "ph.chip.more"
             ) {
                 if let frontApp { onOpenAppSheet(frontApp) }
             }
         case .proUpsell:
-            ContextChip(title: "App chips · Pro", kind: .suggestion, accessibilityTitle: "App chips, Pro") {}
+            // VG-021: the lock says Pro; dashed is for ghosts only.
+            ContextChip(title: "App chips · Pro", glyph: PixelGlyphs.lock, kind: .standard, accessibilityTitle: "App chips, Pro") {}
                 .requiresPro(.decks)
         case .idle:
             HStack(spacing: PixelHandTheme.Space.sm) {

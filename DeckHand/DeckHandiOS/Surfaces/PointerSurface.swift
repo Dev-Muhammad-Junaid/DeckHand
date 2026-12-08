@@ -92,7 +92,13 @@ struct PointerSurface: View {
 
     @ViewBuilder
     private func pad(height: CGFloat) -> some View {
-        let stripShown = PointerSurfaceLayout.showsClickStrip(enabled: showsClickStrip, padHeight: Double(height))
+        // Build 38 (VG-028): judged on the pane the shell gave the pad
+        // (this view's bottom inset included), so landscape keeps the strip.
+        let stripShown = PointerSurfaceLayout.showsClickStrip(
+            enabled: showsClickStrip,
+            paneHeight: Double(height),
+            bottomInset: Double(PixelHandTheme.Space.sm)
+        )
         let shape = RoundedRectangle(cornerRadius: PixelHandTheme.Radius.pane, style: .continuous)
 
         PixelSurface(cornerRadius: PixelHandTheme.Radius.pane, showsGrid: false) {
