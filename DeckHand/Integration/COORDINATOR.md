@@ -390,3 +390,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   - `test28` is only partly explained; the new logs should show the cause on the Mac run.
 - 2026-12-06 18:50 UTC: the primary started `loom-flaky` (the build 36 Loom test hang). It merges into build 37 if the Mac still hasn't started 37. Build 37 has waited 4 days for the Mac.
 - 2026-12-06 19:40 UTC: loom-flaky is READY; merged into build 37 at `0dae0dd` (the Mac hadn't started 37). The Loom diff has no product names and the public API is unchanged. Core and the type check are green. The STATUS build 37 entry asks for the Loom loop command.
+- 2026-12-08 07:45 UTC: the Mac side pushed `08bdde5` (a LoomKit test-wait overload so the loom-flaky dedup tests compile). This is a sign that build 37 is in progress on the Mac. Test-only Loom change, with no product names. Waiting for the "Mac build results (build 37)" section.
