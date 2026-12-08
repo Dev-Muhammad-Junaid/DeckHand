@@ -3635,4 +3635,50 @@ Not covered:
 - widgets, Control Center, Shortcuts and the Lock Screen;
 - multiple Macs.
 
-Status: TESTED (build 37) — visual guide done (57 findings, 3 P1); perf Part B on the simulator: live-sync round trip and mirror fps over budget; Wi-Fi measurements need the real iPad
+## Build 38 queued (2026-12-08)
+
+Build 37 plus three fix lanes, merged at `e5b15fc`. Core passes 1962 tests on Linux and the Linux type check is green.
+- **`b38-shell`** (`LANE-b38-shell.md`):
+  - VG-003: the iPhone tab glass no longer covers the tabs (the `ph.tab.*` hit test);
+  - More's search filters, and More is reachable on iPhone;
+  - the iPad landscape left handle and `header.more`;
+  - Settings is reachable at AX3 (VG-032);
+  - the Deck, header, strip and right-column VG P2s.
+- **`b38-surfaces`** (`LANE-b38-surfaces.md`):
+  - VG-001: the onboarding buttons are pinned;
+  - VG-002: the AX3 hint's "Got it";
+  - VG-004 to VG-009 (Ask), the Free plan and paywall, the new onboarding page (VG-024), the Type panel and the loupe.
+- **`b38-sync`** (`LANE-b38-sync.md`):
+  - iPad bug B (tap at the field's start now moves the caret);
+  - `test29` on iPhone;
+  - a faster live-sync apply (read-back pacing);
+  - the mirror defaults to 30 fps;
+  - the Loom overlay and transfer-engine test waits were widened (test files only);
+  - `test19` now closes Mission Control itself.
+
+Compile risks are listed in each LANE file (DeckKey `ViewThatFits`, KeyRunConfirmSheet presentation APIs, and LiveTypingField's tap watch are first).
+
+**Mac should do** (targeted walks; both devices unless noted):
+
+1. Build, Core, and the app tests.
+2. **Loom loop** (`LANE-loom-flaky.md`, "Mac command"): dedup 200/200, LoomKit 50/50, full package 5/5.
+3. **Send nothing to the Mac:**
+   - iPhone tab bar: `test57`, `test47`, `test16`.
+   - iPad landscape: `test73`, `test40`, `test41`, `test59`, `test71`, `test75` (`test75` also checks the iPhone rail).
+   - Header, More and Settings: `test69`, `test72` (AX3), `test37`, `test58`, `test70`, `test09`, `test12`, `test35`, `test49`.
+   - Deck: `test05`, `test38`, `test39`, `test74` (Cancel only).
+   - New from b38-surfaces: `test76` (AX3 onboarding), `test77`, `test78`, `test79`.
+   - Touched by b38-surfaces: `test01`, `test02` (iPhone 17e landscape if available), `test03`, `test23`, `test20`, `test22`, `test61`, `test43`, `test53`.
+4. **Act on the Mac** (scratch TextEdit in front):
+   - `test19`, then `test28` straight after it without the script's Escape.
+   - `test29` with `PH_QA_LIVE_SYNC=1`: three times in a row on the iPhone, once on the iPad.
+   - `test30` and `test66` with `PH_QA_LIVE_SYNC=1` (and `PH_QA_LIVE_SYNC_OUT` for `test30`): iPad portrait and landscape, and the iPhone. Reset the scratch document after `test66`.
+   - `test28` with `PH_QA_LIVE_SYNC_READY`.
+   - `test04` (also at AX3), `test21`, `test45`, `test46`.
+   - `test31` last.
+5. **Perf re-check** (Part B method from build 37):
+   - `liveSync.roundTrip` p95, against the 120 ms budget;
+   - the mirror's delivered fps (expect 30) and the Mac's mirror CPU, against the 25 % budget, on `test06` or `test14`.
+6. **Visual guide spot retake:** onboarding, Ask, the Free plan and paywall at AX3, plus the iPhone tab bar (VG-001 to VG-004).
+
+Status: READY FOR MAC BUILD (build 38)
