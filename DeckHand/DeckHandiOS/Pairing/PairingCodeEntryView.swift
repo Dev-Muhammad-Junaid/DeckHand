@@ -410,8 +410,11 @@ struct PairingCodeEntryView: View {
         if target == nil, showsChooser {
             return (PairingTargetChoice.chooseNotice, PixelHandTheme.warning)
         }
+        // VG-026 (build 37): before anything is typed this is an
+        // instruction, not "Not connected…", which read like an error. A
+        // failed attempt still says so above (`notice`, `lastCodeResult`).
         if !isConnected, target != nil {
-            return ("Not connected to \(targetName) now. Pixel Hand connects again and sends the code.", .white.opacity(0.7))
+            return (PairingSheetLayout.menuBarInstruction(targetName: targetName), .white.opacity(0.7))
         }
         return ("No code on \(targetName)? Choose “Pair a device” in Pixel Hand’s menu bar there. A paired \(isPhone ? "iPhone" : "iPad") connects without asking.", .white.opacity(0.7))
     }

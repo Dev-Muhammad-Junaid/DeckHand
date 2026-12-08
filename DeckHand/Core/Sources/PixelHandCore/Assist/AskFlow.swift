@@ -121,11 +121,30 @@ public struct AskFlow: Sendable, Hashable {
         switch stage {
         case .request: []
         case .planning: [.cancel]
-        case .plan: isDraft ? [.saveAsKey, .edit, .run, .newRequest] : [.run, .saveAsKey, .edit, .newRequest]
+        // VG-005 (build 37): one fixed order in every state, Run (or Run
+        // again) · Save as key · Edit · New request, so a button never
+        // moves between states. `primaryAction` says which one is filled.
+        case .plan: [.run, .saveAsKey, .edit, .newRequest]
         case .editing: [.doneEditing]
         case .running: [.stop]
-        case .result: [.newRequest, .runAgain, .saveAsKey, .edit]
+        case .result: [.runAgain, .saveAsKey, .edit, .newRequest]
         case .naming: [.save, .cancel]
+        }
+    }
+
+    /// The one filled button in this stage (VG-005): Run for a plan, Save
+    /// as key for a draft ("Make a key that …"), Edit when part of the
+    /// request wasn't understood (VG-008), New request after a run, Done
+    /// while editing and Save while naming. `nil` while running: Stop is
+    /// never the cobalt primary.
+    public func primaryAction(droppedPart: Bool = false) -> Action? {
+        switch stage {
+        case .request, .running: nil
+        case .planning: .cancel
+        case .plan: droppedPart ? .edit : (isDraft ? .saveAsKey : .run)
+        case .editing: .doneEditing
+        case .result: .newRequest
+        case .naming: .save
         }
     }
 

@@ -167,6 +167,24 @@ public enum TypeKey: Sendable, Hashable, Identifiable {
     /// The cap's legend in the dot-matrix font (OT-7), for keys named in
     /// words: "ESC", "HOME", "PGUP", "F5". `nil` for keys drawn as a
     /// symbol (⌫ ⏎) or a pixel arrow.
+    /// The legend drawn on the key (VG-048, build 37): words in semibold,
+    /// readable at a glance, for the keys `dotMatrixLegend` names.
+    public var wordLegend: String? {
+        switch self {
+        case let .remote(key):
+            switch key {
+            case .escape: "Esc"
+            case .tab: "Tab"
+            case .home: "Home"
+            case .end: "End"
+            case .pageUp: "PgUp"
+            case .pageDown: "PgDn"
+            default: nil
+            }
+        case let .function(number): "F\(number)"
+        }
+    }
+
     public var dotMatrixLegend: String? {
         switch self {
         case let .remote(key):

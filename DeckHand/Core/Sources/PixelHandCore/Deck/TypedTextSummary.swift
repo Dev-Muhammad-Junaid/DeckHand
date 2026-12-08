@@ -28,9 +28,15 @@ public enum TypedTextSummary {
     /// One line in plain words: "Type “youtube” then Return".
     public static func line(_ text: String) -> String {
         let (body, endsWithReturn) = split(text)
-        let shown = body.count > 60 ? String(body.prefix(57)) + "…" : body
+        let then = endsWithReturn ? " then Return" : ""
+        // VG-007 (build 37): an Ask me answer reads as words, never the raw
+        // `{answer}` token: "Type your answer", or "Type “Hi ‹your answer›”".
+        let token = AskMeStep.answerToken
+        if body.trimmingCharacters(in: .whitespaces) == token { return "Type your answer" + then }
+        let rendered = body.replacingOccurrences(of: token, with: "‹your answer›")
+        let shown = rendered.count > 60 ? String(rendered.prefix(57)) + "…" : rendered
         if shown.isEmpty { return endsWithReturn ? "Press Return" : "Type “”" }
-        return endsWithReturn ? "Type “\(shown)” then Return" : "Type “\(shown)”"
+        return "Type “\(shown)”" + then
     }
 
     /// A new key's label: the text's first words, cut to the deck's label

@@ -29,6 +29,8 @@ import SwiftUI
 
 struct FocusLoupeView: View {
     let session: ControlSessionModel
+    /// Closes the loupe (VG-023: it had no close control of its own).
+    var onClose: (() -> Void)?
 
     @EnvironmentObject private var settings: DeckHandSettings
     @Environment(\.entitlements) private var entitlements
@@ -58,6 +60,9 @@ struct FocusLoupeView: View {
             RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
                 .strokeBorder(PixelHandTheme.hairline, lineWidth: PixelHandTheme.Stroke.hairline)
         )
+        // VG-023 (build 37): what it is, what a tap and a drag do, and a
+        // way to close it, on the loupe itself.
+        .overlay(alignment: .top) { titleBar }
         .shadow(color: .black.opacity(0.12), radius: 12, y: 3)
         // Build 27 bug 1: the picture inside is the whole mirror frame
         // scaled up and offset (about 4,536 pt wide on iPad), and neither
@@ -80,6 +85,39 @@ struct FocusLoupeView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(loupeDescription)
         .accessibilityIdentifier("ph.type.loupe")
+    }
+
+    private var titleBar: some View {
+        HStack(spacing: PixelHandTheme.Space.sm) {
+            Text(LoupeCopy.caption)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, PixelHandTheme.Space.sm)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.black.opacity(0.55)))
+                // Taps go through to the loupe under it.
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("ph.type.loupe.caption")
+            Spacer(minLength: 0)
+            if let onClose {
+                Button(action: onClose) {
+                    PHGlyph(glyph: PixelGlyphs.close, pitch: 1.4)
+                        .foregroundStyle(Color.white)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.black.opacity(0.55)))
+                        .frame(width: PixelHandTheme.ControlHeight.hit, height: PixelHandTheme.ControlHeight.hit)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close the loupe")
+                .accessibilityIdentifier("ph.type.loupe.close")
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.leading, PixelHandTheme.Space.sm)
+        .padding(.top, 2)
     }
 
     /// What VoiceOver says for the loupe: what it shows, by state.

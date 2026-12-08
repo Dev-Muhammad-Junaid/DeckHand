@@ -10,6 +10,8 @@
 //    trackpad  a lit finger trail across the grid, two touch rings
 //    mirror    the Mac's screen arriving under a scanline, LIVE strip
 //    capture   a dotted phosphor region selection, the lifted text
+//    deck      six keys arriving on the plate, one lit cobalt, the Ask
+//              field under them (VG-024, build 38)
 //    pairing   Mac and iPhone glyphs (pitch 10) joined by a beam, Wi-Fi
 //              above, the first 8 digits of a pairing code below
 //
@@ -21,7 +23,7 @@
 import SwiftUI
 
 enum OnboardingScene: Hashable {
-    case mark, trackpad, mirror, capture, pairing
+    case mark, trackpad, mirror, capture, deck, pairing
 
     /// What VoiceOver reads for the artwork.
     var accessibilityLabel: String {
@@ -30,6 +32,7 @@ enum OnboardingScene: Hashable {
         case .trackpad: "A finger trail lighting the dots of the trackpad"
         case .mirror: "Your Mac's screen arriving live"
         case .capture: "A region of the Mac's screen selected, with its text lifted out"
+        case .deck: "A deck of keys for the app in front, with the Ask field under it"
         case .pairing: "A Mac and an iPhone joined by a beam, with a pairing code below"
         }
     }
@@ -41,6 +44,7 @@ enum OnboardingScene: Hashable {
         case .trackpad: 0.9
         case .mirror: 0.8
         case .capture: 0.9
+        case .deck: 0.8
         case .pairing: 0.8
         }
     }
@@ -86,6 +90,7 @@ struct OnboardingSceneView: View {
         case .trackpad: TrackpadScene(size: size, progress: progress)
         case .mirror: MirrorScene(size: size, progress: progress)
         case .capture: CaptureScene(size: size, progress: progress)
+        case .deck: DeckScene(size: size, progress: progress)
         case .pairing: PairingScene(size: size, progress: progress)
         }
     }
@@ -389,6 +394,69 @@ private struct MirrorScene: View {
 
 /// The desktop dimmed outside a marching dotted phosphor selection, the
 /// selection's corner handles, and the text lifted out of it in dot-matrix.
+/// Six keys (2 rows of 3) arrive one after another on the plate, the
+/// second one lit cobalt as if just pressed, with the Ask field below.
+private struct DeckScene: View {
+    let size: CGFloat
+    let progress: Double
+
+    private static let labels = ["NEW TAB", "FIND", "RELOAD", "BACK", "SHARE", "RUN"]
+
+    var body: some View {
+        let k = sceneScale(size)
+        let gap = 10 * k
+        let inset = 28 * k
+        let key = (size - inset * 2 - gap * 2) / 3
+        let keyHeight = key * 0.72
+        // Keys and field centred on the plate.
+        let top = (size - (2 * keyHeight + gap + 54 * k)) / 2
+        let pitch: CGFloat = size >= 380 ? 1.6 : 1.2
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<6, id: \.self) { index in
+                let row = index / 3
+                let column = index % 3
+                let appear = min(1, max(0, (progress - Double(index) * 0.08) / 0.45))
+                let lit = index == 1 && progress > 0.75
+                RoundedRectangle(cornerRadius: 10 * k, style: .continuous)
+                    .fill(lit ? PixelHandTheme.Brand.cobalt : Color.white.opacity(0.1))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10 * k, style: .continuous)
+                            .strokeBorder(lit ? PixelHandTheme.Brand.phosphor.opacity(0.8) : Color.white.opacity(0.16), lineWidth: 1)
+                    )
+                    .overlay {
+                        DotMatrixText(Self.labels[index], pitch: pitch, label: Self.labels[index], stepsWithType: false)
+                            .foregroundStyle(lit ? Color.white : PixelHandTheme.Brand.phosphor.opacity(0.85))
+                    }
+                    .shadow(color: lit ? PixelHandTheme.Brand.glow.opacity(0.6) : .clear, radius: 6)
+                    .frame(width: key, height: keyHeight)
+                    .offset(
+                        x: inset + CGFloat(column) * (key + gap),
+                        y: top + CGFloat(row) * (keyHeight + gap) + (1 - appear) * 12 * k
+                    )
+                    .opacity(appear)
+            }
+            // The Ask field.
+            let fieldY = top + 2 * keyHeight + gap + 14 * k
+            HStack(spacing: 8 * k) {
+                DotMatrixText("ASK YOUR MAC", pitch: pitch, label: "Ask your Mac", stepsWithType: false)
+                    .foregroundStyle(Color.white.opacity(0.7))
+                Spacer(minLength: 0)
+                Circle()
+                    .fill(PixelHandTheme.Brand.cobalt)
+                    .frame(width: 22 * k, height: 22 * k)
+            }
+            .padding(.horizontal, 14 * k)
+            .frame(width: size - inset * 2, height: 40 * k)
+            .background(Color.white.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+            .offset(x: inset, y: fieldY)
+            .opacity(max(0, (progress - 0.5) / 0.5))
+        }
+        .frame(width: size, height: size, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct CaptureScene: View {
     let size: CGFloat
     let progress: Double

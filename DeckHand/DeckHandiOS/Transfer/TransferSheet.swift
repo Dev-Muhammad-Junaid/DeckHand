@@ -452,6 +452,8 @@ private struct SendPanel: View {
         nonmutating set { presenter.lastTarget = newValue }
     }
     @State private var photoSelection: [PhotosPickerItem] = []
+    /// Whether the clipboard holds anything Paste can take (VG-054).
+    @State private var clipboardHasContent = true
     @State private var showsFileImporter = false
     @State private var loadingPhotos = false
     /// A passing line under the field ("The clipboard is empty.").
@@ -538,6 +540,28 @@ private struct SendPanel: View {
             .frame(width: width, height: height)
         }
         .frame(maxWidth: .infinity)
+        // VG-054 (build 37): the system dims Paste when there's nothing to
+        // paste; say why instead of leaving it looking broken. The `has…`
+        // checks never show "Allow Paste".
+        .overlay(alignment: .bottomTrailing) {
+            if !clipboardHasContent {
+                Text("Clipboard empty")
+                    .font(.caption)
+                    .foregroundStyle(PixelHandTheme.ink2)
+                    .padding(.trailing, PixelHandTheme.Space.xs)
+                    .offset(y: 20)
+                    .accessibilityIdentifier("ph.send.clipboardEmpty")
+            }
+        }
+        .padding(.bottom, clipboardHasContent ? 0 : 18)
+        .onAppear(perform: refreshClipboard)
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in refreshClipboard() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in refreshClipboard() }
+    }
+
+    private func refreshClipboard() {
+        let board = UIPasteboard.general
+        clipboardHasContent = board.hasStrings || board.hasImages || board.hasURLs || board.numberOfItems > 0
     }
 
     /// One field for text or a link, with its Add button inside: the Ask

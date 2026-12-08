@@ -14,6 +14,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct OnboardingView: View {
     let onFinish: () -> Void
@@ -25,6 +26,8 @@ struct OnboardingView: View {
     @State private var direction = 1
     /// The iPhone Duo's hinge (iOS 27.1+), for the two-pane layout.
     @State private var hingeStatus: DuoHingeStatus?
+    /// The last page's Copy link was tapped (VG-025).
+    @State private var linkCopied = false
 
     private let pages = OnboardingPage.all
     private var isLast: Bool { page == pages.count - 1 }
@@ -32,7 +35,11 @@ struct OnboardingView: View {
     var body: some View {
         GeometryReader { proxy in
             let metrics = LayoutMetrics(width: proxy.size.width, height: proxy.size.height)
-            let twoColumns = metrics.usesTwoColumnPages
+            let layout = OnboardingLayout(
+                width: Double(proxy.size.width),
+                height: Double(proxy.size.height),
+                accessibilityText: typeSize.isAccessibilitySize
+            )
             let crease = DuoPoseMachine.band(for: DuoCrease.input(proxy: proxy, hingeStatus: hingeStatus))
             Group {
                 if let crease {
@@ -41,10 +48,11 @@ struct OnboardingView: View {
                 } else {
                     VStack(spacing: 0) {
                         topBar(metrics: metrics)
-                        if twoColumns {
-                            twoColumnPage(metrics: metrics, size: proxy.size)
-                        } else {
-                            singleColumnPage(metrics: metrics, size: proxy.size)
+                        switch layout.arrangement {
+                        case .twoColumns:
+                            twoColumnPage(metrics: metrics, layout: layout, size: proxy.size)
+                        case .stacked:
+                            stackedPage(metrics: metrics, layout: layout, size: proxy.size)
                         }
                     }
                 }
@@ -61,54 +69,50 @@ struct OnboardingView: View {
 
     // MARK: - Layouts
 
-    /// Phones in portrait, iPad portrait and Split View: scene, text and
-    /// bullets scroll; dots and buttons stay pinned at the bottom. At
-    /// accessibility sizes the dots and buttons scroll after the text, so
-    /// the text never runs under them (VQ-064, `07-Polish-Spec.md` §6).
-    /// Body copy and bullets are leading-aligned under a leading-aligned
-    /// title; only the scene is centred (VQ-019, §5.8).
-    private func singleColumnPage(metrics: LayoutMetrics, size: CGSize) -> some View {
+    /// Phones, iPad portrait at every size, and Split View: art, text and
+    /// bullets scroll; the dots and buttons are pinned above the bottom
+    /// safe area on every text size (VG-001, build 37: at AX3 Continue used
+    /// to scroll under the home indicator). At AX sizes the art shrinks or
+    /// goes (`OnboardingLayout`). Body copy and bullets are leading-aligned
+    /// under a leading-aligned title; only the art is centred (VQ-019).
+    private func stackedPage(metrics: LayoutMetrics, layout: OnboardingLayout, size: CGSize) -> some View {
         let isRoomy = metrics.widthClass != .compact
-        let nominal: CGFloat = isRoomy ? 340 : 248
-        // Keeps the scene from pushing the title off a short screen.
-        let scene = min(nominal, max(168, (size.height * 0.34).rounded()))
-        let textWidth: CGFloat = isRoomy ? 520 : 340
-        let controlsScroll = typeSize.isAccessibilitySize
-        return VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: isRoomy ? 40 : 28) {
-                    sceneView(size: scene)
-                    VStack(alignment: .leading, spacing: isRoomy ? 28 : 20) {
-                        text(alignment: .leading, maxWidth: textWidth, roomy: isRoomy)
-                        bullets(alignment: .leading)
-                    }
-                    .frame(maxWidth: textWidth, alignment: .leading)
-                    .modifier(PageTextTransition(page: page, direction: direction, reduceMotion: reduceMotion))
-                    if controlsScroll {
-                        controls(roomy: isRoomy)
-                    }
+        let textWidth: CGFloat = isRoomy ? 560 : 340
+        return ScrollView {
+            VStack(spacing: isRoomy ? 40 : 28) {
+                if layout.sceneSize > 0 {
+                    sceneView(size: CGFloat(layout.sceneSize))
                 }
+                VStack(alignment: .leading, spacing: isRoomy ? 28 : 20) {
+                    text(alignment: .leading, maxWidth: textWidth, roomy: isRoomy)
+                    bullets(alignment: .leading)
+                    pageExtras
+                }
+                .frame(maxWidth: textWidth, alignment: .leading)
+                .modifier(PageTextTransition(page: page, direction: direction, reduceMotion: reduceMotion))
+            }
+            .padding(.horizontal, isRoomy ? 48 : 24)
+            .padding(.vertical, PixelHandTheme.Space.lg)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: max(0, size.height - CGFloat(OnboardingLayout.topBarHeight + layout.pinnedHeight)), alignment: .center)
+        }
+        .scrollIndicators(.automatic)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            controls(layout: layout, roomy: isRoomy)
+                .frame(maxWidth: 420)
                 .padding(.horizontal, isRoomy ? 48 : 24)
-                .padding(.vertical, PixelHandTheme.Space.lg)
+                .padding(.top, PixelHandTheme.Space.md)
+                .padding(.bottom, PixelHandTheme.Space.sm)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: max(0, size.height - (controlsScroll ? 0 : bottomReserve(roomy: isRoomy)) - 44), alignment: .center)
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
-
-            if !controlsScroll {
-                controls(roomy: isRoomy)
-                    .padding(.horizontal, isRoomy ? 48 : 24)
-                    .padding(.top, PixelHandTheme.Space.md)
-                    .padding(.bottom, isRoomy ? 24 : 8)
-            }
+                .background(PixelHandTheme.Brand.screen.opacity(0.92).ignoresSafeArea(edges: .bottom))
         }
     }
 
-    private func controls(roomy: Bool) -> some View {
-        VStack(spacing: roomy ? 24 : 16) {
+    private func controls(layout: OnboardingLayout, roomy: Bool) -> some View {
+        VStack(spacing: 16) {
             PageDots(count: pages.count, current: page)
-            buttons(maxWidth: 420)
+            buttons(stacked: layout.stacksButtons)
         }
     }
 
@@ -127,21 +131,24 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 topBar(metrics: panes.secondMetrics)
                 ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 20) {
                         text(alignment: .leading, maxWidth: 400, roomy: false)
                         bullets(alignment: .leading)
+                        pageExtras
                     }
                     .modifier(PageTextTransition(page: page, direction: direction, reduceMotion: reduceMotion))
-                    PageDots(count: pages.count, current: page)
-                    buttons(maxWidth: 400)
+                    .padding(panes.pose == .book ? .trailing : .horizontal, CGFloat(DuoPanes.outerMargin))
+                    .padding(.vertical, PixelHandTheme.Space.lg)
                 }
-                .padding(panes.pose == .book ? .trailing : .horizontal, CGFloat(DuoPanes.outerMargin))
-                .padding(.vertical, PixelHandTheme.Space.lg)
-                .frame(minHeight: max(0, CGFloat(second.height) - 48), alignment: .center)
-                }
-                .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
+                // Pinned on the Duo too (VG-001).
+                VStack(spacing: 16) {
+                    PageDots(count: pages.count, current: page)
+                    buttons(stacked: typeSize.isAccessibilitySize)
+                }
+                .frame(maxWidth: 400)
+                .padding(panes.pose == .book ? .trailing : .horizontal, CGFloat(DuoPanes.outerMargin))
+                .padding(.vertical, PixelHandTheme.Space.sm)
             }
             .frame(width: CGFloat(second.width), height: CGFloat(second.height))
             .offset(x: CGFloat(second.x), y: CGFloat(second.y))
@@ -149,39 +156,66 @@ struct OnboardingView: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    /// iPad landscape and iPhone landscape: scene left, a left-aligned text
-    /// column right with the dots and buttons under the text.
-    private func twoColumnPage(metrics: LayoutMetrics, size: CGSize) -> some View {
+    /// Landscape (iPad, large Stage Manager windows, iPhone): art left, a
+    /// leading-aligned text column right that scrolls; the dots and
+    /// buttons are pinned under the text column above the bottom safe area
+    /// (VG-001: on the iPhone 17e they used to fall off the bottom edge).
+    private func twoColumnPage(metrics: LayoutMetrics, layout: OnboardingLayout, size: CGSize) -> some View {
         let isWide = metrics.widthClass == .wide
-        let scene: CGFloat = isWide ? 400 : min(248, max(168, size.height - 120))
         let textWidth: CGFloat = isWide ? 440 : 400
-        return ScrollView {
-            HStack(alignment: .center, spacing: isWide ? 72 : 40) {
+        let gap: CGFloat = isWide ? 72 : 40
+        let scene = CGFloat(layout.sceneSize)
+        return HStack(alignment: .center, spacing: gap) {
+            if scene > 0 {
                 sceneView(size: scene)
-                VStack(alignment: .leading, spacing: isWide ? 28 : 18) {
+            }
+            VStack(spacing: 0) {
+                ScrollView {
                     VStack(alignment: .leading, spacing: isWide ? 28 : 18) {
                         text(alignment: .leading, maxWidth: textWidth, roomy: isWide)
                         bullets(alignment: .leading)
+                        pageExtras
                     }
                     .modifier(PageTextTransition(page: page, direction: direction, reduceMotion: reduceMotion))
-                    PageDots(count: pages.count, current: page)
-                        .padding(.top, PixelHandTheme.Space.xs)
-                    buttons(maxWidth: textWidth)
+                    .frame(maxWidth: textWidth, alignment: .leading)
+                    .padding(.vertical, PixelHandTheme.Space.lg)
+                    .frame(minHeight: max(0, size.height - CGFloat(OnboardingLayout.topBarHeight + layout.pinnedHeight)), alignment: .center)
                 }
-                .frame(maxWidth: textWidth, alignment: .leading)
+                .scrollIndicators(.automatic)
+                .scrollBounceBehavior(.basedOnSize)
+                controls(layout: layout, roomy: isWide)
+                    .frame(maxWidth: textWidth)
+                    .padding(.top, PixelHandTheme.Space.sm)
+                    .padding(.bottom, PixelHandTheme.Space.sm)
             }
-            .padding(.horizontal, isWide ? 72 : 32)
-            .padding(.vertical, PixelHandTheme.Space.lg)
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: max(0, size.height - 44), alignment: .center)
+            .frame(maxWidth: textWidth)
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, isWide ? 72 : 32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func bottomReserve(roomy: Bool) -> CGFloat {
-        // Dots + one button row (two at AX sizes) + padding.
-        (typeSize.isAccessibilitySize ? 140 : 84) + (roomy ? 48 : 24)
+    /// The last page's way to get the Mac app onto the Mac (VG-025): share
+    /// the link (AirDrop, Messages to yourself) or copy it.
+    @ViewBuilder
+    private var pageExtras: some View {
+        if pages[page].scene == .pairing, let url = URL(string: MacAppLink.urlString) {
+            HStack(spacing: PixelHandTheme.Space.sm) {
+                ShareLink(item: url, message: Text(MacAppLink.shareMessage)) {
+                    Text(MacAppLink.shareButtonTitle)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.ph(.secondary, size: .small))
+                .accessibilityIdentifier("ph.onboarding.shareMacLink")
+                Button {
+                    UIPasteboard.general.url = url
+                    linkCopied = true
+                } label: {
+                    Text(linkCopied ? "Copied" : MacAppLink.copyButtonTitle)
+                }
+                .buttonStyle(.ph(.secondary, size: .small))
+                .accessibilityIdentifier("ph.onboarding.copyMacLink")
+            }
+        }
     }
 
     // MARK: - Pieces
@@ -261,12 +295,12 @@ struct OnboardingView: View {
         }
     }
 
-    private func buttons(maxWidth: CGFloat) -> some View {
-        let layout = typeSize.isAccessibilitySize
+    private func buttons(stacked: Bool) -> some View {
+        let layout = stacked
             ? AnyLayout(VStackLayout(spacing: PixelHandTheme.Space.md))
             : AnyLayout(HStackLayout(spacing: PixelHandTheme.Space.md))
         return layout {
-            if typeSize.isAccessibilitySize {
+            if stacked {
                 continueButton
                 if page > 0 { backButton.frame(maxWidth: .infinity) }
             } else {
@@ -274,7 +308,6 @@ struct OnboardingView: View {
                 continueButton
             }
         }
-        .frame(maxWidth: maxWidth)
     }
 
     private var backButton: some View {
@@ -349,8 +382,9 @@ struct OnboardingPage: Identifiable {
             body: "Move, click and scroll with the gestures you already know. The dots light up under your fingers.",
             bullets: [
                 Bullet(glyph: PixelGlyphs.click, text: "Two fingers to scroll"),
-                Bullet(glyph: PixelGlyphs.missionControl, text: "Three fingers to switch desktops"),
-                Bullet(glyph: PixelGlyphs.pointer, text: "Tap, then hold to drag"),
+                // VG-019: the same words as the pad's hint and Settings.
+                Bullet(glyph: PixelGlyphs.missionControl, text: GestureCopy.threeFingerBullet),
+                Bullet(glyph: PixelGlyphs.pointer, text: GestureCopy.dragBullet),
             ]
         ),
         OnboardingPage(
@@ -373,12 +407,25 @@ struct OnboardingPage: Identifiable {
                 Bullet(glyph: PixelGlyphs.readText, text: "Copy the text from any capture"),
             ]
         ),
+        // VG-024 (build 37): the parts that make Pixel Hand more than a
+        // trackpad, named once where they live. Skip still skips.
+        OnboardingPage(
+            scene: .deck,
+            title: "Buttons, Ask and typing",
+            body: "Next to the trackpad, the Deck holds keys for the app in front, and Ask turns a sentence into steps you check before they run.",
+            bullets: [
+                Bullet(glyph: PixelGlyphs.deck, text: "The Deck: keys for the app in front"),
+                Bullet(glyph: PixelGlyphs.ask, text: "Ask: say what to do, check the steps, then Run"),
+                Bullet(glyph: PixelGlyphs.keyboard, text: "The keyboard button opens the Type panel"),
+                Bullet(glyph: PixelGlyphs.send, text: "Send puts photos and files on your Mac"),
+            ]
+        ),
         OnboardingPage(
             scene: .pairing,
             title: "One step on your Mac",
             body: "Open Pixel Hand on your Mac. The first time you connect, you pair once with a code from its menu bar.",
             bullets: [
-                Bullet(glyph: PixelGlyphs.mac, text: "Free at pixelhand.app/mac"),
+                Bullet(glyph: PixelGlyphs.mac, text: "Free at \(MacAppLink.shortText)"),
                 Bullet(glyph: PixelGlyphs.wifi, text: "Same Wi-Fi, or a cable"),
                 Bullet(glyph: PixelGlyphs.lock, text: "Pair once with a code"),
             ]

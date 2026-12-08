@@ -315,10 +315,11 @@ struct SettingsVersionLine: View {
     var body: some View {
         DotMatrixText(
             VersionLine.text(version: version, build: build),
-            pitch: 1.4,
+            pitch: 1.8,
             label: VersionLine.spoken(version: version, build: build)
         )
-        .foregroundStyle(PixelHandTheme.ink3)
+        // VG-055 (build 37): readable contrast (was faint `ink3` at 1.4).
+        .foregroundStyle(PixelHandTheme.ink2)
         .accessibilityIdentifier("ph.settings.version")
         .frame(maxWidth: .infinity)
         .padding(.vertical, PixelHandTheme.Space.xl)

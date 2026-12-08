@@ -113,6 +113,13 @@ struct PointerSurface: View {
                         captionLayer
                         if !keyboardInDock && typePanel != nil { chromeLayer }
                         if !coachMarkSeen && height >= 300 {
+                            // VG-002 (build 37): a tap anywhere outside the
+                            // card dismisses it too, so a card that doesn't
+                            // fit can never lock the pad.
+                            Color.black.opacity(0.001)
+                                .contentShape(Rectangle())
+                                .onTapGesture { dismissCoachMark() }
+                                .accessibilityHidden(true)
                             PointerCoachMark { dismissCoachMark() }
                                 .padding(PixelHandTheme.Space.lg)
                                 .transition(.opacity)
@@ -380,18 +387,34 @@ struct PointerCoachMark: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: PixelHandTheme.Radius.card, style: .continuous)
-        VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
-            row(PixelGlyphs.pointer, "Rest a finger until it buzzes, then move to drag.")
-            row(PixelGlyphs.missionControl, "Three fingers: swipe up for Mission Control, sideways for Spaces.")
+        // VG-002 (build 37): "Got it" sits at the top of the card, so it is
+        // on screen however tall the text grows; the tips scroll under it
+        // when they don't fit (iPhone landscape at AX3), and their type is
+        // capped at AX1.
+        VStack(alignment: .leading, spacing: PixelHandTheme.Space.sm) {
             Button("Got it", action: onDismiss)
                 .buttonStyle(.ph(.secondary, size: .small))
                 .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("ph.trackpad.coach.gotIt")
+            ViewThatFits(in: .vertical) {
+                tips
+                ScrollView { tips }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(PixelHandTheme.Space.lg)
         .frame(maxWidth: 320)
         .background(shape.fill(PixelHandTheme.Brand.screenRaised))
         .overlay(shape.strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline))
         .accessibilityElement(children: .contain)
+    }
+
+    private var tips: some View {
+        VStack(alignment: .leading, spacing: PixelHandTheme.Space.md) {
+            row(PixelGlyphs.pointer, GestureCopy.dragHint)
+            row(PixelGlyphs.missionControl, GestureCopy.threeFingerHint)
+        }
     }
 
     private func row(_ glyph: GlyphBitmap, _ text: String) -> some View {

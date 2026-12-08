@@ -270,6 +270,12 @@ final class AskModel: ObservableObject {
                 }
             }
             guard let self, generation == self.runGeneration else { return }
+            // VG-006 (build 37): a plan whose questions became typing gets
+            // no per-row marks while it runs; once every step went through,
+            // each row shown is ticked so the plan doesn't look unrun.
+            if !marksSteps, let shown = self.plan {
+                for row in shown.steps.indices { self.deliveries[row] = .confirmed }
+            }
             self.finish(.done(steps: plan.steps.count))
         }
     }

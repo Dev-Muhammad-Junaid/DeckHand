@@ -119,6 +119,12 @@ public struct TypePanelLayout: Sendable, Hashable {
     public static let wideMaximumWidth: Double = 760
     /// Below this much room above the keyboard the header row goes.
     public static let headerMinimumRoom: Double = 300
+    /// The field's text stops growing here (VG-036): the layout sizes the
+    /// field in ~22 pt lines (`lines(forFieldHeight:)`), and at AX sizes
+    /// body text was taller than the field.
+    public static let fieldMaximumPointSize: Double = 22
+    /// The shortest a numpad row gets in a short room (VG-038).
+    public static let shortRowFloor: Double = 36
     /// From this panel width the header names the app beside its icon.
     public static let appNameMinimumWidth: Double = 560
     /// From this width the header is one row: grip 44, Live│Compose 144,
@@ -252,11 +258,20 @@ public struct TypePanelLayout: Sendable, Hashable {
         headerRows = showsHeader ? (panel >= Self.oneRowHeaderMinimumWidth ? 1 : 2) : 0
         showsAppName = panel >= Self.appNameMinimumWidth || headerRows == 2
 
-        let spec = Spec(inner: max(0, panel - 2 * Self.padding), body: body, mode: mode, numpad: showsNumpad, liveLine: liveLine)
+        var spec = Spec(inner: max(0, panel - 2 * Self.padding), body: body, mode: mode, numpad: showsNumpad, liveLine: liveLine)
         showsFieldRow = spec.fieldRow
         let chrome = 2 * Self.padding + (showsHeader
             ? Double(headerRows) * Self.headerHeight + Self.headerSpacing * Double(headerRows)
             : 0)
+        // VG-038 (build 37): in a room shorter than the numpad's 44 pt
+        // rows need (iPhone landscape, docked, with the app dock), the rows
+        // shrink to fit, never under `shortRowFloor`, instead of the last
+        // row running past the bottom edge into the home indicator.
+        if showsNumpad, let roomHeight, roomHeight.isFinite, chrome + spec.bodyRange.lowerBound > roomHeight {
+            let rows = spec.numpadRowCount
+            let fitted = ((roomHeight - chrome - spec.numpadGaps) / rows).rounded(.down)
+            spec.rowFloor = min(Self.keyPitch, max(Self.shortRowFloor, fitted))
+        }
         let bodyRange = spec.bodyRange
         heightRange = (chrome + bodyRange.lowerBound)...(chrome + bodyRange.upperBound)
         var wanted = panelHeight ?? heightRange.lowerBound
@@ -299,6 +314,8 @@ extension TypePanelLayout {
         let mode: TypeMode
         let numpad: Bool
         var liveLine = false
+        /// The numpad's shortest row: 44, or less in a short room (VG-038).
+        var rowFloor: Double = TypePanelLayout.keyPitch
 
         typealias Plan = (arrangement: Arrangement, arrowShape: ArrowCluster.Shape, blocks: [Block: Grid], actions: [ActionCell])
 
@@ -368,12 +385,17 @@ extension TypePanelLayout {
         private var rowActions: [Action] { mode == .compose ? actions : [] }
 
         /// The body heights this panel may take.
+        /// Rows the numpad body has (its keys, the arrows' row when
+        /// stacked, and the field row).
+        var numpadRowCount: Double { (numpadBesideFits ? 4.0 : 5.0) + (composeDraftRow ? 1.0 : 0) }
+        /// The gaps between the numpad body's bands.
+        var numpadGaps: Double { (numpadBesideFits ? 0 : gap) + (composeDraftRow ? gap : 0) }
+
         var bodyRange: ClosedRange<Double> {
             if numpad {
-                let draft = composeDraftRow ? 1.0 : 0
-                let rows = (numpadBesideFits ? 4.0 : 5.0) + draft
-                let gaps = (numpadBesideFits ? 0 : gap) + (composeDraftRow ? gap : 0)
-                return (rows * minCell + gaps)...(rows * maxRow + gaps)
+                let rows = numpadRowCount
+                let gaps = numpadGaps
+                return (rows * rowFloor + gaps)...(rows * maxRow + gaps)
             }
             let stackedMax = 4 * maxRow + gap
             if oneBlockFits { return (2 * minCell)...stackedMax }
@@ -472,7 +494,7 @@ extension TypePanelLayout {
             let beside = numpadBesideFits
             let rows = (beside ? 4.0 : 5.0) + (composeDraftRow ? 1 : 0)
             let gaps = (beside ? 0 : gap) + (composeDraftRow ? gap : 0)
-            let row = min(maxRow, max(minCell, (h - gaps) / rows))
+            let row = min(maxRow, max(rowFloor, (h - gaps) / rows))
             var y = 0.0
             if composeDraftRow {
                 // Compose: the draft the numpad writes into, with +⏎ and

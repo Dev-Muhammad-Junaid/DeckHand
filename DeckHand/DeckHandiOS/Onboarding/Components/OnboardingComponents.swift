@@ -55,7 +55,7 @@ struct PageTextTransition: ViewModifier {
 #Preview("Bullets and dots") {
     VStack(alignment: .leading, spacing: 16) {
         OnboardingBulletRow(bullet: .init(glyph: PixelGlyphs.click, text: "Two fingers to scroll"))
-        OnboardingBulletRow(bullet: .init(glyph: PixelGlyphs.missionControl, text: "Three fingers to switch desktops"))
+        OnboardingBulletRow(bullet: .init(glyph: PixelGlyphs.missionControl, text: GestureCopy.threeFingerBullet))
         PageDots(count: 5, current: 1)
     }
     .padding(24)

@@ -243,7 +243,8 @@ enum StripItem: Identifiable {
         case .media(.playPause): "Play or pause"
         case .media(.next): "Next track"
         case .moreShortcuts: "More"
-        case .proUpsell: "App chips · Pro"
+        // VG-017: the Deck rethink retired "App chips".
+        case .proUpsell: "Deck keys · Pro"
         // VQ-091: short enough for the landscape rail ("…front c…" was
         // cut there); VoiceOver still hears "on the Mac".
         case .idle: "Bring an app to the front"
@@ -293,8 +294,8 @@ private struct StripChip: View {
                 if let frontApp { onOpenAppSheet(frontApp) }
             }
         case .proUpsell:
-            // VG-021: the lock says Pro; dashed is for ghosts only.
-            ContextChip(title: "App chips · Pro", glyph: PixelGlyphs.lock, kind: .standard, accessibilityTitle: "App chips, Pro") {}
+            // VG-021: the lock says Pro; dashed is for ghosts only. VG-017: "Deck keys".
+            ContextChip(title: "Deck keys · Pro", glyph: PixelGlyphs.lock, kind: .standard, accessibilityTitle: "Deck keys, Pro") {}
                 .requiresPro(.decks)
         case .idle:
             HStack(spacing: PixelHandTheme.Space.sm) {

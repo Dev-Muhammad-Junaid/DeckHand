@@ -157,6 +157,14 @@ public struct TypePanelGeometry: Sendable, Hashable {
     public static let floatingMinimumSide: Double = 500
     /// The handles' touch target.
     public static let handleTarget: Double = 44
+    /// The shell header's height (56 pt dock-height row), kept clear by a
+    /// floating panel and its pill when there's room (VG-035, VG-037,
+    /// build 37: the panel opened over the Mac pill and the link state).
+    public static let shellHeaderKeepOut: Double = 56
+    /// The header is kept clear only while this much room is left under
+    /// it; a shorter room (the keyboard up in a short window) uses the
+    /// whole height again, so the panel never gets squeezed for it.
+    public static let headerKeepOutMinimumRoom: Double = 240
 
     // MARK: Inputs
 
@@ -178,7 +186,8 @@ public struct TypePanelGeometry: Sendable, Hashable {
         windowWidth: Double,
         windowHeight: Double,
         keyboardMinY: Double? = nil,
-        dockMinY: Double? = nil
+        dockMinY: Double? = nil,
+        headerKeepOut: Double = 0
     ) {
         style = (windowWidth < Self.floatingMinimumSide || windowHeight < Self.floatingMinimumSide) ? .docked : .floating
         // An obstacle below the container (a Stage Manager window above
@@ -186,7 +195,11 @@ public struct TypePanelGeometry: Sendable, Hashable {
         // no room, and the panel pins to the top with its header in view.
         let obstacles = [keyboardMinY, dockMinY].compactMap { $0 }.filter { $0 < container.maxY + Self.gap }
         let bottom = min(container.maxY - Self.gap, (obstacles.min() ?? .infinity) - Self.gap)
-        let top = container.minY + Self.gap
+        // Floating only: a docked panel (iPhone) needs every point of a
+        // short landscape room (VG-038).
+        let keepOut = style == .floating ? max(0, headerKeepOut) : 0
+        let underHeader = container.minY + keepOut + Self.gap
+        let top = bottom - underHeader >= Self.headerKeepOutMinimumRoom ? underHeader : container.minY + Self.gap
         let left = container.minX + Self.gap
         let right = container.maxX - Self.gap
         room = PanelRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
