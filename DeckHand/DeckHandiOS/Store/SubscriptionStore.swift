@@ -32,7 +32,11 @@ final class SubscriptionStore {
     /// What this device may use. Starts from the cache, then StoreKit;
     /// "Unlock Pro for testing" overrides it where that switch is offered.
     var entitlement: Entitlement {
-        isDeveloperUnlockActive ? DeveloperUnlock.entitlement : storeEntitlement
+        #if DEBUG
+        // The store screenshot demo shows Pro, except in its paywall shot.
+        if StoreDemoLaunch.forcesPro { return DeveloperUnlock.entitlement }
+        #endif
+        return isDeveloperUnlockActive ? DeveloperUnlock.entitlement : storeEntitlement
     }
     /// What StoreKit says, before any testing override. The cache stores
     /// this, never the override.

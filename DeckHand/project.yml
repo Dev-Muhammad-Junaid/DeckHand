@@ -163,6 +163,12 @@ targets:
         # never exercised this.
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: DD5AWPLT2V
+      configs:
+        Release:
+          # The App Store screenshot demo's picture (`StoreDemo/`, Debug
+          # only; `AppStore/Screenshots.md`) never ships. Its Swift files
+          # are `#if DEBUG` as a whole.
+          EXCLUDED_SOURCE_FILE_NAMES: StoreDemoDesktop.png
     attributes:
       SystemCapabilities:
         com.apple.iCloud:

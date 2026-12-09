@@ -57,8 +57,7 @@ extension ControlSessionModel {
     func syncMirrorAudio(appActive: Bool? = nil) {
         let active = appActive ?? (UIApplication.shared.applicationState != .background)
         let wanted = mirrorAudioWanted(appActive: active)
-        guard mirrorAudio.setWanted(wanted) else { return }
-        let connection = connection
+        guard mirrorAudio.setWanted(wanted), let connection = loomConnection else { return }
         Task { try? await connection.send(.mirror(.audio(enabled: wanted))) }
     }
 

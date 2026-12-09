@@ -20,9 +20,15 @@ import PixelHandCore
 
 @MainActor
 final class NowHabitStore: ObservableObject {
-    static let shared = NowHabitStore()
+    static let shared: NowHabitStore = {
+        #if DEBUG
+        // The store screenshot demo keeps its own habits (StoreDemoLaunch).
+        if StoreDemoLaunch.isActive { return NowHabitStore(defaults: StoreDemoLaunch.defaults) }
+        #endif
+        return NowHabitStore()
+    }()
 
-    private static let habitsKey = "nowHabits.v1"
+    static let habitsKey = "nowHabits.v1"
     private static let pinsKey = "nowPins.v1"
     private static let learnsKey = "nowLearnsHabits"
 

@@ -289,8 +289,7 @@ extension ControlSessionModel {
     }
 
     private func requestMirrorKeyFrame() {
-        guard isMirrorActive else { return }
-        let connection = connection
+        guard isMirrorActive, let connection = loomConnection else { return }
         Task { try? await connection.send(.mirror(.requestKeyFrame)) }
     }
 }

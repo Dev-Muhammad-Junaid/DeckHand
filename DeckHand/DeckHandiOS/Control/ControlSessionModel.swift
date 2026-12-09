@@ -25,7 +25,14 @@ extension Notification.Name {
 @MainActor
 @Observable
 final class ControlSessionModel {
-    @ObservationIgnored let connection: LoomConnectionHandle
+    /// The Mac's connection. `nil` only in the App Store screenshot demo
+    /// (Debug builds, `StoreDemoLaunch`), which never calls
+    /// `run(settings:)`; the few paths a person can reach from the UI
+    /// without a message from the Mac use this and skip the send.
+    @ObservationIgnored let loomConnection: LoomConnectionHandle?
+    /// The connection, for the paths that only run inside
+    /// `run(settings:)` or after a message from the Mac.
+    var connection: LoomConnectionHandle { loomConnection! }
     @ObservationIgnored let onAuthStatusChanged: (String) -> Void
 
     private(set) var sender: TrackpadSender?
@@ -216,8 +223,8 @@ final class ControlSessionModel {
     /// Read for Share Clipboard when the Mac's text arrives.
     @ObservationIgnored weak var interactionSettings: DeckHandSettings?
 
-    init(connection: LoomConnectionHandle, onAuthStatusChanged: @escaping (String) -> Void) {
-        self.connection = connection
+    init(connection: LoomConnectionHandle?, onAuthStatusChanged: @escaping (String) -> Void) {
+        self.loomConnection = connection
         self.onAuthStatusChanged = onAuthStatusChanged
     }
 
@@ -491,3 +498,47 @@ extension ControlSessionModel {
         return apps
     }
 }
+
+#if DEBUG
+// MARK: - App Store screenshot demo
+
+extension ControlSessionModel {
+    /// The App Store screenshot demo (`StoreDemoLaunch`, Debug builds only):
+    /// what a connected Mac would have reported, with no Mac. Here, beside
+    /// the `private(set)` state it fills. Starts a sender that drops every
+    /// message, so the shell shows its surfaces.
+    func applyStoreDemo(
+        apps: [InstalledAppInfo],
+        front: InstalledAppInfo,
+        running: [String],
+        display: DisplayInfo,
+        picture: UIImage?
+    ) {
+        if sender == nil {
+            let s = TrackpadSender(handle: nil)
+            sender = s
+            capture.sender = s
+            liveText.sender = s
+        }
+        installedApps = apps
+        runningBundleIDs = running
+        if case let .adopt(app) = frontAppTarget.frontAppChanged(name: front.displayName, bundleID: front.bundleID) {
+            activeAppName = app.name
+            activeBundleID = app.bundleID
+            TypingTarget.shared.frontApp = app.name
+            TypingTarget.shared.frontBundleID = app.bundleID
+        }
+        hostAccessibilityGranted = true
+        hostScreenRecordingGranted = true
+        link = .wifi
+        mirrorDisplays = [display]
+        selectedMirrorDisplayID = display.displayID
+        mirrorImage = picture
+        isMirrorActive = picture != nil
+        // The pointer over the picture (drawn as the pixel pointer, as
+        // before a shape arrives).
+        mirrorCursor = MirrorCursorState(x: 0.57, y: 0.41, shapeID: 0, displayID: display.displayID, isOnMirroredDisplay: true, isHidden: false)
+        mirrorCursorDisplayID = display.displayID
+    }
+}
+#endif
