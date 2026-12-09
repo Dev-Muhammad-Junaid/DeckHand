@@ -96,15 +96,24 @@ final class AskModel: ObservableObject {
 
     static let recentKey = "pixelhand.ask.recent"
 
+    /// Where the recent requests live: the store screenshot demo keeps its
+    /// own (StoreDemoLaunch), so it shows none of the real ones.
+    private static var defaults: UserDefaults {
+        #if DEBUG
+        if StoreDemoLaunch.isActive { return StoreDemoLaunch.defaults }
+        #endif
+        return .standard
+    }
+
     init() {
-        flow = AskFlow(recent: UserDefaults.standard.stringArray(forKey: Self.recentKey) ?? [])
+        flow = AskFlow(recent: Self.defaults.stringArray(forKey: Self.recentKey) ?? [])
     }
 
     private func apply(_ event: AskFlow.Event) {
         let before = flow.recent
         flow.apply(event)
         if flow.recent != before {
-            UserDefaults.standard.set(flow.recent, forKey: Self.recentKey)
+            Self.defaults.set(flow.recent, forKey: Self.recentKey)
         }
     }
 

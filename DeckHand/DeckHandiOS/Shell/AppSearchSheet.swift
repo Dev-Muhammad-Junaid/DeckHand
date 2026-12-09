@@ -278,10 +278,18 @@ enum AppSearchRecents {
     private static let key = "ph.appSearch.recents"
 
     static func load() -> [String] {
-        UserDefaults.standard.stringArray(forKey: key) ?? []
+        defaults.stringArray(forKey: key) ?? []
     }
 
     static func save(_ recent: [String]) {
-        UserDefaults.standard.set(recent, forKey: key)
+        defaults.set(recent, forKey: key)
+    }
+
+    /// The store screenshot demo keeps its own list (StoreDemoLaunch).
+    private static var defaults: UserDefaults {
+        #if DEBUG
+        if StoreDemoLaunch.isActive { return StoreDemoLaunch.defaults }
+        #endif
+        return .standard
     }
 }

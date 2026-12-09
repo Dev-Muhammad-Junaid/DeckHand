@@ -42,13 +42,18 @@
         <string>_pixelhand._tcp</string>
     </array>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Pixel Hand uses the local network to discover and receive connections from nearby iPads.</string>
+    <string>Pixel Hand uses the local network to find your iPhone and iPad and accept their connections.</string>
     <!-- Accessibility usage (for CGEvent injection) -->
     <key>NSAccessibilityUsageDescription</key>
-    <string>Pixel Hand needs Accessibility access to control the cursor and keyboard on behalf of your iPad.</string>
+    <string>Pixel Hand needs Accessibility to move the pointer, click and type for your iPhone or iPad, and to read the app in front for its shortcuts.</string>
     <!-- Screen Recording usage (ScreenCaptureKit) — required on macOS 14+/26 Tahoe -->
     <key>NSScreenCaptureUsageDescription</key>
-    <string>Pixel Hand captures your Mac screen so your iPad can preview it on demand.</string>
+    <string>Pixel Hand shows your Mac's screen on your iPhone or iPad, only while you have the Screen open or take a screenshot.</string>
+    <!-- Automation (System Events): the last-resort Show Desktop path in
+         SystemActionTrigger runs `osascript`; the entitlement is
+         com.apple.security.automation.apple-events. -->
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Pixel Hand asks System Events to show the desktop when the Show Desktop key can't be sent another way.</string>
     <key>NSServices</key>
     <array>
         <dict>

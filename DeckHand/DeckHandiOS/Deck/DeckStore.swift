@@ -69,7 +69,11 @@ final class DeckStore: ObservableObject {
     }
 
     static var defaultFileURL: URL? {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        #if DEBUG
+        // The store screenshot demo reads its own sample deck (StoreDemoLaunch).
+        if StoreDemoLaunch.isActive { return StoreDemoLaunch.deckFileURL }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("Deck", isDirectory: true)
             .appendingPathComponent("deck.json")
     }

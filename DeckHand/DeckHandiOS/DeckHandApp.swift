@@ -23,6 +23,11 @@ struct DeckHandApp: App {
         DeckHandDiagnostics.startIfEnabled()
         // UI walks only: start from a known state (`-qa.…` launch arguments).
         QALaunchResets.apply()
+        #if DEBUG
+        // App Store screenshots (`PH_DEMO_STORE=1`, Debug only): the sample
+        // deck and habits, before any store reads its data.
+        StoreDemoLaunch.prepareStorage()
+        #endif
         do {
             loomContainer = try LoomContainer(
                 for: LoomContainerConfiguration(
@@ -56,7 +61,10 @@ struct DeckHandApp: App {
             loomContainer = nil
             startupError = error.localizedDescription
         }
-        IntentBridge.shared.start() // Intents lane: App Intents, widgets, controls
+        // The store screenshot demo leaves widgets and Shortcuts alone.
+        if !StoreDemoLaunch.isActive {
+            IntentBridge.shared.start() // Intents lane: App Intents, widgets, controls
+        }
     }
 
     /// The name Macs see in their approval prompt. Loom rejects an empty
@@ -71,8 +79,20 @@ struct DeckHandApp: App {
         WindowGroup {
             Group {
                 if let loomContainer {
+                    #if DEBUG
+                    if StoreDemoLaunch.isActive {
+                        // App Store screenshots: the sample Mac, no picker,
+                        // and Loom never starts (StoreDemoRootView).
+                        StoreDemoRootView()
+                            .loomContainer(loomContainer, autostart: false)
+                    } else {
+                        ContentRootView()
+                            .loomContainer(loomContainer, autostart: false)
+                    }
+                    #else
                     ContentRootView()
                         .loomContainer(loomContainer, autostart: false)
+                    #endif
                 } else {
                     StartupFailureView(message: startupError)
                 }

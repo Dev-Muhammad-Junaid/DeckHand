@@ -13,7 +13,8 @@ import Foundation
 
 extension ControlSessionModel {
     /// The Loom device ID of the Mac this session drives.
-    var macDeviceID: UUID { connection.peer.deviceID }
+    /// The store screenshot demo has no connection: its sample Mac's ID.
+    var macDeviceID: UUID { loomConnection?.peer.deviceID ?? StoreDemo.macDeviceID }
 
     /// The glance tier of this Mac's card.
     var macGlance: MacGlance {

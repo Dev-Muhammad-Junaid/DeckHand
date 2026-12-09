@@ -24,7 +24,9 @@ enum CommandDelivery: Sendable, Equatable {
 /// Actor that owns the active connection handle and throttles outgoing control messages.
 /// Tuned for buttery-smooth 120 Hz trackpad input on iPad Pro (ProMotion).
 actor TrackpadSender {
-    private let handle: LoomConnectionHandle
+    /// `nil` only for the App Store screenshot demo (Debug builds,
+    /// `StoreDemoLaunch`): every message is dropped.
+    private let handle: LoomConnectionHandle?
 
     // ── Timing ──────────────────────────────────────────────────────
     // 120 Hz matches iPad Pro's ProMotion refresh rate so no touch
@@ -87,7 +89,7 @@ actor TrackpadSender {
     /// How long to wait for a receipt before calling it lost.
     private static let receiptTimeout: Duration = .milliseconds(1500)
 
-    init(handle: LoomConnectionHandle) {
+    init(handle: LoomConnectionHandle?) {
         self.handle = handle
     }
 
@@ -487,6 +489,7 @@ actor TrackpadSender {
     // MARK: - Core send
 
     private func send(_ message: ControlMessage) async {
+        guard let handle else { return }
         do {
             try await handle.send(message)
         } catch {

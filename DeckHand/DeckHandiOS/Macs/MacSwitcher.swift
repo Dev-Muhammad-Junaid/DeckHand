@@ -116,6 +116,11 @@ final class MacSwitcher {
     var focusedDeviceID: UUID? { machine.focusedDeviceID }
 
     var listings: [MacListing] {
+        #if DEBUG
+        // The store screenshot demo lists its sample Macs only, never the
+        // ones paired on this device (StoreDemoLaunch).
+        if StoreDemoLaunch.isActive { return StoreDemo.macListings(now: Date()) }
+        #endif
         _ = pairingRevision
         var listings = MacRoster.listings(
             discovered: peers.map {

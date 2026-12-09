@@ -212,8 +212,7 @@ extension ControlSessionModel: MirrorStreamSink {
         guard mirrorLoupeActive != active else { return }
         mirrorLoupeActive = active
         mirrorLoupeRenderer.flush()
-        if active, isMirrorActive {
-            let connection = connection
+        if active, isMirrorActive, let connection = loomConnection {
             Task { try? await connection.send(.mirror(.requestKeyFrame)) }
         }
         updateFocusWatch()
@@ -278,8 +277,7 @@ extension ControlSessionModel: MirrorStreamSink {
     /// Moves the Mac's pointer onto the mirrored display (the badge's
     /// "Bring here").
     func bringCursorToMirroredDisplay() {
-        guard let displayID = selectedMirrorDisplayID else { return }
-        let connection = connection
+        guard let displayID = selectedMirrorDisplayID, let connection = loomConnection else { return }
         Task { try? await connection.send(.mirror(.moveCursor(displayID: displayID))) }
     }
 

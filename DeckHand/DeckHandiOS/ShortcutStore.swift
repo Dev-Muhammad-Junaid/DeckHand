@@ -138,9 +138,15 @@ final class ShortcutStore: ObservableObject {
 /// to the Mac, never logged or put in diagnostics.
 @MainActor
 final class ShortcutUsageStore {
-    static let shared = ShortcutUsageStore()
+    static let shared: ShortcutUsageStore = {
+        #if DEBUG
+        // The store screenshot demo keeps its own counts (StoreDemoLaunch).
+        if StoreDemoLaunch.isActive { return ShortcutUsageStore(defaults: StoreDemoLaunch.defaults) }
+        #endif
+        return ShortcutUsageStore()
+    }()
 
-    private static let defaultsKey = "shortcutUsage.v1"
+    static let defaultsKey = "shortcutUsage.v1"
     private let defaults: UserDefaults
     private var usage: ShortcutUsage
     private var saveTask: Task<Void, Never>?

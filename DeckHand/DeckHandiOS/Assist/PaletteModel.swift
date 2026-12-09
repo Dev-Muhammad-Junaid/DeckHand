@@ -18,7 +18,13 @@ import PixelHandCore
 
 @MainActor
 final class PaletteModel: ObservableObject {
-    static let shared = PaletteModel()
+    static let shared: PaletteModel = {
+        #if DEBUG
+        // The store screenshot demo keeps its own recents (StoreDemoLaunch).
+        if StoreDemoLaunch.isActive { return PaletteModel(defaults: StoreDemoLaunch.defaults) }
+        #endif
+        return PaletteModel()
+    }()
 
     static let recentsKey = "pixelhand.palette.recent.v1"
 
