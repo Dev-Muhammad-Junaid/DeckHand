@@ -13,8 +13,8 @@
 ## Needs the owner
 
 - **Keep the Mac unlocked and awake for walks.** The visual guide and perf Part B are done (build 37).
-- **Real-iPad perf on Wi-Fi** (after build 38 is green): key and pointer latency, 30 fps mirror, reconnect after a blip, Energy Log, cold launch with pre-main, and 10 minutes of use with Leaks.
-- **Mac app UI screenshots** would need a screen-recording permission; the visual guide skipped the Mac app's own UI.
+- **Real-iPad perf on Wi-Fi** (tracked for your final testing pass, after the last green build): key and pointer latency, 30 fps mirror, reconnect after a blip, Energy Log, cold launch with pre-main, and 10 minutes of use with Leaks.
+- **Grant Screen Recording** to the Mac build session's terminal or Claude app (System Settings → Privacy & Security → Screen Recording), so visual guide part 2 can capture the Mac app's own UI.
 
 - **Developer portal:** nothing needed. Automatic signing registered the App Group and the widget and share App IDs (builds 15 and 16).
 
@@ -395,3 +395,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
 - 2026-12-08 07:45 UTC: the Mac side pushed `08bdde5` (a LoomKit test-wait overload so the loom-flaky dedup tests compile). This is a sign that build 37 is in progress on the Mac. Test-only Loom change, with no product names. Waiting for the "Mac build results (build 37)" section.
 - 2026-12-08 11:15 UTC: build 37 results are in (`e186a16`, `ec9ec14`). The Mac build is green. The walks fixed `test28` (Mac → iPad sync), bug B on iPhone, and the Settings walks. Still failing: the iPhone tab bar hit test, More search, the iPad landscape handle and `header.more`, iPad bug B, and `test29` on iPhone. The visual guide has 57 findings (3 P1). Perf has two P2s (live-sync round trip p95 about 130 ms, mirror at 15 fps). The Loom loop has no hangs, but two waits are tight. Briefs: `BRIEF-b38-shell.md`, `BRIEF-b38-surfaces.md` and `BRIEF-b38-sync.md`.
 - 2026-12-08 12:30 UTC: all three b38 lanes were READY and merged at `e5b15fc`. There was one conflict in `ContextStrip.swift`, the Free plan chip: kept shell's lock style (VG-021) and surfaces' "Deck keys · Pro" title (VG-017). The UI tests parse, braces balance, and there are no duplicate tests. The Loom diff is test-only, with no product names. Core passes 1962 tests and the type check is green. **Build 38 queued.**
+- 2026-12-09 16:45 UTC: the primary asked for a visual guide part 2 to cover the iPad across the board. Gaps: Split View and Stage Manager, a hardware keyboard, Reduce Motion, the 13" and mini paired, widgets and Control Center, multiple Macs, and the Mac app UI. Added as step 7 of build 38's "Mac should do" (the Mac hasn't started 38). Screen Recording added to Needs the owner. The real-iPad perf items are tracked for the owner's final pass.

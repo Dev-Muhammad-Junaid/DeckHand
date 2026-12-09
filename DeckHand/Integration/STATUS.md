@@ -3680,5 +3680,15 @@ Compile risks are listed in each LANE file (DeckKey `ViewThatFits`, KeyRunConfir
    - `liveSync.roundTrip` p95, against the 120 ms budget;
    - the mirror's delivered fps (expect 30) and the Mac's mirror CPU, against the 25 % budget, on `test06` or `test14`.
 6. **Visual guide spot retake:** onboarding, Ask, the Free plan and paywall at AX3, plus the iPhone tab bar (VG-001 to VG-004).
+7. **Visual guide part 2** (after the walks above pass; record it as `VISUAL-GUIDE-build38-part2.md`). It covers what the build 37 guide left out, so the iPad is covered across the board. **First, re-pair the iPad mini and iPad Pro 13" simulators.** Then cover:
+   - Split View, and a small Stage Manager window;
+   - a hardware keyboard;
+   - Reduce Motion;
+   - the iPad Pro 13" and iPad mini paired, beyond onboarding;
+   - widgets, Control Center, Shortcuts and the Lock Screen;
+   - multiple Macs;
+   - the Mac app's own UI. This needs Screen Recording for the build session's terminal or Claude app; if it isn't granted, skip it and say so.
+
+   Use the same method and publishing rules as build 37: blur or leave out any shot that could contain the Mac's screen.
 
 Status: READY FOR MAC BUILD (build 38)
