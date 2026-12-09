@@ -3691,4 +3691,16 @@ Compile risks are listed in each LANE file (DeckKey `ViewThatFits`, KeyRunConfir
 
    Use the same method and publishing rules as build 37: blur or leave out any shot that could contain the Mac's screen.
 
+**Added to build 38 before the Mac picked it up (2026-12-09):** `LANE-store-listing.md`, merged at `deb7420`. It brings the App Store Connect round 2 listing copy and a `PH_DEMO_STORE=1` screenshot demo mode (Debug only, with a sample Mac picture). Core passes 1971 tests and the type check is green.
+
+Compile risks: `static let shared` closures on `@MainActor` stores, `StoreDemoRootView` and `StoreScreenshotTests`.
+
+8. **Store demo checks** (`LANE-store-listing.md`, "Mac checks"):
+   1. Build Debug and Release for iOS.
+   2. Run `StoreScreenshotTests` (see `AppStore/Screenshots.md`, with `TEST_RUNNER_PH_STORE_OUT`) on the iPhone 17 Pro Max and iPad Pro 13" simulators. Look at every shot and confirm nothing real shows.
+   3. Archive Release and run the three Release-guard checks.
+   4. Confirm `test04` and `test06` still show real sessions unchanged.
+
+   No TestFlight or App Review upload; that is release prep.
+
 Status: READY FOR MAC BUILD (build 38)
