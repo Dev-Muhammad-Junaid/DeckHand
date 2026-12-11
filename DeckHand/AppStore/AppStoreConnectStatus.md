@@ -155,7 +155,8 @@ account, U.S. W-9 and Digital Services Act all **Active**.
 
 ## Still manual
 
-1. **App Review contact** name, phone and email (owner types them).
+1. ~~App Review contact~~ done 2026-12-12: copied, at the owner's request,
+   from the owner's other apps (same name, email and phone as Distract).
 2. **Mac download** at `https://pixelhand.app/mac` (release prep), then
    replace the two placeholders in the review notes: the download link and
    the **demo video**.
