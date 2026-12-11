@@ -43,6 +43,7 @@ weekly usage limit is close).
 | Coordinator (cloud, self-waking via `send_later`) | session_01H5HwAUp6YcDNLee7GQSMJp | claude/pixelhand-integration | programme complete |
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
+| Lane loom-flaky2 | (starting) | claude/pixelhand-lane-loom-flaky2 | `LANE-loom-flaky2.md` ends `Lane: READY TO MERGE`. Merge it into the next build (40) unless 39 is still unstarted |
 | App Store Connect round 2 (owner's Mac, `DeckHand/AppStore/BRIEF-asc-round2.md`) | owner's local session | — | the owner finishes the steps in App Store Connect. No TestFlight or App Review upload until release prep |
 
 
@@ -414,3 +415,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
 
   MAC-BUILD.md now gives the App Store Connect session its own DerivedData path. Three release-prep items are added to Needs the owner.
 - 2026-12-11 20:10 UTC: b39-shell, b39-sync and b39-store were READY and merged at `f81bc1e`, cleanly. The b39-sync Loom source change (`LoomTransferEngine`, a private race fix with no product names) was reviewed and accepted; the Mac Loom loop must confirm it. Core passes 2003 tests and the type check is green. **Build 39 queued.** Also synced with the primary's ASC commits (`41d4a7a`: the review contact and the paid agreement are done). Needs the owner already reflects that; only the `/mac` 404 is left.
+- 2026-12-11 23:12 UTC: build 39 part 1 (`a846745`, plus compile fixes `abf05f8` and `8a05feb`). The build is green: Core 2003, app 8. The iPad no-Mac walks pass 7/7. The Loom transfer-engine fix is confirmed, but the full package passed 2/5 with new flakes (the overlay probe timeout and the realtime queue bursts). Started `loom-flaky2` (`BRIEF-loom-flaky2.md`). The Mac continues with the Mac walks, the iPhone, perf, VG and the store re-capture, pending the owner's OK.
