@@ -618,15 +618,11 @@ public actor LoomTransferEngine {
         if resumeOffset == 0 {
             state.receivedHasher = SHA256()
         }
-        let activeTransferTimeout = configuration.activeTransferTimeout
-        state.completionDeadlineTask = Task { [weak self] in
-            do {
-                try await Task.sleep(for: activeTransferTimeout)
-            } catch {
-                return
-            }
-            await self?.expireIncomingActiveTransfer(id: id)
-        }
+        // The active-transfer deadline is armed only once the accept is
+        // registered and sent (below). Armed here, before the awaits that
+        // follow, a short deadline could expire while `accept(using:)` was
+        // still running, and the caller got `missingTransferState` for a
+        // transfer it had just accepted.
         incomingTransfersByID[id] = state
 
         do {
@@ -682,6 +678,7 @@ public actor LoomTransferEngine {
                     resumeOffset: resumeOffset
                 )
             )
+            armIncomingActiveTransferDeadline(id: id)
             await attachPendingDataStream(to: id)
         } catch {
             if let failedState = incomingTransfersByID.removeValue(forKey: id) {
@@ -703,6 +700,27 @@ public actor LoomTransferEngine {
             }
             throw error
         }
+    }
+
+    /// Starts the accepted incoming transfer's active-transfer deadline,
+    /// unless the transfer already ended or has one. Synchronous, so the
+    /// check and the assignment can't be split by another actor turn.
+    private func armIncomingActiveTransferDeadline(id: UUID) {
+        guard var state = incomingTransfersByID[id],
+              state.isAccepted,
+              state.completionDeadlineTask == nil else {
+            return
+        }
+        let activeTransferTimeout = configuration.activeTransferTimeout
+        state.completionDeadlineTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: activeTransferTimeout)
+            } catch {
+                return
+            }
+            await self?.expireIncomingActiveTransfer(id: id)
+        }
+        incomingTransfersByID[id] = state
     }
 
     private func declineIncomingTransfer(id: UUID) async throws {

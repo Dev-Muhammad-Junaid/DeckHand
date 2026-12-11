@@ -45,6 +45,13 @@ public enum PerfSignpost: String, Sendable, Hashable, CaseIterable, Codable {
     // Mirror.
     /// Mac: a captured frame (event).
     case macMirrorCapture
+    /// Mac: a captured frame's display time to its arrival in the sample
+    /// handler, in microseconds (event with a value; build 39). With
+    /// `mirror.encode` it tells capture from encode.
+    case macMirrorCaptureLatency
+    /// Mac: a captured frame dropped, the reason as the value
+    /// (`MirrorFrameDrop`; event, build 39).
+    case macMirrorDrop
     /// Mac: a frame handed to the encoder until its bytes come back.
     case macMirrorEncode
     /// Mac: one frame's bytes handed to Loom until sent.
@@ -78,7 +85,7 @@ public enum PerfSignpost: String, Sendable, Hashable, CaseIterable, Codable {
     /// Whether this is an interval (begin and end) rather than one event.
     public var isInterval: Bool {
         switch self {
-        case .pointerFlush, .scrollFlush, .macMirrorCapture, .mirrorDisplay: false
+        case .pointerFlush, .scrollFlush, .macMirrorCapture, .macMirrorCaptureLatency, .macMirrorDrop, .mirrorDisplay: false
         default: true
         }
     }
@@ -87,7 +94,7 @@ public enum PerfSignpost: String, Sendable, Hashable, CaseIterable, Codable {
     public var side: Side {
         switch self {
         case .macKeyPost, .macPointerPost, .macMessage, .macLiveSyncApply, .macLiveSyncRead,
-             .macMirrorCapture, .macMirrorEncode, .macMirrorSend:
+             .macMirrorCapture, .macMirrorCaptureLatency, .macMirrorDrop, .macMirrorEncode, .macMirrorSend:
             .mac
         case .launchToInteractive:
             .both
@@ -114,6 +121,8 @@ public enum PerfSignpost: String, Sendable, Hashable, CaseIterable, Codable {
         case .macLiveSyncApply: "liveSync.apply"
         case .macLiveSyncRead: "liveSync.read"
         case .macMirrorCapture: "mirror.capture"
+        case .macMirrorCaptureLatency: "mirror.captureLatency"
+        case .macMirrorDrop: "mirror.drop"
         case .macMirrorEncode: "mirror.encode"
         case .macMirrorSend: "mirror.send"
         case .mirrorDecode: "mirror.decode"

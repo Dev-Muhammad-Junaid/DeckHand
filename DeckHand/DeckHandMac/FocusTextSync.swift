@@ -337,7 +337,11 @@ final class FocusTextSync {
         var landed: FocusedTextState?
         switch decision {
         case let .apply(range), let .rebase(range):
-            if let placed = await placeSelection(range, from: observed) {
+            let placedRead = await placeSelection(range, from: observed)
+            // Build 39, bug B: the selection the Mac set and read back
+            // before typing (default level; offsets only).
+            DeckHandLog.input.notice("\(TextSyncCaretTrace.applied(requested: range, read: placedRead?.state.selection, forEdit: request.request), privacy: .public)")
+            if let placed = placedRead {
                 type(request.replacement, replacing: range)
                 await TypingQueue.shared.idle()
                 landed = await waitUntilLanded(range, replacement: request.replacement, lengthBefore: placed.state.length)
@@ -373,12 +377,14 @@ final class FocusTextSync {
         let state = observed.state
         guard state.field == request.field, state.readable.isReadable, !FocusTextObserver.secureInputEnabled(),
               request.range.end <= state.length else {
-            DeckHandLog.input.info("Focus text: \(TextSyncLog.describe(request), privacy: .public) dropped")
+            DeckHandLog.input.notice("Focus caret: \(TextSyncLog.describe(request), privacy: .public) dropped (field \(state.field.id, privacy: .public), readable \(state.readable.isReadable, privacy: .public), length \(state.length, privacy: .public))")
             return
         }
-        if await placeSelection(request.range, from: observed) == nil {
+        let placed = await placeSelection(request.range, from: observed)
+        if placed == nil {
             DeckHandLog.input.info("Focus text: \(TextSyncLog.describe(request), privacy: .public) not placed")
         }
+        DeckHandLog.input.notice("\(TextSyncCaretTrace.applied(requested: request.range, read: placed?.state.selection, forEdit: nil), privacy: .public)")
         _ = await readNow()
     }
 

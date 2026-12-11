@@ -113,12 +113,29 @@ final class LiveTextSync {
         // UI walks: the fake Mac's state stands in for the real one.
         let state = qaWeb?.replace(state) ?? state
         if readability != state.readable { readability = state.readable }
+        let ownedBefore = reconciler.ownsLocalSelection
+        let selectionBefore = reconciler.selection
         let effects = reconciler.receive(state, now: Self.now())
         // b37 (`test28`): whether a state from the Mac reached the field,
         // and if not what held it. Revisions, sizes and reasons only.
         let outcome = effects.contains { if case .show = $0 { true } else { false } } ? "shown"
             : reconciler.holdingReason.map { "held: \($0)" } ?? "no change"
         DeckHandLog.input.debug("Live text: \(TextSyncLog.describe(state), privacy: .public) → \(outcome, privacy: .public)")
+        // Build 39, bug B: how the Mac's selection met a caret placed here
+        // (default level; offsets only).
+        if ownedBefore || reconciler.selection != selectionBefore {
+            let caret: String
+            if !ownedBefore {
+                caret = "field caret \(reconciler.selection.start)+\(reconciler.selection.length)"
+            } else if reconciler.ownsLocalSelection {
+                caret = "kept the local caret (not acknowledged yet)"
+            } else if reconciler.selection == selectionBefore {
+                caret = "acknowledged"
+            } else {
+                caret = "Mac moved it: field caret \(reconciler.selection.start)+\(reconciler.selection.length)"
+            }
+            DeckHandLog.input.notice("\(TextSyncCaretTrace.macState(state, outcome: caret), privacy: .public)")
+        }
         run(effects)
     }
 
@@ -158,7 +175,12 @@ final class LiveTextSync {
     func localSelection(_ selection: TextRange, fieldText: String) {
         // A repeated callback with the caret it has isn't the person's.
         if selection != reconciler.selection || fieldText != reconciler.text { scrollFollow.personActed() }
-        run(reconciler.localSelection(selection, fieldText: fieldText, now: Self.now()))
+        let moved = fieldText == reconciler.text && selection != reconciler.selection
+        let effects = reconciler.localSelection(selection, fieldText: fieldText, now: Self.now())
+        if moved {
+            DeckHandLog.input.notice("\(TextSyncCaretTrace.local(selection, owned: self.reconciler.ownsLocalSelection), privacy: .public)")
+        }
+        run(effects)
     }
 
     /// Keys or text for the Mac's caret. Synced: behind the edits typed
@@ -206,6 +228,7 @@ final class LiveTextSync {
                     enqueue(.edit(edit))
                 }
             case let .sendSelect(selection):
+                DeckHandLog.input.notice("\(TextSyncCaretTrace.sent(selection), privacy: .public)")
                 enqueue(.select(selection))
             case let .sendRaw(.text(text)) where text.contains("\n") && confirmReturn != nil:
                 // Typing at the Mac's caret (protocol 18): a Return typed

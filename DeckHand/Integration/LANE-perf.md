@@ -24,8 +24,10 @@ Branch `claude/pixelhand-lane-perf`, from `claude/pixelhand-integration`
 | `input.key` | interval | Mac | `InputHandler` `.keyboardShortcut / .typeText` | → posted (or queued behind typing) |
 | `liveSync.roundTrip` | interval, by request | iPad | `sendTextEdit` → `textEditResult` | edit round trip |
 | `liveSync.apply` | interval, by request | Mac | `FocusTextSync.edit` | received → typed, read back, answered |
-| `mirror.capture` | event | Mac | SCStream sample handler | each captured frame |
+| `mirror.capture` | event | Mac | SCStream sample handler | each captured frame (complete frames only: a still screen sends few) |
+| `mirror.captureLatency` | event, value µs | Mac | SCStream sample handler (build 39) | the frame's display time → its arrival: the capture's own share |
 | `mirror.encode` | interval | Mac | `MirrorHEVCEncoder.encode` (to VT callback), JPEG encode | encode time |
+| `mirror.drop` | event, value = reason | Mac | build 39: `1` HEVC encoder full, `2` JPEG frame replaced while waiting for the main actor, `3` a remote's previous frame still on the wire | where frames are lost |
 | `mirror.send` | interval | Mac | `MirrorSubscriber` JPEG and HEVC sends | bytes → sent |
 | `mirror.decode` | interval | iPad | `MirrorStreamReceiver` JPEG decode | decode time |
 | `mirror.display` | event | iPad | `MirrorVideoRenderer.enqueue` (HEVC), `mirrorDidDecode` (JPEG) | frame handed to display |
@@ -41,6 +43,49 @@ glass-to-glass) need System Trace on both devices, or the iPad interval
 start and the Mac interval end lined up by wall clock; the signposts give
 each side's share. The iPad's launch interval starts at `App.init`, so add
 the pre-main time from the App Launch template.
+
+## Measurement notes (updated by lane b39-sync)
+
+**Recording the Mac's signposts.** `PointsOfInterest` signposts fire only
+while a tracer is attached, so a plain `log stream` on the Mac records
+none. Build 38's `xctrace record --attach … ` stopped with SIGINT hung at
+"Stopping recording…" past its own limit and lost the whole trace. Use a
+time limit alone and let xctrace stop by itself; never send SIGINT or
+kill it:
+
+```sh
+# The Mac app only (the simulator's app is also called "Pixel Hand").
+PID=$(pgrep -f "/Applications/Pixel Hand.app/Contents/MacOS/Pixel Hand")
+xcrun xctrace record --template 'Logging' --attach "$PID" \
+  --time-limit 90s --output ~/Developer/DeckHand-review-notes/perf/mirror-$(date +%H%M).trace
+# Wait for it to exit by itself (it prints the trace path). Then:
+xcrun xctrace export --input <trace> --xpath \
+  '/trace-toc/run[@number="1"]/data/table[@schema="os-signpost"]' > signposts.xml
+```
+
+Start the recording first, then the walk or the mirror, so the limit
+covers what you measure. If xctrace still doesn't exit within a minute
+of its limit, note it and fall back to `log stream` on the iPad plus the
+Mac's `diagnostics.mirrorStats` (`capturedFPS`, `sentFPS`,
+`droppedFrames`, `encodeMilliseconds`), which the iPad logs once a second.
+
+**Mirror frame rate.** ScreenCaptureKit delivers a frame only when the
+screen changed, so a still desktop "delivers" a few fps however well the
+pipeline runs. Measure the rate with something moving on the mirrored
+display for the whole window (a 60 fps animation: a video playing, or
+`open -a "Screen Saver"` previews), and report `mirror.capture` per second
+(the capture), the iPad's `mirror.display` per second (delivered) and
+`mirror.drop` by reason.
+
+**Mac CPU for the mirror budget.** Sample only while the mirror runs
+alone: no walks typing, no live sync. `ps -o %cpu= -p $PID` every second
+for 60 s with the mirror on and the screen moving, and once more with the
+mirror off. Build 38's 34–36 % included the walks' own work.
+
+**Which codec.** The iPad logs `Mirror: asking for hevc|jpeg at N fps …
+(HEVC decode true|false)` at the default level (category `connection`).
+From build 39 the simulator asks for HEVC; a decode failure still falls
+back to JPEG (`Mirror: HEVC isn't recovering, falling back to JPEG`).
 
 ## Per-ID table
 

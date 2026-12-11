@@ -25,9 +25,21 @@ final class MirrorVideoRenderer {
     var onDecodeFailure: (@MainActor () -> Void)?
     nonisolated(unsafe) private var observer: NSObjectProtocol?
 
-    /// Whether this device can decode HEVC in hardware.
+    /// Whether this remote can show the HEVC mirror: a device that decodes
+    /// HEVC in hardware, or the simulator, which decodes through the Mac's
+    /// VideoToolbox though the hardware check says no (build 39 perf: the
+    /// simulator always asked for JPEG, the Mac's costly path). A decode
+    /// that fails still falls back to JPEG (`MirrorVideoWatchdog`).
     static var hevcDecodeAvailable: Bool {
-        VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)
+        #if targetEnvironment(simulator)
+        let isSimulator = true
+        #else
+        let isSimulator = false
+        #endif
+        return MirrorHEVCSupport.decodeAvailable(
+            hardwareDecode: VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC),
+            isSimulator: isSimulator
+        )
     }
 
     init() {

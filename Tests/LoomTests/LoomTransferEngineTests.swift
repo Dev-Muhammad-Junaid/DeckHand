@@ -656,6 +656,41 @@ struct LoomTransferEngineTests {
     }
 
     @MainActor
+    @Test("An accept whose own work outlasts the active-transfer deadline still succeeds, then times out")
+    func acceptOutlastingActiveTimeoutSucceeds() async throws {
+        let pair = try await makeTransferPair()
+        defer { Task { await pair.stop() } }
+        try await pair.startSessions()
+
+        // The sink's truncate takes longer than the whole active-transfer
+        // deadline. The deadline counts from the accept, not from inside
+        // it, so `accept(using:)` never sees the transfer vanish.
+        let configuration = LoomTransferConfiguration(
+            offerDecisionTimeout: .seconds(5),
+            activeTransferTimeout: .milliseconds(50)
+        )
+        let sender = LoomTransferEngine(session: pair.client, configuration: configuration)
+        let receiver = LoomTransferEngine(session: pair.server, configuration: configuration)
+        let incomingTask = Task<LoomIncomingTransfer?, Never> {
+            for await incoming in receiver.incomingTransfers { return incoming }
+            return nil
+        }
+        let outgoing = try await sender.offerTransfer(
+            LoomTransferOffer(logicalName: "slow-accept.bin", byteLength: 1),
+            source: HangingTransferSource()
+        )
+        let incoming = try #require(await incomingTask.value)
+        let sink = CloseRecordingTransferSink(truncateDelay: .milliseconds(250))
+        try await incoming.accept(using: sink)
+
+        #expect(await terminalProgress(from: incoming.progressEvents)?.state == .failed)
+        let outgoingTerminal = await terminalProgress(from: outgoing.progressEvents)
+        #expect(outgoingTerminal?.state == .failed || outgoingTerminal?.state == .cancelled)
+        #expect(await sink.didClose)
+        #expect(await receiver.incomingTransferCount == 0)
+    }
+
+    @MainActor
     @Test("Duplicate inbound control streams do not replace the active stream")
     func duplicateInboundControlStreamIsRejected() async throws {
         let pair = try await makeTransferPair()
@@ -1035,8 +1070,17 @@ private actor MemoryTransferSink: LoomTransferSink, LoomReadableTransferSink {
 
 private actor CloseRecordingTransferSink: LoomTransferSink {
     private(set) var didClose = false
+    private let truncateDelay: Duration?
 
-    func truncate(to _: UInt64) async throws {}
+    init(truncateDelay: Duration? = nil) {
+        self.truncateDelay = truncateDelay
+    }
+
+    func truncate(to _: UInt64) async throws {
+        if let truncateDelay {
+            try await Task.sleep(for: truncateDelay)
+        }
+    }
 
     func write(_: Data, at _: UInt64) async throws {}
 

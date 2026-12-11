@@ -129,6 +129,7 @@ final class MirrorHEVCEncoder: @unchecked Sendable {
         if pendingEncodes >= Self.maxPendingEncodes {
             skipped += 1
             lock.unlock()
+            PixelHandPerf.event(.macMirrorDrop, value: MirrorFrameDrop.encoderFull.rawValue)
             return false
         }
         var retired: VTCompressionSession?

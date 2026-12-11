@@ -27,6 +27,16 @@
 //  signal fails the test within `loomKitTestStepTimeout` instead of hanging
 //  the run, which `.timeLimit` alone cannot guarantee.
 //
+//  Identities are in memory and created before each handshake starts. Each
+//  loopback pair used to make a new Keychain identity (a unique service per
+//  call, never deleted) and create its key while signing its hello, inside
+//  the session's 10 s pre-authentication deadline. On a loaded host, with
+//  the Keychain growing by several items every run of a 200-run loop, one
+//  receiver's key creation outlasted the deadline: it gave up and closed,
+//  and the initiator, already waiting for its hello, failed with
+//  `connectionFailed(closed, "Connection closed by peer.")` after about
+//  10.5 s. These tests are about the store's dedup, not key storage.
+//
 
 @testable import Loom
 @testable import LoomKit
@@ -304,13 +314,13 @@ struct LoomStoreIncomingDedupTests {
         )
     }
 
+    /// An in-memory identity whose key already exists, so neither the
+    /// Keychain nor key creation runs inside a handshake's deadline.
     @MainActor
-    private func makeIdentityManager(label: String) -> LoomIdentityManager {
-        LoomIdentityManager(
-            service: "com.ethanlipnik.loom.tests.\(label).\(UUID().uuidString)",
-            account: "p256-signing",
-            synchronizable: false
-        )
+    private func makeIdentityManager(label _: String) -> LoomIdentityManager {
+        let manager = LoomIdentityManager.inMemory()
+        _ = try? manager.currentIdentity()
+        return manager
     }
 
     private func accept(_ session: LoomAuthenticatedSession, into store: LoomStore) async throws {

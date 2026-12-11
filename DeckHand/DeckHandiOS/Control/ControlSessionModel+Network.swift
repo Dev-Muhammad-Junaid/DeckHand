@@ -233,6 +233,9 @@ extension ControlSessionModel {
             mirrorWatchdog.reset(now: CACurrentMediaTime())
         }
         awaySentMirrorCodec = shape.codec
+        // Build 39 perf: which codec and rate the Mac is asked for, and
+        // why (default level, so the simulator's log keeps it).
+        DeckHandLog.connection.notice("Mirror: asking for \(shape.codec.rawValue, privacy: .public) at \(shape.fps, privacy: .public) fps, \(shape.maxWidth, privacy: .public) px (asked \(codec.rawValue, privacy: .public) \(fps, privacy: .public) fps; HEVC decode \(hevcAvailable, privacy: .public))")
         await sender.startMirror(fps: shape.fps, maxWidth: shape.maxWidth, displayID: displayID, codec: shape.codec, windowID: windowID)
     }
 }
