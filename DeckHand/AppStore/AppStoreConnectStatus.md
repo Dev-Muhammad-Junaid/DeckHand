@@ -147,8 +147,11 @@ which is correct per `ExportCompliance.md` (the Mac app never goes through
 App Store Connect).
 
 **9. Pricing and availability.** Free, all 175 territories, new territories
-on. The Apple silicon Mac (off) and Vision Pro (on) settings need an App
-Store Connect web session, which had expired: **not re-checked** this round.
+on. Re-checked in App Store Connect on 2026-12-12: Apple silicon Mac
+availability **off**, Apple Vision Pro availability **on** (the page says
+version 1.0 is "not compatible" until a build is attached), distribution
+Public. Business (2026-12-12): Paid Apps and Free Apps agreements, bank
+account, U.S. W-9 and Digital Services Act all **Active**.
 
 ## Still manual
 
@@ -156,12 +159,12 @@ Store Connect web session, which had expired: **not re-checked** this round.
 2. **Mac download** at `https://pixelhand.app/mac` (release prep), then
    replace the two placeholders in the review notes: the download link and
    the **demo video**.
-3. **Re-check Apple silicon Mac / Vision Pro** availability in App Store
-   Connect (Pricing and Availability), with a web session.
+3. ~~Re-check Apple silicon Mac / Vision Pro~~ done 2026-12-12: Mac off,
+   Vision Pro on.
 4. **Screenshot fixes** above (menus banner, Safari suggestion, paywall
    disclosure), then re-shoot and replace; optional captions/frames.
-5. **Paid Applications agreement**: must be active before subscriptions can
-   be sold or sandbox-tested end to end.
+5. ~~Paid Applications agreement~~ done: Active (bank, tax and DSA Active
+   too), checked 2026-12-12.
 6. ~~Sentry projects~~ done: DSNs are in `DeckHand/project.yml`.
 7. **CloudKit schema**: run Debug builds of both apps signed into iCloud,
    then deploy the schema of `iCloud.com.widgetsflow.pixelhand` to
