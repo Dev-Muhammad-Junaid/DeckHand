@@ -3828,4 +3828,40 @@ I lost the Mac-side capture and encode signposts: `xctrace record --attach` hung
 - VG part 2, which needs the iPad mini and 13" re-paired, one at a time;
 - the real-iPad install (the iPad wasn't reachable).
 
-Status: BUILT (build 38) — 5 bugs (2 P1: iPhone tab bar, iPad bug B), 6 walk fixes; VG retake and part 2 not done
+## Build 39 queued (2026-12-11)
+
+Build 38 plus three lanes the primary started, merged at `f81bc1e` in the order shell, sync, store. Core passes 2003 tests on Linux, and the Linux type check is green. The UI test files parse, braces balance, and there are no duplicate tests.
+- **`b39-shell`** (`LANE-b39-shell.md`): the iPhone tab bar hit test (VG-003, P1), the More chip, and walk fixes for `test69`, `test72`, `test49`, `test19`, `test43` and `test46`.
+- **`b39-sync`** (`LANE-b39-sync.md`):
+  - iPad bug B (P1): the Live caret is placed and pinned;
+  - the mirror holds 30 fps. JPEG frames are no longer dropped during the main-actor hop, and HEVC is the default;
+  - the Loom flakes are fixed. One internal source change: `LoomTransferEngine` arms the active-transfer deadline only after the accept is sent. It is a private method, the public API is unchanged, and there are no product names. Its tests are in-memory identities.
+- **`b39-store`** (`LANE-b39-store.md`): store screenshot polish (Debug only) and `Scripts/store-screenshots.sh`, a capture script for one simulator.
+
+**Mac should do:**
+1. **One simulator at a time** (owner's rule: the Mac is short on disk). Shut down and delete each simulator's data before booting the next.
+2. Build, Core, the app tests, and the **Loom loop** (`LANE-loom-flaky.md`, "Mac command"). Expected: dedup 200/200, LoomKit 50/50, full package 5/5. This is the first Mac build of the `LoomTransferEngine` change.
+3. **iPad Pro 11" first.** Stream both caret logs first; `LANE-b39-sync.md`, "Logs", has the commands.
+   - `test30` and `test66` with `PH_QA_LIVE_SYNC=1`: each run covers portrait and landscape, which also covers the landscape halves still owed from build 38. Use `PH_QA_LIVE_SYNC_OUT` for `test30`, and reset the scratch document after `test66`.
+   - `test28` with `PH_QA_LIVE_SYNC_READY`, then `test29`.
+   - `test22`, `test61`, `test53`.
+   - `test49` and `test72` (portrait and landscape, at AX3), and `test25` for the badges.
+   - `test19`, then `test28` straight after it.
+   - `test43`, `test46`.
+   - `test31` last.
+4. **Then the iPhone 17 Pro (re-paired):**
+   - `test57`: every `ph.tab.*` is hittable and topmost, portrait and rail.
+   - `test47`, `test70`, `test37` (portrait and landscape), `test58`, `test69`, `test72`.
+   - `test25` with `PH_QA_FREE=1`, plus a by-eye check that the Send dot and the Pro lock sit on their circles' rims.
+   - `test30` and `test66` (both orientations).
+   - `test29` three times.
+5. **Mirror-only perf run** (`LANE-b39-sync.md`, "Mirror-only perf run"). Put something moving on the Mac screen and run 90 s of `xctrace` plus the Mac's CPU, first with HEVC and then with JPEG. Expected: about 30 fps delivered and Mac CPU under 25 % with HEVC. Report `mirror.captureLatency` and `mirror.encode` p50 and p95.
+6. **VG spot retake:** onboarding, Ask, the Free plan and paywall at AX3, plus the iPhone tab bar (VG-001 to VG-004).
+7. **Visual guide part 2** (`VISUAL-GUIDE-build39-part2.md`; the scope is in build 38's step 7). Re-pair the iPad mini and the iPad Pro 13", **one at a time**.
+8. **Re-capture the store screenshots** with `DeckHand/Scripts/store-screenshots.sh` (`LANE-b39-store.md`, "Mac checks"):
+   - archive Release and re-run the Release guard;
+   - expect 9/9 on the iPhone plus the paywall, and 9/9 on the iPad;
+   - look at every file in `upload/` against the lane's list;
+   - leave `upload/` for the App Store Connect session to re-upload.
+
+Status: READY FOR MAC BUILD (build 39)

@@ -43,9 +43,6 @@ weekly usage limit is close).
 | Coordinator (cloud, self-waking via `send_later`) | session_01H5HwAUp6YcDNLee7GQSMJp | claude/pixelhand-integration | programme complete |
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
-| Lane b39-shell (started by the primary) | session_01H5HwASTcw3riF5y9MYQRim | claude/pixelhand-lane-b39-shell | `LANE-b39-shell.md` ends `Lane: READY TO MERGE`. Merge in the order shell, sync, store, then queue build 39 |
-| Lane b39-sync (started by the primary) | session_01H5HwASEA5DMg9EZtJyUxyu | claude/pixelhand-lane-b39-sync | `LANE-b39-sync.md` ends `Lane: READY TO MERGE`. Merge in the order shell, sync, store, then queue build 39 |
-| Lane b39-store (started by the primary) | session_01H5HwAT5frw2BLxAQqMsoM6 | claude/pixelhand-lane-b39-store | `LANE-b39-store.md` ends `Lane: READY TO MERGE`. Merge in the order shell, sync, store, then queue build 39 |
 | App Store Connect round 2 (owner's Mac, `DeckHand/AppStore/BRIEF-asc-round2.md`) | owner's local session | — | the owner finishes the steps in App Store Connect. No TestFlight or App Review upload until release prep |
 
 
@@ -416,3 +413,4 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
   7. Re-capture the store screenshots with the new script.
 
   MAC-BUILD.md now gives the App Store Connect session its own DerivedData path. Three release-prep items are added to Needs the owner.
+- 2026-12-11 20:10 UTC: b39-shell, b39-sync and b39-store were READY and merged at `f81bc1e`, cleanly. The b39-sync Loom source change (`LoomTransferEngine`, a private race fix with no product names) was reviewed and accepted; the Mac Loom loop must confirm it. Core passes 2003 tests and the type check is green. **Build 39 queued.** Also synced with the primary's ASC commits (`41d4a7a`: the review contact and the paid agreement are done). Needs the owner already reflects that; only the `/mac` 404 is left.
