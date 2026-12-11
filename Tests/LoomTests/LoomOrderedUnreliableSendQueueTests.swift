@@ -328,7 +328,7 @@ struct LoomOrderedUnreliableSendQueueTests {
         queue.enqueue(
             Data([0xA1]),
             options: LoomQueuedUnreliableSendOptions(
-                deadlineUptime: ProcessInfo.processInfo.systemUptime + 0.250,
+                deadlineUptime: ProcessInfo.processInfo.systemUptime + 5.0,
                 importance: .realtimeInterFrame,
                 frameID: 10,
                 fragmentIndex: 0,
@@ -341,7 +341,7 @@ struct LoomOrderedUnreliableSendQueueTests {
         queue.enqueue(
             Data([0xA2]),
             options: LoomQueuedUnreliableSendOptions(
-                deadlineUptime: ProcessInfo.processInfo.systemUptime + 0.250,
+                deadlineUptime: ProcessInfo.processInfo.systemUptime + 5.0,
                 importance: .realtimeInterFrame,
                 frameID: 10,
                 fragmentIndex: 1,
@@ -384,13 +384,14 @@ struct LoomOrderedUnreliableSendQueueTests {
     @Test("Realtime display queue shapes drains into bounded bursts")
     func realtimeDisplayQueueShapesDrainsIntoBoundedBursts() async throws {
         let recorder = LockedSendRecorder()
+        let burstInterval: TimeInterval = 0.100
         let queue = LoomOrderedUnreliableSendQueue(
             queue: DispatchQueue(label: "loom.tests.queue.media-burst-shaping"),
             maxOutstandingPackets: 64,
             maxOutstandingBytes: 64 * 1024,
             maxQueuedPackets: 16,
             maxDrainBurstPackets: 2,
-            drainBurstIntervalSeconds: 0.050,
+            drainBurstIntervalSeconds: burstInterval,
             profile: .proximityRealtimeDisplay,
             sendOperation: { data, completion in
                 recorder.record(data: data, completion: completion)
@@ -402,15 +403,23 @@ struct LoomOrderedUnreliableSendQueueTests {
             queue.enqueue(payload) { _ in }
         }
 
-        try await waitForRecordedPayloads(recorder, expected: Array(payloads[0 ..< 2]))
-        try await Task.sleep(for: .milliseconds(15))
-        #expect(recorder.recordedPayloads == Array(payloads[0 ..< 2]))
-
-        try await waitForRecordedPayloads(recorder, expected: Array(payloads[0 ..< 4]))
-        try await Task.sleep(for: .milliseconds(15))
-        #expect(recorder.recordedPayloads == Array(payloads[0 ..< 4]))
-
+        // Wait for every send, then check the shaping rule on the send times:
+        // with bursts of at most 2, no three consecutive sends fit inside one
+        // burst interval. Checking "nothing more after a short sleep" instead
+        // depends on how promptly this task wakes up, which a loaded machine
+        // doesn't guarantee.
         try await waitForRecordedPayloads(recorder, expected: payloads)
+        let sendTimes = recorder.recordedTimes
+        try #require(sendTimes.count == payloads.count)
+        // The recorder stamps each send just after the queue does, so allow a
+        // little preemption between the two stamps.
+        let stampTolerance: TimeInterval = 0.020
+        for index in 2 ..< sendTimes.count {
+            #expect(
+                sendTimes[index] - sendTimes[index - 2] >= burstInterval - stampTolerance,
+                "Sends \(index - 2)...\(index) fit inside one burst interval: \(sendTimes)"
+            )
+        }
 
         queue.close()
     }
@@ -431,7 +440,10 @@ struct LoomOrderedUnreliableSendQueueTests {
             }
         )
 
-        let deadline = ProcessInfo.processInfo.systemUptime + 0.120
+        // The pacing gap is capped at 8 ms, so any deadline with more than
+        // 16 ms of slack paces the same way. A wide deadline keeps that true
+        // even when the queue starts sending late on a loaded machine.
+        let deadline = ProcessInfo.processInfo.systemUptime + 1.0
         for index in 0 ..< 3 {
             queue.enqueue(
                 Data([UInt8(index + 1)]),
@@ -470,7 +482,10 @@ struct LoomOrderedUnreliableSendQueueTests {
             }
         )
 
-        let deadline = ProcessInfo.processInfo.systemUptime + 0.120
+        // The pacing gap is capped at 8 ms, so any deadline with more than
+        // 16 ms of slack paces the same way. A wide deadline keeps that true
+        // even when the queue starts sending late on a loaded machine.
+        let deadline = ProcessInfo.processInfo.systemUptime + 1.0
         for index in 0 ..< 3 {
             queue.enqueue(
                 Data([UInt8(index + 1)]),
@@ -852,8 +867,9 @@ struct LoomOrderedUnreliableSendQueueTests {
     func realtimeMediaQueuePreservesSiblingRecoveryFragmentsInsideProtectedOverflowBudget() async throws {
         let recorder = LockedSendRecorder()
         let droppedPayloads = LockedDataRecorder()
+        let dispatchQueue = DispatchQueue(label: "loom.tests.queue.media-recovery-sibling-queue-limit")
         let queue = LoomOrderedUnreliableSendQueue(
-            queue: DispatchQueue(label: "loom.tests.queue.media-recovery-sibling-queue-limit"),
+            queue: dispatchQueue,
             maxOutstandingPackets: 1,
             maxOutstandingBytes: 1_024,
             maxQueuedPackets: 1,
@@ -894,7 +910,7 @@ struct LoomOrderedUnreliableSendQueueTests {
         }
 
         try await waitForRecordedPayloads(recorder, expected: [Data([1])])
-        try await Task.sleep(for: .milliseconds(50))
+        await drainQueuedWork(on: dispatchQueue)
         #expect(droppedPayloads.recordedPayloads.isEmpty)
 
         recorder.completeNext(error: nil)
@@ -909,8 +925,9 @@ struct LoomOrderedUnreliableSendQueueTests {
     func realtimeMediaQueuePreservesSiblingKeyframeFragmentsInsideProtectedOverflowBudget() async throws {
         let recorder = LockedSendRecorder()
         let droppedPayloads = LockedDataRecorder()
+        let dispatchQueue = DispatchQueue(label: "loom.tests.queue.media-keyframe-sibling-queue-limit")
         let queue = LoomOrderedUnreliableSendQueue(
-            queue: DispatchQueue(label: "loom.tests.queue.media-keyframe-sibling-queue-limit"),
+            queue: dispatchQueue,
             maxOutstandingPackets: 1,
             maxOutstandingBytes: 1_024,
             maxQueuedPackets: 1,
@@ -951,7 +968,7 @@ struct LoomOrderedUnreliableSendQueueTests {
         }
 
         try await waitForRecordedPayloads(recorder, expected: [Data([1])])
-        try await Task.sleep(for: .milliseconds(50))
+        await drainQueuedWork(on: dispatchQueue)
         #expect(droppedPayloads.recordedPayloads.isEmpty)
 
         recorder.completeNext(error: nil)
@@ -966,8 +983,9 @@ struct LoomOrderedUnreliableSendQueueTests {
     func realtimeMediaQueueKeepsProtectedGroupUntilNewerProtectedGroupIsWhole() async throws {
         let recorder = LockedSendRecorder()
         let droppedPayloads = LockedDataRecorder()
+        let dispatchQueue = DispatchQueue(label: "loom.tests.queue.media-protected-whole-group-admission")
         let queue = LoomOrderedUnreliableSendQueue(
-            queue: DispatchQueue(label: "loom.tests.queue.media-protected-whole-group-admission"),
+            queue: dispatchQueue,
             maxOutstandingPackets: 1,
             maxOutstandingBytes: 1_024,
             maxQueuedPackets: 1,
@@ -1014,7 +1032,7 @@ struct LoomOrderedUnreliableSendQueueTests {
         }
 
         try await waitForRecordedPayloads(recorder, expected: [Data([0])])
-        try await Task.sleep(for: .milliseconds(50))
+        await drainQueuedWork(on: dispatchQueue)
         #expect(droppedPayloads.recordedPayloads.isEmpty)
 
         queue.enqueue(
@@ -1049,8 +1067,9 @@ struct LoomOrderedUnreliableSendQueueTests {
     func realtimeDisplayQueueAdmitsOneProtectedFrameGroupWithinByteCap() async throws {
         let recorder = LockedSendRecorder()
         let droppedPayloads = LockedDataRecorder()
+        let dispatchQueue = DispatchQueue(label: "loom.tests.queue.media-protected-oversized-frame-drop")
         let queue = LoomOrderedUnreliableSendQueue(
-            queue: DispatchQueue(label: "loom.tests.queue.media-protected-oversized-frame-drop"),
+            queue: dispatchQueue,
             maxOutstandingPackets: 1,
             maxOutstandingBytes: 1_024,
             maxQueuedPackets: 4,
@@ -1081,7 +1100,7 @@ struct LoomOrderedUnreliableSendQueueTests {
         }
 
         try await waitForRecordedPayloads(recorder, expected: [Data([1])])
-        try await Task.sleep(for: .milliseconds(50))
+        await drainQueuedWork(on: dispatchQueue)
         #expect(droppedPayloads.recordedPayloads.isEmpty)
 
         for payload in protectedPayloads {
@@ -1202,6 +1221,7 @@ struct LoomOrderedUnreliableSendQueueTests {
         let submitter = LoomOrderedAsyncSubmitter()
         let firstOperation = LockedSubmitterMark()
         let expiredCount = LockedCounter()
+        let expiryDeadline = ProcessInfo.processInfo.systemUptime + 0.02
         let ranCount = LockedCounter()
 
         submitter.enqueue(
@@ -1215,7 +1235,7 @@ struct LoomOrderedUnreliableSendQueueTests {
                 ranCount.increment()
                 markQueued()
             },
-            deadlineUptime: ProcessInfo.processInfo.systemUptime + 0.02,
+            deadlineUptime: expiryDeadline,
             dropsWhenExpired: true,
             onExpired: {
                 expiredCount.increment()
@@ -1223,7 +1243,10 @@ struct LoomOrderedUnreliableSendQueueTests {
             onDropped: {}
         )
 
-        try await Task.sleep(for: .milliseconds(60))
+        // Release the first operation only once the second one's deadline has
+        // passed, measured on the submitter's own clock rather than assumed
+        // from a fixed sleep.
+        try await waitUntilUptime(passes: expiryDeadline)
         firstOperation.complete()
         try await waitForCounter(expiredCount, expected: 1)
         #expect(ranCount.value == 0)
@@ -1297,7 +1320,8 @@ struct LoomOrderedUnreliableSendQueueTests {
             )
         }
 
-        try await Task.sleep(for: .milliseconds(20))
+        // `enqueue` admits or drops under its lock before returning, so any
+        // queue-limit drop would already be counted here.
         #expect(droppedCount.value == 0)
         firstOperation.complete()
         try await waitForDroppedPayloads(
@@ -1308,10 +1332,41 @@ struct LoomOrderedUnreliableSendQueueTests {
         submitter.close()
     }
 
+    /// Upper bound for the condition waits below. Each wait returns as soon as
+    /// its condition holds, so this only decides how long a real failure takes
+    /// to report; it is wide so a loaded machine can't turn slowness into one.
+    private static let conditionTimeout: Duration = .seconds(10)
+
+    /// Returns once every block already submitted to `queue` has run. The send
+    /// queue makes admission and queue-limit decisions inside those blocks, so
+    /// after this a negative check ("nothing was dropped") is meaningful
+    /// without sleeping.
+    private func drainQueuedWork(on queue: DispatchQueue) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            queue.async {
+                continuation.resume()
+            }
+        }
+    }
+
+    private func waitUntilUptime(
+        passes uptime: TimeInterval,
+        timeout: Duration = LoomOrderedUnreliableSendQueueTests.conditionTimeout
+    ) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while ProcessInfo.processInfo.systemUptime <= uptime {
+            guard ContinuousClock.now < deadline else {
+                Issue.record("Timed out waiting for uptime to pass \(uptime)")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
     private func waitForCounter(
         _ counter: LockedCounter,
         expected: Int,
-        timeout: Duration = .seconds(2)
+        timeout: Duration = LoomOrderedUnreliableSendQueueTests.conditionTimeout
     ) async throws {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {
@@ -1326,7 +1381,7 @@ struct LoomOrderedUnreliableSendQueueTests {
     private func waitForRecordedPayloads(
         _ recorder: LockedSendRecorder,
         expected: [Data],
-        timeout: Duration = .seconds(2)
+        timeout: Duration = LoomOrderedUnreliableSendQueueTests.conditionTimeout
     ) async throws {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {
@@ -1341,7 +1396,7 @@ struct LoomOrderedUnreliableSendQueueTests {
     private func waitForDroppedPayloads(
         _ recorder: LockedDataRecorder,
         expected: [Data],
-        timeout: Duration = .seconds(2)
+        timeout: Duration = LoomOrderedUnreliableSendQueueTests.conditionTimeout
     ) async throws {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {

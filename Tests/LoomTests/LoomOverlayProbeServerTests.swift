@@ -10,18 +10,23 @@ import Darwin
 import Foundation
 import Testing
 
-@Suite("Loom Overlay Probe Server", .serialized)
+@Suite("Loom Overlay Probe Server", .serialized, .timeLimit(.minutes(1)))
 struct LoomOverlayProbeServerTests {
+    /// Upper bound for one loopback probe round trip. The tests check what the
+    /// probe returns, not how fast: the server answers after a main-actor hop
+    /// for the published advertisement, which can wait behind other main-actor
+    /// work when the whole package runs in parallel on a loaded machine. A
+    /// healthy probe still returns in milliseconds; this only bounds a hang.
+    static let probeTimeout: Duration = .seconds(20)
+
     @MainActor
     @Test("Overlay probe publishing works without Bonjour advertising")
     func overlayProbePublishingWorksWithoutBonjourAdvertising() async throws {
         let serviceName = "Overlay Direct Host"
-        let probePort = try await reserveRandomPort()
-        let identityManager = LoomIdentityManager(
-            service: "com.ethanlipnik.loom.tests.overlay-direct.\(UUID().uuidString)",
-            account: "p256-signing",
-            synchronizable: false
-        )
+        let probePort = try reserveAvailableTCPPort(excluding: [Loom.defaultOverlayProbePort])
+        // In memory: the probe doesn't depend on Keychain storage, and Keychain
+        // calls run on the main actor, which these tests share with the probe.
+        let identityManager = LoomIdentityManager.inMemory()
         let node = LoomNode(
             configuration: LoomNetworkConfiguration(
                 serviceType: uniqueTestServiceType(prefix: "lod"),
@@ -53,7 +58,7 @@ struct LoomOverlayProbeServerTests {
             let response = try await LoomOverlayProbeClient.probe(
                 seed: LoomOverlaySeed(host: "127.0.0.1", probePort: probePort),
                 defaultPort: Loom.defaultOverlayProbePort,
-                timeout: .seconds(2)
+                timeout: Self.probeTimeout
             )
             let tcpPort = try #require(ports[.tcp])
 
@@ -76,12 +81,10 @@ struct LoomOverlayProbeServerTests {
     @Test("Probe responses mirror the authenticated advertisement after listener ports are assigned")
     func probeResponseMirrorsAdvertisedPorts() async throws {
         let serviceName = "Overlay Probe Host"
-        let probePort = try await reserveRandomPort()
-        let identityManager = LoomIdentityManager(
-            service: "com.ethanlipnik.loom.tests.overlay-probe.\(UUID().uuidString)",
-            account: "p256-signing",
-            synchronizable: false
-        )
+        let probePort = try reserveAvailableTCPPort(excluding: [Loom.defaultOverlayProbePort])
+        // In memory: the probe doesn't depend on Keychain storage, and Keychain
+        // calls run on the main actor, which these tests share with the probe.
+        let identityManager = LoomIdentityManager.inMemory()
         let node = LoomNode(
             configuration: LoomNetworkConfiguration(
                 serviceType: uniqueTestServiceType(prefix: "lop"),
@@ -113,7 +116,7 @@ struct LoomOverlayProbeServerTests {
             let response = try await LoomOverlayProbeClient.probe(
                 seed: LoomOverlaySeed(host: "127.0.0.1", probePort: probePort),
                 defaultPort: Loom.defaultOverlayProbePort,
-                timeout: .seconds(2)
+                timeout: Self.probeTimeout
             )
 
             #expect(response.name == serviceName)
@@ -154,11 +157,7 @@ struct LoomOverlayProbeServerTests {
                 enablePeerToPeer: false,
                 enabledDirectTransports: [.tcp]
             ),
-            identityManager: LoomIdentityManager(
-                service: "com.ethanlipnik.loom.tests.overlay-probe-failure.\(UUID().uuidString)",
-                account: "p256-signing",
-                synchronizable: false
-            )
+            identityManager: LoomIdentityManager.inMemory()
         )
 
         do {
@@ -186,24 +185,6 @@ struct LoomOverlayProbeServerTests {
 
         await node.stopAdvertising()
         await occupiedServer.stop()
-    }
-}
-
-private func reserveRandomPort() async throws -> UInt16 {
-    try await withThrowingTaskGroup(of: UInt16.self) { group in
-        group.addTask {
-            for _ in 0..<32 {
-                let port = UInt16.random(in: 20000...60000)
-                if port != Loom.defaultOverlayProbePort {
-                    return port
-                }
-            }
-            throw LoomError.protocolError("Unable to pick a test overlay probe port.")
-        }
-
-        let port = try await group.next()!
-        group.cancelAll()
-        return port
     }
 }
 
@@ -283,7 +264,10 @@ private func canEstablishTCPConnection(to port: UInt16) -> Bool {
 
 private func waitUntilTCPPortCloses(
     _ port: UInt16,
-    timeout: Duration = .seconds(1)
+    // Polls until the port closes, so a healthy teardown still returns at once.
+    // The bound is wide because the listener's cancellation is delivered on a
+    // global queue that can lag on a loaded machine.
+    timeout: Duration = .seconds(10)
 ) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while ContinuousClock.now < deadline {
