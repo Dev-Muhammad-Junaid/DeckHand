@@ -52,15 +52,119 @@ Pixel Hand Pro (per `Subscription.md` §1):
 - Billing grace period: on, 16 days, all renewals, production and sandbox.
 - State: **Missing Metadata** until the paywall review screenshot is added.
 
+## Round 2 (2026-12-11)
+
+Followed `BRIEF-asc-round2.md` with the `asc` CLI on the owner's Mac, from
+`claude/pixelhand-integration` at `60c6c68`. Everything below was read back
+after it was set. Nothing was submitted and no build was uploaded.
+
+**1. State before.** Everything matched round 1, except two questions Apple
+added to the age rating after round 1 ("Dating and relationships", "Shared
+location"), which were unanswered.
+
+**2. Version 1.0 metadata (en-US),** from the refreshed `StoreListing.md`:
+
+| Field | Value |
+| --- | --- |
+| Name | Pixel Hand: Remote for Mac (unchanged) |
+| Subtitle | Trackpad, screen & shortcuts |
+| Keywords | the `StoreListing.md` set (99 bytes) |
+| Promotional text | the `StoreListing.md` text (155) |
+| Description | the `StoreListing.md` text (3880), line breaks kept |
+| Copyright | © 2026 Mega Creations LLC |
+| Support / marketing / privacy URLs | unchanged; all three return 200 |
+
+`https://pixelhand.app/mac` (in the description and the review notes)
+returns **404**. It has to serve the Mac download before submission.
+
+**3. Age rating.** Every question None / No, including the two new ones
+(set through the API: the CLI doesn't know them yet). Result: **4+**
+(Brazil: L, self-rated). No age-rating override.
+
+**4. App Privacy.** Unchanged and not republished. `PrivacyInfo.xcprivacy`
+(iOS) still declares only Crash, Performance and Other Diagnostic Data, for
+App Functionality, not linked, no tracking; the only third-party packages
+are Sentry (both apps) and Sparkle (Mac).
+
+**5. Subscriptions.** Both match `Subscription.md` §1: levels 1/2, $19.99 /
+$2.99 US, en-US names and descriptions, group name "Pixel Hand Pro", a 2-week
+free trial in all 175 territories, Family Sharing on, grace period 16 days
+(all renewals, production and sandbox).
+
+- Review note: the `Subscription.md` §5 text on both.
+- Review screenshot: the demo-mode paywall
+  (`iphone-17-pro-max/paywall-portrait.png`, 1320 × 2868) on both.
+- State: **Ready to Submit** (both). Not submitted: they go in with the
+  first build.
+
+**6. App Review information.** Created: sign-in not required, the
+`ReviewNotes.md` notes (3721 characters) with the Mac download link and the
+demo video still marked as placeholders. Contact name, phone and email: left
+empty for the owner to type.
+
+**7. Screenshots** (store demo mode, `PH_DEMO_STORE=1`, Debug build of
+`60c6c68`, freshly erased simulators, 9:41 status bar, light mode). Uploaded
+to version 1.0, en-US:
+
+| Set | Files (upload order) |
+| --- | --- |
+| iPhone 6.9" (`APP_IPHONE_67`, 1320 × 2868) | 01-trackpad, 02-screen, 03-now, 04-deck-pages, 05-type-panel, 06-palette, 07-macs (all portrait) |
+| iPad 13" (`APP_IPAD_PRO_3GEN_129`) | 01-trackpad (L), 02-screen (P), 03-now (L), 04-deck-pages (P), 05-type-panel (L), 06-palette (L), 07-macs (L), 08-portrait (P) |
+
+iPad 11" was skipped (optional; Apple scales the 13" set). No captions or
+frames yet: these are the app's pixels only.
+
+Files: `~/Developer/DeckHand-review-notes/store-screenshots/`. The raw test
+output is in `iphone-17-pro-max/` and `ipad-pro-13-inch--m5-/`; what was
+uploaded is in `upload/iphone-6.9/` and `upload/ipad-13/`.
+
+How they were made, and what a code lane should fold in:
+
+- The landscape iPad PNGs come out portrait-sized (2064 × 2752) with an
+  EXIF/XMP orientation of 8. The upload copies were rotated 90°
+  anticlockwise with `sips -r 270` and their `eXIf` and XMP chunks removed,
+  giving 2752 × 2064 with no orientation tag.
+- The first run showed the Pointer's first-run gesture tip ("Got it") on
+  01, 02 and 07, and iOS's QuickPath keyboard intro over 05. The uploaded
+  run used a local, uncommitted test change adding
+  `-pixelhand.pointer.coachMarkSeen YES` to the launch arguments in
+  `StoreScreenshotTests`, and set
+  `DidShowContinuousPathIntroduction` to true in `com.apple.Preferences` and
+  `com.apple.keyboard.preferences` on each simulator before the run. Both
+  belong in the test and the `Screenshots.md` capture script.
+- Still visible, for a code lane to fix and then re-shoot:
+  - 04 (Pages): a "Reading Editor's menus…" banner that never finishes,
+    because demo mode has no connection. On iPhone the floating Screen tile
+    also covers part of the key grid.
+  - 06 (palette): one "Try" suggestion is "Open Safari and make a new tab"
+    (`AskModel.swift`), a real app name in a demo shot.
+  - The paywall review shot ends at the purchase button; the renewal terms
+    and links are below the fold at the default text size.
+
+**8. Export compliance.** `DeckHandiOS/Info.plist`:
+`ITSAppUsesNonExemptEncryption` = NO. `DeckHandMac/Info.plist` has no key,
+which is correct per `ExportCompliance.md` (the Mac app never goes through
+App Store Connect).
+
+**9. Pricing and availability.** Free, all 175 territories, new territories
+on. The Apple silicon Mac (off) and Vision Pro (on) settings need an App
+Store Connect web session, which had expired: **not re-checked** this round.
+
 ## Still manual
 
-1. **Review screenshot** for each subscription (the paywall, see
-   `Subscription.md` §4), then submit both subscriptions with the first build
-   that contains the paywall.
-2. **App Review notes**: Mac download link and demo video still placeholders.
-3. **Paid Applications agreement**: must be active before subscriptions can
+1. **App Review contact** name, phone and email (owner types them).
+2. **Mac download** at `https://pixelhand.app/mac` (release prep), then
+   replace the two placeholders in the review notes: the download link and
+   the **demo video**.
+3. **Re-check Apple silicon Mac / Vision Pro** availability in App Store
+   Connect (Pricing and Availability), with a web session.
+4. **Screenshot fixes** above (menus banner, Safari suggestion, paywall
+   disclosure), then re-shoot and replace; optional captions/frames.
+5. **Paid Applications agreement**: must be active before subscriptions can
    be sold or sandbox-tested end to end.
-4. ~~Sentry projects~~ done: DSNs are in `DeckHand/project.yml`.
-5. **CloudKit schema**: run Debug builds of both apps signed into iCloud,
+6. ~~Sentry projects~~ done: DSNs are in `DeckHand/project.yml`.
+7. **CloudKit schema**: run Debug builds of both apps signed into iCloud,
    then deploy the schema of `iCloud.com.widgetsflow.pixelhand` to
    Production before release (see `AppStoreConnectSetup.md` §6).
+8. **Build and submission** (release prep): upload the build, attach it,
+   submit the version together with both subscriptions.
