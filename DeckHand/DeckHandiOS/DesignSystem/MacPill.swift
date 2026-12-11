@@ -99,7 +99,7 @@ struct MacPill: View {
                     .strokeBorder(PixelHandTheme.Brand.tileStroke, lineWidth: PixelHandTheme.Stroke.hairline)
             )
             // The live light on the tile's top-trailing corner, in the
-            // header's badge layer above the glass (OT-14).
+            // tile's own overlay above the glass (OT-14).
             .controlBadge(status == .online ? .live : .offLight, style: .init(shape: .roundedRect(radius: Double(PixelHandTheme.Radius.kbd)), corner: .topTrailing, anchor: .rim))
     }
 

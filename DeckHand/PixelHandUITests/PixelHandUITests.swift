@@ -624,7 +624,14 @@ final class PixelHandUITests: XCTestCase {
         // Build 37: the plan leaves Mission Control open on the Mac, and
         // every Mac walk after this one typed into it. Close it on the way
         // out, whatever happens below.
-        defer { closeMacMissionControl() }
+        // Build 38 (`test28` straight after this walk: "Typing blind"):
+        // closing Mission Control hands focus to whatever app was behind it
+        // (Google Chrome), so the scratch document is brought back to the
+        // front after it.
+        defer {
+            closeMacMissionControl()
+            bringScratchToFront()
+        }
         // A confirmation may ask first.
         let confirm = app.buttons["Run"].firstMatch
         if confirm.waitForExistence(timeout: 1), confirm.isHittable, !element("ph.ask.run").isHittable { confirm.tap() }
@@ -684,6 +691,56 @@ final class PixelHandUITests: XCTestCase {
         }
         sleep(1)
         snap("mission-control-closed")
+        tapIfExists("ph.type.close")
+        sleep(1)
+    }
+
+    /// Build 38 (`test19` then `test28`): brings the scratch app
+    /// (`PH_QA_SCRATCH_APP`, default TextEdit), and with it the scratch
+    /// document the QA script opened, back to the Mac's front: its dock
+    /// icon, else the dock's app search. Then reads the Type panel's
+    /// "Typing into …" line until it names the scratch app, so the next
+    /// walk starts in sync mode.
+    private func bringScratchToFront() {
+        let scratch = ProcessInfo.processInfo.environment["PH_QA_SCRATCH_APP"] ?? "TextEdit"
+        let icon = app.descendants(matching: .any).matching(identifier: "ph.dock.app")
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", scratch)).firstMatch
+        if icon.waitForExistence(timeout: 2), isLaidOutAndHittable(icon) {
+            icon.tap()
+        } else if tapIfExists("ph.dock.search", timeout: 2) {
+            let field = element("ph.appSearch.field")
+            if field.waitForExistence(timeout: 3) {
+                field.tap()
+                app.typeText(scratch)
+                sleep(1)
+            }
+            let row = app.descendants(matching: .any).matching(identifier: "ph.appSearch.app")
+                .matching(NSPredicate(format: "label BEGINSWITH[c] %@", scratch)).firstMatch
+            if row.waitForExistence(timeout: 5), row.isHittable {
+                row.tap()
+            } else {
+                snap("scratch-not-found-\(slug(scratch))")
+                dismissSheet()
+            }
+        } else {
+            snap("scratch-no-dock-\(slug(scratch))")
+        }
+        sleep(2)
+        guard openTypePanel(required: false) else {
+            XCTFail("Couldn't open the Type panel to check \(scratch) is in front again")
+            return
+        }
+        let target = element("ph.type.target")
+        var inFront = false
+        for _ in 0..<6 {
+            if target.waitForExistence(timeout: 1), target.label.localizedCaseInsensitiveContains(scratch) {
+                inFront = true
+                break
+            }
+            sleep(1)
+        }
+        snap(inFront ? "scratch-in-front" : "scratch-not-in-front")
+        XCTAssertTrue(inFront, "\(scratch) isn't the Mac's front app after closing Mission Control: the Type panel reads \"\(target.exists ? target.label : "nothing")\"")
         tapIfExists("ph.type.close")
         sleep(1)
     }
@@ -1745,20 +1802,66 @@ final class PixelHandUITests: XCTestCase {
         }
     }
 
-    /// Build 36 (`test04`, iPad): closes the menu `id` opened without
-    /// tapping anything in it or under it: a tap on the control that opened
-    /// it (the open menu takes that tap to close), then, if it's still up,
-    /// the old top-centre tap.
+    /// Closes the menu `id` opened without tapping anything in it or under
+    /// it.
+    ///
+    /// Build 38 (`test69`, `test72`; iPhone landscape, iPad at AX3): the
+    /// header's More menu opens *on top of* its button, so the old tap at
+    /// the button's centre landed on the menu's first item, Settings, and
+    /// its sheet covered the rest of the walk. The button is never tapped
+    /// now. While the menu is up: Escape first; if it is still up, a tap
+    /// on a point of the window clear of the menu and its button (an open
+    /// menu takes that tap only to close it). Nothing is tapped once the
+    /// menu has gone, so no tap can reach the shell under it.
     private func closeMenu(openedBy id: String, item: String) {
-        let anchor = element(id)
-        if anchor.exists, isOnScreen(anchor) {
-            anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            sleep(1)
-        }
+        let window = windowFrame()
         let open = element(item)
-        if open.exists, isOnScreen(open), open.isHittable {
-            dismissMenu()
+        // A closed menu's items leave the tree; "exists on screen" is
+        // enough (an AX3 item can be up and still not report hittable).
+        func isUp() -> Bool { open.exists && isOnScreen(open, in: window) }
+        guard isUp() else { return }
+        app.typeKey(XCUIKeyboardKey.escape, modifierFlags: [])
+        sleep(1)
+        if isUp() {
+            let anchor = element(id)
+            var keepClear: [CGRect] = []
+            if anchor.exists, isOnScreen(anchor, in: window) { keepClear.append(anchor.frame.insetBy(dx: -8, dy: -8)) }
+            // The open menu: XCTest's menu element if it reports one, and
+            // every on-screen item we know of, grown by a row so the gaps
+            // between items count too.
+            keepClear += app.menus.allElementsBoundByIndex.filter { isOnScreen($0, in: window) }.map { $0.frame.insetBy(dx: -16, dy: -16) }
+            for itemID in [item, "ph.header.settings", "ph.header.disconnect"] {
+                let el = element(itemID)
+                if el.exists, isOnScreen(el, in: window) { keepClear.append(el.frame.insetBy(dx: -24, dy: -56)) }
+            }
+            if let outside = pointOutside(keepClear, in: window) {
+                let origin = app.frame.origin
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: outside.x - origin.x, dy: outside.y - origin.y))
+                    .tap()
+                sleep(1)
+            } else {
+                XCTFail("No point clear of the menu opened by \(id) to close it with: \(keepClear) in \(window)")
+            }
         }
+        XCTAssertFalse(isUp(), "The menu opened by \(id) didn't close")
+        XCTAssertFalse(element("ph.settings").exists, "Closing the menu opened by \(id) opened Settings")
+    }
+
+    /// A point in `window` (app coordinates) clear of every rect in
+    /// `avoid`, from the window's corners and edge middles in, or `nil`.
+    private func pointOutside(_ avoid: [CGRect], in window: CGRect) -> CGPoint? {
+        // The old dismiss point (top centre) first, then the window's
+        // middle and its left side.
+        let fractions: [(CGFloat, CGFloat)] = [
+            (0.5, 0.06), (0.5, 0.5), (0.25, 0.5), (0.5, 0.3), (0.25, 0.3),
+            (0.1, 0.5), (0.5, 0.7), (0.1, 0.2), (0.1, 0.8),
+        ]
+        for (fx, fy) in fractions {
+            let point = CGPoint(x: window.minX + window.width * fx, y: window.minY + window.height * fy)
+            if !avoid.contains(where: { $0.contains(point) }) { return point }
+        }
+        return nil
     }
 
     /// Picks the Mac (`macRow()`) and waits for the shell. Returns false
@@ -2625,6 +2728,8 @@ final class PixelHandUITests: XCTestCase {
             // Build 34: More is pinned after the scrolling row, so it is
             // hittable without scrolling the strip.
             XCTAssertTrue(more.isHittable, "More isn't hittable: \(more.frame) in the window \(windowFrame()) (\(tag))")
+            // Build 39 (VG-003): and nothing is drawn above it.
+            assertTopmost(more, tag: "ph.chip.more-\(tag)")
             guard more.isHittable else {
                 snap("not-hittable-ph.chip.more-\(tag)")
                 // Build 38: name what the hit test lands on instead.
@@ -2717,7 +2822,8 @@ final class PixelHandUITests: XCTestCase {
     // MARK: - Actions and the ⌘K palette (actions-palette)
 
     /// The ⌘K palette (`08-Deck-Rethink.md` §6): "✦ Ask" opens Ask with a
-    /// results list above the field. Typing filters deck keys, Actions,
+    /// results list under the field (build 38, VG-009: the field stays at
+    /// the top and the results open below it). Typing filters deck keys, Actions,
     /// menu commands and Mac keys (`ph.palette`, rows `ph.palette.row`);
     /// a sentence with no strong match puts `ph.palette.ask` on top, and
     /// Return plans it. A tapped row runs and then shows under Recently run
@@ -2737,10 +2843,11 @@ final class PixelHandUITests: XCTestCase {
             field.typeText("new tab")
             sleep(1)
             snap("palette-new-tab-\(tag)")
-            XCTAssertTrue(element("ph.palette").waitForExistence(timeout: 3), "Typing shows the palette above the field (\(tag))")
+            XCTAssertTrue(element("ph.palette").waitForExistence(timeout: 3), "Typing shows the palette under the field (\(tag))")
             let row = element("ph.palette.row")
             if row.waitForExistence(timeout: 2) {
-                XCTAssertLessThan(row.frame.maxY, field.frame.minY + 1, "Results sit above the field (\(tag))")
+                // Build 38 (VG-009): the results open under the field.
+                XCTAssertGreaterThan(row.frame.minY, field.frame.maxY - 1, "Results sit under the field (\(tag)): row \(row.frame), field \(field.frame)")
                 row.tap()
                 sleep(1)
                 snap("palette-ran-\(tag)")
@@ -2833,8 +2940,10 @@ final class PixelHandUITests: XCTestCase {
         closeAsk()
     }
 
-    /// Ask creates Actions (§6): "make a key that …" plans a draft with Save
-    /// as key first. Saved, the key's inspector shows the Action editor's
+    /// Ask creates Actions (§6): "make a key that …" plans a draft whose
+    /// buttons read Run · Save as key · Edit · New request (build 38,
+    /// VG-005: one fixed order in every state; Save as key is the filled
+    /// one for a draft). Saved, the key's inspector shows the Action editor's
     /// steps (`ph.action.step`) and Add step (`ph.action.addStep`).
     func test46_AskDraftsActionAndEditor() {
         launch()
@@ -2849,8 +2958,20 @@ final class PixelHandUITests: XCTestCase {
         snap("draft-plan")
         let save = element("ph.ask.saveAsKey")
         XCTAssertTrue(save.waitForExistence(timeout: 5), "A draft offers Save as key")
-        if save.exists, let run = app.descendants(matching: .any).matching(identifier: "ph.ask.run").allElementsBoundByIndex.first {
-            XCTAssertLessThanOrEqual(save.frame.minX, run.frame.minX, "Save as key comes first in a draft")
+        // Build 38 (VG-005): Run · Save as key · Edit · New request, in
+        // reading order (the row may wrap: top to bottom, then left to right).
+        if save.exists {
+            let order = ["ph.ask.run", "ph.ask.saveAsKey", "ph.ask.edit", "ph.ask.newRequest"]
+            let shown = order.compactMap { id -> (String, CGRect)? in
+                let el = app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.first { isOnScreen($0) }
+                return el.map { (id, $0.frame) }
+            }
+            XCTAssertTrue(shown.contains { $0.0 == "ph.ask.run" }, "A draft offers Run")
+            for (earlier, later) in zip(shown, shown.dropFirst()) {
+                let readsFirst = earlier.1.maxY <= later.1.minY + 1
+                    || (abs(earlier.1.midY - later.1.midY) < earlier.1.height / 2 && earlier.1.minX < later.1.minX)
+                XCTAssertTrue(readsFirst, "A draft's buttons read Run · Save as key · Edit · New request: \(earlier.0) \(earlier.1) should come before \(later.0) \(later.1)")
+            }
         }
         guard save.exists else { closeAsk(); return }
         save.tap()
@@ -2963,9 +3084,20 @@ final class PixelHandUITests: XCTestCase {
     private func scrollSettings(to target: XCUIElement, down: Bool = true, attempts: Int = 16) {
         let byID = app.collectionViews["ph.settings"]
         let list = byID.exists ? byID : app.collectionViews.element(boundBy: max(0, app.collectionViews.count - 1))
-        for _ in 0..<attempts where !(target.exists && target.isHittable) {
+        for _ in 0..<attempts where !isLaidOutAndHittable(target) {
             if down { list.swipeUp() } else { list.swipeDown() }
         }
+    }
+
+    /// Build 38 (`test49`, iPad, twice: "Activation point invalid"): a
+    /// lazy list's row that isn't laid out yet exists with a frame XCTest
+    /// can't place, and `isHittable` throws for it. Ask only once the row
+    /// exists and its centre is on screen.
+    private func isLaidOutAndHittable(_ el: XCUIElement) -> Bool {
+        guard el.exists else { return false }
+        let window = windowFrame()
+        guard isOnScreen(el, in: window), window.contains(CGPoint(x: el.frame.midX, y: el.frame.midY)) else { return false }
+        return el.isHittable
     }
 
     /// Now is the default tab of the Deck surface (portrait) and the
@@ -3064,7 +3196,7 @@ final class PixelHandUITests: XCTestCase {
         let learn = element("ph.settings.deck.learn")
         let clearRow = element("ph.settings.deck.clear")
         scrollSettings(to: clearRow)
-        if !(learn.exists && learn.isHittable) { scrollSettings(to: learn, down: false) }
+        if !isLaidOutAndHittable(learn) { scrollSettings(to: learn, down: false) }
         XCTAssertTrue(learn.exists, "Settings has no Learn from what I use")
         XCTAssertTrue(clearRow.exists, "Settings has no Clear what Pixel Hand learned")
         snap("settings-deck")
@@ -3072,7 +3204,7 @@ final class PixelHandUITests: XCTestCase {
         let toggle = app.switches["ph.settings.deck.learn"].exists
             ? app.switches["ph.settings.deck.learn"]
             : app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Learn from what I use")).firstMatch
-        if toggle.exists, toggle.isHittable {
+        if isLaidOutAndHittable(toggle) {
             toggle.tap()
             sleep(1)
             snap("settings-deck-learning-off")
@@ -3080,6 +3212,11 @@ final class PixelHandUITests: XCTestCase {
             sleep(1)
         }
         scrollSettings(to: clearRow)
+        guard isLaidOutAndHittable(clearRow) else {
+            snap("settings-deck-clear-unreachable")
+            XCTFail("Clear what Pixel Hand learned isn't on screen and hittable after scrolling: exists \(clearRow.exists), \(clearRow.exists ? "\(clearRow.frame)" : "no frame") in \(windowFrame())")
+            return
+        }
         guard requireTap("ph.settings.deck.clear", "Clear what Pixel Hand learned") else { return }
         let clear = app.buttons["Clear"].firstMatch
         XCTAssertTrue(clear.waitForExistence(timeout: 3), "Clear asks no confirmation")
@@ -3338,8 +3475,10 @@ final class PixelHandUITests: XCTestCase {
             for tab in tabs where tab.frame.width > 1 {
                 let hittable = tab.isHittable
                 XCTAssertTrue(hittable, "\(tab.identifier) isn't hittable: \(tab.frame) in \(windowFrame()) (\(tag))")
-                // Build 36: name what the hit test lands on instead.
-                if !hittable { reportCover(of: tab, tag: "\(tab.identifier)-\(tag)") }
+                // Build 39 (VG-003): the layering guard. Nothing is drawn
+                // above a tab: the topmost element at its centre is the tab
+                // (it names the cover if not, and attaches the cover list).
+                assertTopmost(tab, tag: "\(tab.identifier)-\(tag)")
             }
             // Each surface tab selects (Ask opens its sheet, so not here).
             for id in ["ph.tab.deck", "ph.tab.screen", "ph.tab.pointer"] where element(id).exists {
@@ -3377,7 +3516,8 @@ final class PixelHandUITests: XCTestCase {
             let window = windowFrame()
             XCTAssertTrue(window.contains(CGPoint(x: more.frame.midX, y: more.frame.midY)), "More is off screen: \(more.frame) in \(window) (\(tag))")
             XCTAssertTrue(more.isHittable, "More isn't hittable without scrolling: \(more.frame) (\(tag))")
-            if !more.isHittable { reportCover(of: more, tag: "ph.chip.more-\(tag)") }
+            // Build 39 (VG-003): the layering guard; names the cover if any.
+            assertTopmost(more, tag: "ph.chip.more-\(tag)")
             // More ends the strip: nothing but the margin after it.
             XCTAssertGreaterThanOrEqual(more.frame.maxX, strip.frame.maxX - 40, "More isn't at the strip's end: \(more.frame) in the strip \(strip.frame) (\(tag))")
             // Build 36 (x 1548 on iPad, 714 on iPhone): the chips scrolled
@@ -4273,6 +4413,51 @@ final class PixelHandUITests: XCTestCase {
             activity.add(attachment)
         }
         print("PH_QA COVER \(tag) at \(point):\n\(text)")
+    }
+
+    /// Build 39 (VG-003): the layering guard. Hit testing can't be
+    /// checked in Core, so the walks check it here: at `target`'s centre,
+    /// the topmost element of the app's accessibility tree (the last one in
+    /// a depth-first walk whose frame holds the point; later siblings are
+    /// drawn above earlier ones) must be `target` or inside it. A layer
+    /// drawn over the control (a badge layer, a full-window host, a glass
+    /// shape in an overlay) fails it and is named, with the cover list.
+    /// Rule: `07-Polish-Spec.md`, "Layering over controls".
+    @discardableResult
+    private func assertTopmost(_ target: XCUIElement, tag: String) -> Bool {
+        guard target.exists else {
+            XCTFail("\(tag) isn't there to check what's above it")
+            return false
+        }
+        let frame = target.frame
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        guard point.x.isFinite, point.y.isFinite, let root = try? app.snapshot() else {
+            XCTFail("\(tag): no frame or tree to check what's above it (\(frame))")
+            return false
+        }
+        let id = target.identifier
+        var topmost: (node: XCUIElementSnapshot, insideTarget: Bool)?
+        func isTarget(_ node: XCUIElementSnapshot) -> Bool {
+            node.identifier == id && abs(node.frame.minX - frame.minX) < 1 && abs(node.frame.minY - frame.minY) < 1
+                && abs(node.frame.width - frame.width) < 1 && abs(node.frame.height - frame.height) < 1
+        }
+        func visit(_ node: XCUIElementSnapshot, inside: Bool) {
+            let inside = inside || isTarget(node)
+            // The app and its windows hold every point; they are where the
+            // walk starts, not covers.
+            let isRoot = node.elementType == .application || node.elementType == .window
+            if !isRoot, node.frame.width > 0, node.frame.height > 0, node.frame.contains(point) { topmost = (node, inside) }
+            for child in node.children { visit(child, inside: inside) }
+        }
+        visit(root, inside: false)
+        guard let topmost else {
+            XCTFail("\(tag): nothing at its centre \(point)")
+            return false
+        }
+        let ok = topmost.insideTarget
+        XCTAssertTrue(ok, "\(tag): the topmost element at its centre \(point) is type \(topmost.node.elementType.rawValue) id \"\(topmost.node.identifier)\" label \"\(topmost.node.label)\" frame \(topmost.node.frame), not \(id)")
+        if !ok { reportCover(of: target, tag: tag) }
+        return ok
     }
 
     private func slug(_ text: String) -> String {

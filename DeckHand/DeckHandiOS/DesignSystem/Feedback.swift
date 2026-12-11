@@ -419,7 +419,6 @@ struct PHEmptyState: View {
                 .accessibilityIdentifier("ph.paywall.unlock")
                 .sheet(isPresented: $isPaywallPresented) {
                     PaywallView(reason: .feature(primaryRequires))
-                        .controlBadgeScope()
                 }
             } else if let primaryRequires {
                 Button(primaryTitle, action: primaryAction)

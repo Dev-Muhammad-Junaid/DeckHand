@@ -80,7 +80,6 @@ private struct RequiresProModifier: ViewModifier {
                 }
                 .sheet(isPresented: $isPaywallPresented) {
                     PaywallView(reason: .feature(feature))
-                        .controlBadgeScope()
                 }
         }
     }

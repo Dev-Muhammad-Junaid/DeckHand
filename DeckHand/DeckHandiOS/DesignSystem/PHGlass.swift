@@ -79,22 +79,22 @@ extension View {
     }
 
     /// A row of glass controls (the tab bar, the header, the mirror's
-    /// toolbar). It draws its controls' badges in one layer above the glass
-    /// (OT-14), so a badge is never clipped or covered.
+    /// toolbar). It adds **nothing**: no container, no overlay, no layer.
     ///
-    /// Build 38 (VG-003, `test57`, `test47`, `test16`, `test69`): this no
-    /// longer wraps the row in a `GlassEffectContainer`. The container
-    /// renders every glass shape inside it in one combined layer *above*
-    /// the row's other content: OT-14's badges sat under it, the tab bar's
-    /// labels were washed out under the tabs' capsule, and neighbouring
-    /// glass within `spacing` merged into one shape that took the hit test
-    /// for all of it (Ask's interactive glass answered for the tabs beside
-    /// it; the header's for More in iPad landscape). Each control's glass
-    /// is now its own, drawn behind its content. They no longer morph
-    /// into each other; nothing else changes. `spacing` is kept for the
-    /// callers and unused.
+    /// Build 38 (VG-003): it stopped wrapping the row in a
+    /// `GlassEffectContainer`, which rendered every glass shape in one
+    /// combined layer above the row's content and merged neighbouring
+    /// glass into one hit target.
+    /// Build 39 (VG-003, third attempt): it also stopped drawing the
+    /// controls' badges in one overlay above the row. That overlay (a
+    /// `GeometryReader`) was the unlabelled, bar-sized `Other` that XCTest
+    /// found above every tab and Ask, because the walks expose badges to
+    /// accessibility (`-qa.exposeBadges`). Badges are each control's own
+    /// overlay now (`controlBadge`). Layering rule: `07-Polish-Spec.md`,
+    /// "Layering over controls". `spacing` is kept for the callers and
+    /// unused.
     func phGlassGroup(spacing: CGFloat = PixelHandTheme.Space.sm) -> some View {
         _ = spacing
-        return controlBadgeLayer()
+        return self
     }
 }
