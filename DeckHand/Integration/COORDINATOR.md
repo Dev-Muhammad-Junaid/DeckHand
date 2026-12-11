@@ -43,7 +43,7 @@ weekly usage limit is close).
 | Coordinator (cloud, self-waking via `send_later`) | session_01H5HwAUp6YcDNLee7GQSMJp | claude/pixelhand-integration | programme complete |
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
-| Lane loom-flaky2 | (starting) | claude/pixelhand-lane-loom-flaky2 | `LANE-loom-flaky2.md` ends `Lane: READY TO MERGE`. Merge it into the next build (40) unless 39 is still unstarted |
+| Lane loom-flaky2 | session_01H5HwASdYV4q1H9mCHVmc3Z | claude/pixelhand-lane-loom-flaky2 | `LANE-loom-flaky2.md` ends `Lane: READY TO MERGE`. Merge it into the next build (40) unless 39 is still unstarted |
 | App Store Connect round 2 (owner's Mac, `DeckHand/AppStore/BRIEF-asc-round2.md`) | owner's local session | — | the owner finishes the steps in App Store Connect. No TestFlight or App Review upload until release prep |
 
 
