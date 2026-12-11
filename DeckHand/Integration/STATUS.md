@@ -3703,4 +3703,68 @@ Compile risks: `static let shared` closures on `@MainActor` stores, `StoreDemoRo
 
    No TestFlight or App Review upload; that is release prep.
 
+## Mac build results (build 38), part 1 — 2026-12-11
+
+Partial: everything that doesn't act on the Mac. The Mac walks, the perf recheck and the visual guide work wait for the owner's OK (typing into a scratch TextEdit). Built at `60c6c68`; `52256c0` only adds App Store docs.
+
+**Build.**
+- xcodegen and the Mac app, the iOS app and the UI tests (Debug) all build; there were no compile fixes.
+- The iOS Release archive also builds.
+- Core passes 1971/1971 and `DeckHandTests` 8/8.
+- The Mac app is installed. The iPad install failed: `devicectl`'s tunnel timed out, so the iPad was locked or away.
+
+**Loom loop.**
+- dedup 199/200. Run 27 failed "A new incoming session replaces a genuinely-dead existing connection" with `connectionFailed(closed, "Connection closed by peer.")` after 10.5 s.
+- LoomKit 50/50.
+- Full package 3/5. Runs 2 and 3 failed "Accepted transfers time out and close their sink" (`LoomTransferEngineTests.swift:626`) with `missingTransferState`. That test's `activeTransferTimeout` is 75 ms, which likely expires under load before `accept(using:)` registers the transfer. The lane's widened waits don't cover it.
+- The loop ran alongside UI walks.
+- Dedup runs take about 32 s each, not 1–2 s.
+- The disk filled up during the first loop. I freed space and reran the loop from the start; these are the rerun's numbers.
+
+**Walks that send nothing to the Mac.**
+
+| Device | Walks | Pass | Failures |
+| --- | --- | --- | --- |
+| iPad Pro 11" | 29 | 26 | `test49`, `test58`, `test72` (landscape half) |
+| iPhone 17 Pro | 26 | 19 | `test57`, `test47`, `test70`, `test37`, `test58`, `test69`, `test72` |
+| iPhone 17e | 2 | 2 | — |
+
+On the iPad, the edge handles, the Mac pill, the left handle (`test73`), the column collapse, the header items, the Deck, the confirm sheet (`test74`) and the new `test76` to `test79` all pass. On the iPhone 17e, `test02` and `test76` pass: the onboarding buttons are pinned in landscape and at AX3.
+
+1. **VG-003 is not fixed (P1, iPhone).** `test57`: Pointer, Screen, Deck, *and now Ask* are not hittable, in portrait and in the landscape rail. This also fails `test47` and `test70` ("Ask didn't open").
+   - `test57`'s cover lists show the same thing at every tab's centre: an unlabelled `Other` with the whole bar's frame, listed after (above) the tabs and Ask. That's (16, 778, 370 × 62) in portrait and (70, 58, 62 × 192) in the rail. A full-window `Other` also comes last.
+   - The tabs look right now: full contrast, capsule behind.
+   - So some bar-sized layer still sits on top in the hit test. It may be the new background shape, placed in an overlay or later in a `ZStack`.
+2. **iPhone More chip not hittable.** `test37` portrait at (301, 658) and `test58` landscape at (707, 120). This is probably the same cause as item 1.
+3. **Walk bug, `test69` and `test72` landscape (iPhone; iPad at AX3).** The header's More menu opens on top of the More button. `closeMenu(openedBy:item:)` taps the button's centre, which lands on Settings, and the Settings sheet then covers the landscape half. The app is right: Settings leads the menu and is on screen. Fix: dismiss the menu, then tap the button only if the menu has gone.
+4. **Walk bug, `test49` iPad.** It failed twice. `scrollSettings` calls `isHittable` on `ph.settings.deck.clear` before scrolling, and XCTest throws "Activation point invalid" for a row that isn't laid out yet. Guard it with `exists && isOnScreen` first. It passes on iPhone.
+5. **`test58` iPad**: the Mac's front app wasn't TextEdit and has no shortcuts, so the sheet said "No shortcuts yet". I'll rerun it with TextEdit in front in the Mac group.
+
+Moved to the Mac group because they act on the Mac:
+- `test16` moves the pointer;
+- `test20` presses a key in the scratch document;
+- `test43`'s palette row runs ⌘T;
+- `test61`'s loupe clicks.
+
+**Store demo checks (`LANE-store-listing.md`).**
+1. Debug and Release builds for iOS: pass.
+2. `StoreScreenshotTests`: the iPhone 17 Pro Max passes 8/8 and the iPad Pro 13" passes 9/9. Shots are in `~/Developer/DeckHand-review-notes/store-screenshots-b38/`. I looked at every shot and nothing real shows: no real Mac, name or screen. Before upload:
+   - iPhone and iPad 06: the Ask "Try" chip reads "Open Safari and make a new tab", a real app name.
+   - iPad 01 and 03 are the same picture, and so are 02 and 08.
+   - iPhone 03 and 04: the floating Screen tile covers some Deck keys.
+   - 04 (Pages) shows a "Reading Editor's menus…" banner on both devices.
+   - The iPad landscape files are stored at 2064 × 2752; check or rotate them before upload.
+   - I didn't erase the iPhone 17 Pro Max, which another session had booted.
+3. Release archive: `nm … | grep -c StoreDemoRootView` gives 0, and `StoreDemoDesktop` appears in 0 files. The Release guard passes.
+4. `test04` and `test06`: still to run, in the Mac group.
+
+**Note.** The App Store Connect session's worktree builds into the same `~/Developer/DeckHand-build/.derived`. It rebuilt the simulator app and UI test runner at 18:32–18:39 from the same source, so these results stand. Two sessions sharing that folder can break a run if one rebuilds mid-walk.
+
+**Still to do (owner OK needed):**
+- the Mac walks (item 4 of the queue), plus `test16`, `test20`, `test43`, `test58` and `test61`;
+- the perf recheck;
+- the VG spot retake;
+- VG part 2, which first needs the iPad mini and 13" re-paired (the 13" was erased for the store run);
+- `test04` and `test06` for the store lane.
+
 Status: READY FOR MAC BUILD (build 38)
