@@ -35,8 +35,10 @@
 //  - While an input method composes (marked text) nothing goes out and the
 //    Mac's updates are held, so a Mac update never yanks the composition.
 //  - A caret moved here (tap, the space-bar trackpad, selection handles)
-//    goes out as `textSelect`; the Mac's states that still show the old
-//    selection are ignored for `selectGrace`. A selection callback that
+//    goes out as `textSelect` and **wins until the Mac acknowledges it**
+//    (build 39, bug B; `TextSyncSelectionOwnership`): the Mac's states
+//    that still show its old selection never put the caret back, however
+//    late they come. A selection callback that
 //    comes with a text change (UIKit reports the caret before the text)
 //    is not a caret move: the change carries it.
 //  - Paused (owner testing build 31, bug 3: the Mac's pointer is on
@@ -132,9 +134,11 @@ public struct TextSyncReconciler: Sendable {
     public static let macWinsDuration = 1.4
     /// An edit not answered in this long is given up; the Mac's text shows.
     public static let inFlightTimeout = 3.0
-    /// How long the Mac's states may still show the old selection after a
-    /// `textSelect`.
-    public static let selectGrace = 0.5
+    /// How long the Mac may show a third selection (neither its old one
+    /// nor the placed one) after a `textSelect` before it counts as the
+    /// Mac's own move. Its old selection is ignored until acknowledged
+    /// (`TextSyncSelectionOwnership`, build 39).
+    public static let selectGrace = TextSyncSelectionOwnership.settleGrace
     /// Raw input is taken as done at the first Mac state this long after
     /// the last of it went…
     public static let rawQuiet = 0.15
@@ -196,7 +200,8 @@ public struct TextSyncReconciler: Sendable {
     /// the person (the Mac's text adopted or merged).
     private var baseEpoch = 0
     private var heldState: FocusedTextState?
-    private var pendingSelect: (range: TextRange, at: Double)?
+    /// A caret placed here, waiting for the Mac to show it (build 39).
+    private var ownership = TextSyncSelectionOwnership()
     private var macWinsUntil = -Double.infinity
     private var shownNote: (note: TextSyncNote, until: Double)?
     private var nextRequest: UInt32 = 1
@@ -227,6 +232,10 @@ public struct TextSyncReconciler: Sendable {
 
     /// An edit waits for its answer.
     public var isSending: Bool { flight != nil }
+
+    /// A caret placed here waits for the Mac to show it: the Mac's states
+    /// with its old caret don't move the field's (build 39, for logs).
+    public var ownsLocalSelection: Bool { ownership.isOwned }
 
     /// Raw input waiting behind an edit.
     public var queuedRawCount: Int { queue.count }
@@ -457,7 +466,7 @@ public struct TextSyncReconciler: Sendable {
             flight = nil
             raw = nil
             queue.removeAll()
-            pendingSelect = nil
+            ownership.release()
             let wasSynced = previous.map { $0.readable.isReadable && $0.window != nil } ?? false
             if wasSynced {
                 text = ""
@@ -472,7 +481,7 @@ public struct TextSyncReconciler: Sendable {
             flight = nil
             raw = nil
             queue.removeAll()
-            pendingSelect = nil
+            ownership.release()
             return adoptMac()
         }
         if var current = flight {
@@ -515,13 +524,14 @@ public struct TextSyncReconciler: Sendable {
         if window.value == text, window.start == windowStart {
             // Our own edit's echo, or a selection change.
             let local = selection.shifted(by: windowStart)
-            if let pending = pendingSelect {
-                if state.selection == pending.range {
-                    pendingSelect = nil
-                    return []
-                }
-                if now - pending.at < Self.selectGrace { return [] }
-                pendingSelect = nil
+            // Build 39, bug B: a caret placed here wins until the Mac
+            // shows it; a late echo of the Mac's old caret never puts it
+            // back (`TextSyncSelectionOwnership`).
+            switch ownership.macState(selection: state.selection, now: now) {
+            case .acknowledged, .keepLocal:
+                return []
+            case .notOwned, .macMoved:
+                break
             }
             if state.selection != local {
                 selection = relative(state.selection, in: window)
@@ -643,7 +653,7 @@ public struct TextSyncReconciler: Sendable {
             if caret != mac.selection, !mac.typesAtCaret {
                 effects.append(.sendSelect(TextSelectRequest(field: mac.field, baseRevision: mac.revision, range: caret)))
             }
-            pendingSelect = nil
+            ownership.release()
             // Every key pressed with the same text before it goes together.
             while let next = queue.first, next.epoch != baseEpoch || next.textBefore == window.value {
                 queue.removeFirst()
@@ -663,8 +673,11 @@ public struct TextSyncReconciler: Sendable {
             selection = relative(mac.selection, in: window)
             return [.show(text: text, selection: selection)]
         }
-        guard absolute != mac.selection, pendingSelect?.range != absolute else { return [] }
-        pendingSelect = (absolute, now)
+        // Back at the Mac's caret with nothing placed: nothing to send. A
+        // placement still unacknowledged is overtaken by this one.
+        if absolute == mac.selection, !ownership.isOwned { return [] }
+        guard !ownership.owns(absolute) else { return [] }
+        ownership.placed(absolute, macSelection: mac.selection, baseRevision: mac.revision, now: now)
         return [.sendSelect(TextSelectRequest(field: mac.field, baseRevision: mac.revision, range: absolute))]
     }
 
@@ -694,7 +707,8 @@ public struct TextSyncReconciler: Sendable {
         nextRequest &+= 1
         if nextRequest == 0 { nextRequest = 1 }
         flight = Flight(request: request.request, expected: expected, windowStart: window.start, sentAt: now)
-        pendingSelect = nil
+        // The edit carries its own position: no caret waits any more.
+        ownership.release()
         return [.sendEdit(request)]
     }
 
@@ -712,7 +726,7 @@ public struct TextSyncReconciler: Sendable {
         }
         guard !inputs.isEmpty else { return [] }
         raw = RawFlight(base: target, windowStart: window.start, lastSentAt: now, atCaret: true)
-        pendingSelect = nil
+        ownership.release()
         return inputs.map { .sendRaw($0) }
     }
 
@@ -720,6 +734,8 @@ public struct TextSyncReconciler: Sendable {
     private mutating func adoptMac() -> [Effect] {
         guard let mac, mac.readable.isReadable, let window = mac.window else { return [] }
         if text != window.value || windowStart != window.start { baseEpoch += 1 }
+        // The Mac's caret shows: nothing placed here waits for it.
+        ownership.release()
         text = window.value
         windowStart = window.start
         selection = relative(mac.selection, in: window)

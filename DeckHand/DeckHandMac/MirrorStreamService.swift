@@ -41,11 +41,19 @@
 //     that falls behind drops deltas until the next key frame
 //     (`MirrorVideoBackpressure`), which the encoder makes on request
 //     (`MirrorKeyFramePolicy`) and every ~2 s anyway.
-//   • LATEST-FRAME-WINS (JPEG). While a frame is being encoded, new frames are
-//     dropped at the top of the sample handler, and a remote whose previous
-//     frame is still on the wire skips the next one. Nothing is queued, so a
-//     slow link lowers that remote's frame rate instead of growing memory
-//     and latency or stalling the other remotes.
+//   • LATEST-FRAME-WINS (JPEG). Frames are encoded one at a time on the
+//     capture's serial queue; an encoded frame waits for the main actor in
+//     a one-frame slot (`MirrorFrameHandoff`), where a newer frame replaces
+//     it. Build 39: the encoder no longer waits for the main actor (it did,
+//     and every frame captured during that hop was dropped: 20 fps median
+//     at 30 asked). A remote whose previous frame is still on the wire
+//     skips the next one. Nothing is queued, so a slow link or a busy main
+//     actor lowers the frame rate instead of growing memory and latency or
+//     stalling the other remotes.
+//   • Signposts (build 39): `mirror.capture` per frame, `mirror.captureLatency`
+//     (display time to the sample handler, µs), `mirror.encode` (JPEG: the
+//     encode; HEVC: handed to VideoToolbox until its bytes come back),
+//     `mirror.send`, and `mirror.drop` with the reason (`MirrorFrameDrop`).
 //   • The GPU does the downsample inside ScreenCaptureKit (the stream
 //     configuration is sized to the *target* output), so native-resolution
 //     pixels never reach the CPU.
@@ -437,15 +445,15 @@ final class MirrorStreamService: NSObject {
         frameHeight = config.height
         let fps = currentFPS
 
-        let output = MirrorFrameOutput(fps: fps) { [weak self] source, frame in
-            // Called on `sampleQueue` after encode. Hop to the MainActor to
-            // hand the frame to each subscriber that's ready, then free the
-            // encoder. The flag cleared is the one on the output that made
-            // this frame: clearing `self.output`'s instead let an old
-            // stream's frame unblock (or never unblock) a new one.
-            Task { @MainActor [weak self] in
-                self?.broadcast(frame, from: source)
-                source.finishFrame()
+        let output = MirrorFrameOutput(fps: fps) { source in
+            // Called on `sampleQueue` when an encoded JPEG frame went into
+            // the output's hand-off slot and no hand-off was scheduled.
+            // The encoder is already free (build 39); the main actor takes
+            // the latest frame in the slot when it gets here.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    MirrorStreamService.shared.deliverJPEG(from: source)
+                }
             }
         } onHEVCFrame: { source, frame in
             // VideoToolbox's thread. `DispatchQueue.main` keeps encode
@@ -721,17 +729,26 @@ final class MirrorStreamService: NSObject {
         }
     }
 
+    /// Takes the latest encoded JPEG frame from `source`'s hand-off slot
+    /// and hands it to every JPEG remote (build 39).
+    fileprivate func deliverJPEG(from source: MirrorFrameOutput) {
+        let (frame, dropped) = source.takeJPEG()
+        // Drop frames from a stream that has since been replaced or stopped.
+        guard source === output, let frame else { return }
+        broadcast(frame, replacedBefore: dropped)
+    }
+
     /// Hands a frame to every remote; each one drops it if its previous
     /// frame is still on the wire.
-    private func broadcast(_ frame: MirrorEncodedFrame, from source: MirrorFrameOutput) {
-        // Drop frames from a stream that has since been replaced or stopped.
-        guard source === output else { return }
+    private func broadcast(_ frame: MirrorEncodedFrame, replacedBefore: Int) {
         let hasHEVC = subscribers.values.contains { $0.codec == .hevc }
         if !hasHEVC { captureCounter.noteFrameIn() } // else counted by broadcastHEVC
         captureCounter.noteWork(seconds: frame.encodeSeconds)
-        captureCounter.noteDropped(frame.droppedBefore)
+        captureCounter.noteDropped(frame.droppedBefore + replacedBefore)
         for subscriber in subscribers.values where subscriber.codec == .jpeg {
-            subscriber.sendFrame(jpeg: frame.jpeg, presentationTimeMicros: frame.presentationTimeMicros)
+            if !subscriber.sendFrame(jpeg: frame.jpeg, presentationTimeMicros: frame.presentationTimeMicros) {
+                PixelHandPerf.event(.macMirrorDrop, value: MirrorFrameDrop.remoteBusy.rawValue)
+            }
         }
     }
 
@@ -861,23 +878,25 @@ private struct MirrorEncodedFrame: Sendable {
     let jpeg: Data
     let presentationTimeMicros: UInt64
     let encodeSeconds: Double
-    /// Frames ScreenCaptureKit delivered while the encoder was busy, since
-    /// the previous encoded frame.
+    /// Frames skipped before this one at the encoder. Build 39: always 0
+    /// (the capture's serial queue paces the encoder; frames replaced in
+    /// the hand-off slot are counted when the main actor takes one).
     let droppedBefore: Int
 }
 
 /// Receives frames on the sample-handler queue, encodes, and forwards.
 /// `@unchecked Sendable` because all mutable state is confined to the
-/// sample-handler queue except `busy`, `skipped` and the modes, which are
-/// lock-protected (`busy` is cleared from the MainActor once the frame is
-/// handed to the senders). The HEVC encoder has its own lock.
+/// sample-handler queue except the JPEG hand-off slot and the modes, which
+/// are lock-protected (the main actor takes from the slot). The HEVC
+/// encoder has its own lock.
 private final class MirrorFrameOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
-    /// Called with this output and the encoded frame, on the sample queue.
-    private let onFrame: (MirrorFrameOutput, MirrorEncodedFrame) -> Void
+    /// Called on the sample queue when a JPEG frame is in the hand-off slot
+    /// and the main actor must be asked to take it.
+    private let onJPEGReady: @Sendable (MirrorFrameOutput) -> Void
 
     private let lock = NSLock()
-    private var busy = false
-    private var skipped = 0
+    /// Build 39: the latest encoded JPEG frame, waiting for the main actor.
+    private var jpegHandoff = MirrorFrameHandoff<MirrorEncodedFrame>()
     private var wantsJPEG = true
     private var wantsHEVC = false
     /// Made on the first HEVC frame, released with this output.
@@ -893,12 +912,12 @@ private final class MirrorFrameOutput: NSObject, SCStreamOutput, SCStreamDelegat
 
     init(
         fps: Int,
-        onFrame: @escaping (MirrorFrameOutput, MirrorEncodedFrame) -> Void,
+        onJPEGReady: @escaping @Sendable (MirrorFrameOutput) -> Void,
         onHEVCFrame: @escaping @Sendable (MirrorFrameOutput, MirrorHEVCEncodedFrame) -> Void,
         onHEVCUnavailable: @escaping @Sendable () -> Void
     ) {
         self.fps = fps
-        self.onFrame = onFrame
+        self.onJPEGReady = onJPEGReady
         self.onHEVCFrame = onHEVCFrame
         self.onHEVCUnavailable = onHEVCUnavailable
     }
@@ -952,16 +971,25 @@ private final class MirrorFrameOutput: NSObject, SCStreamOutput, SCStreamDelegat
         return encoder
     }
 
-    /// Clears the in-flight flag once the frame has been shipped.
-    func finishFrame() {
+    /// The latest JPEG frame waiting for the main actor, and how many
+    /// frames it replaced since the last take (main actor).
+    func takeJPEG() -> (frame: MirrorEncodedFrame?, dropped: Int) {
         lock.lock()
-        busy = false
-        lock.unlock()
+        defer { lock.unlock() }
+        return jpegHandoff.take()
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, Self.isComplete(sampleBuffer) else { return }
         PixelHandPerf.event(.macMirrorCapture)
+        // Build 39: the capture's own latency, apart from the encode's.
+        let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        if pts.isValid, let latency = MirrorCaptureLatency.micros(
+            presentationSeconds: pts.seconds,
+            arrivalSeconds: CMClockGetTime(CMClockGetHostTimeClock()).seconds
+        ) {
+            PixelHandPerf.event(.macMirrorCaptureLatency, value: latency)
+        }
 
         lock.lock()
         let jpeg = wantsJPEG
@@ -976,22 +1004,12 @@ private final class MirrorFrameOutput: NSObject, SCStreamOutput, SCStreamDelegat
         }
     }
 
+    /// Encodes on the capture's serial queue (one at a time), then puts
+    /// the frame in the hand-off slot. Build 39: the encoder doesn't wait
+    /// for the main actor, so no captured frame is dropped for its hop.
     private func encodeJPEG(_ sampleBuffer: CMSampleBuffer) {
-        // Latest-frame-wins: drop everything while a frame is in flight.
-        lock.lock()
-        if busy {
-            skipped += 1
-            lock.unlock()
-            return
-        }
-        busy = true
-        let droppedBefore = skipped
-        skipped = 0
-        lock.unlock()
-
         let started = DispatchTime.now().uptimeNanoseconds
         guard let jpeg = PixelHandPerf.measure(.macMirrorEncode, { Self.encode(sampleBuffer, context: ciContext) }) else {
-            finishFrame()
             return
         }
         let encodeSeconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
@@ -999,12 +1017,20 @@ private final class MirrorFrameOutput: NSObject, SCStreamOutput, SCStreamDelegat
         let micros = pts.isValid && pts.seconds.isFinite && pts.seconds >= 0
             ? UInt64(pts.seconds * 1_000_000)
             : DispatchTime.now().uptimeNanoseconds / 1_000
-        onFrame(self, MirrorEncodedFrame(
+        let frame = MirrorEncodedFrame(
             jpeg: jpeg,
             presentationTimeMicros: micros,
             encodeSeconds: encodeSeconds,
-            droppedBefore: droppedBefore
-        ))
+            droppedBefore: 0
+        )
+        lock.lock()
+        let replacing = jpegHandoff.isWaiting
+        let schedule = jpegHandoff.put(frame)
+        lock.unlock()
+        if replacing {
+            PixelHandPerf.event(.macMirrorDrop, value: MirrorFrameDrop.handoffReplaced.rawValue)
+        }
+        if schedule { onJPEGReady(self) }
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {

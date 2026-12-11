@@ -2197,8 +2197,35 @@ final class PixelHandUITests: XCTestCase {
     /// so the walk reads the Mac's text back by closing and reopening Live
     /// (a fresh `textState`), and writes the expected text to
     /// `PH_QA_LIVE_SYNC_OUT` for the QA script to compare with TextEdit's.
+    ///
+    /// Build 39 (bug B on the iPad, fourth attempt): runs in portrait, then
+    /// landscape (`PH_QA_LIVE_SYNC_ORIENTATIONS` = `portrait`, `landscape`
+    /// or both, the default), and each pass asserts the exact result.
+    /// `PH_QA_LIVE_SYNC_OUT` holds the last pass's expected document.
     func test30_LiveSyncEditFromIPad() {
-        guard let (field, badge) = openSyncedLiveField("edit-from-ipad") else { return }
+        forEachLiveSyncOrientation { tag in liveSyncEditFromIPad(tag: tag) }
+    }
+
+    /// Build 39: the live sync caret walks run in each orientation the QA
+    /// script asks for (`PH_QA_LIVE_SYNC_ORIENTATIONS`: `portrait`,
+    /// `landscape`, or both, the default), portrait first, and end in
+    /// portrait.
+    private func forEachLiveSyncOrientation(_ pass: (String) -> Void) {
+        let asked = (ProcessInfo.processInfo.environment["PH_QA_LIVE_SYNC_ORIENTATIONS"] ?? "portrait,landscape").lowercased()
+        var orientations: [(UIDeviceOrientation, String)] = []
+        if asked.contains("portrait") { orientations.append((.portrait, "portrait")) }
+        if asked.contains("landscape") { orientations.append((.landscapeLeft, "landscape")) }
+        if orientations.isEmpty { orientations = [(.portrait, "portrait")] }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for (orientation, tag) in orientations {
+            XCUIDevice.shared.orientation = orientation
+            sleep(1)
+            XCTContext.runActivity(named: "Live sync caret walk, \(tag)") { _ in pass(tag) }
+        }
+    }
+
+    private func liveSyncEditFromIPad(tag: String) {
+        guard let (field, badge) = openSyncedLiveField("edit-from-ipad-\(tag)") else { return }
         let start = fieldText(field)
         guard start.utf16.count < 900 else {
             XCTFail("The scratch document is too long to read back whole (\(start.utf16.count) units); start from a short one")
@@ -2211,27 +2238,30 @@ final class PixelHandUITests: XCTestCase {
         let inSync = NSPredicate(format: "label == %@", "In sync with the Mac")
         // The caret is free: tap at the very start (the opening tap put it
         // mid-text on the iPhone) and type there.
+        snap("edit-open-\(tag)")
         tapFieldStart(field)
         sleep(1)
-        checkNoEditMenu(tag: "edit-start-tap")
-        checkPanelAboveKeyboard(element("ph.type.panel"), tag: "edit-start-tap")
+        checkNoEditMenu(tag: "edit-start-tap-\(tag)")
+        checkPanelAboveKeyboard(element("ph.type.panel"), tag: "edit-start-tap-\(tag)")
         app.typeText("pixel hand")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: badge)], timeout: 5), .completed,
-                       "The badge didn't settle back to SYNC (\(badge.label))")
+                       "The badge didn't settle back to SYNC (\(badge.label)) (\(tag))")
         sleep(1)
-        snap("edit-typed")
-        XCTAssertEqual(fieldText(field), "pixel hand" + start, "“pixel hand” didn't land at the tapped start")
+        snap("edit-typed-\(tag)")
+        XCTAssertEqual(fieldText(field), "pixel hand" + start,
+                       "“pixel hand” didn't land at the tapped start (\(tag); \(landingNote(fieldText(field), typed: "pixel hand", into: start))). The iPad log's “Live caret:” lines say where the tap went.")
         // Again at the start, now that the Mac's caret is after the text.
         tapFieldStart(field)
         sleep(1)
-        checkNoEditMenu(tag: "edit-second-tap")
+        checkNoEditMenu(tag: "edit-second-tap-\(tag)")
         app.typeText("X")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: badge)], timeout: 5), .completed,
-                       "The badge didn't settle back to SYNC (\(badge.label))")
+                       "The badge didn't settle back to SYNC (\(badge.label)) (\(tag))")
         sleep(2)
-        snap("edit-caret-moved")
-        XCTAssertEqual(fieldText(field), expected, "The field after the edits")
-        XCTAssertFalse(element("ph.type.syncNote").exists, "The Mac couldn't place its caret")
+        snap("edit-caret-moved-\(tag)")
+        XCTAssertEqual(fieldText(field), expected,
+                       "The field after the edits (\(tag); \(landingNote(fieldText(field), typed: "X", into: "pixel hand" + start)))")
+        XCTAssertFalse(element("ph.type.syncNote").exists, "The Mac couldn't place its caret (\(tag))")
         // Read the Mac's text back: Live closed and opened again shows the
         // Mac's document fresh, not this field's echo.
         tapIfExists("ph.type.close")
@@ -2239,9 +2269,26 @@ final class PixelHandUITests: XCTestCase {
         guard openTypePanel() else { return }
         let reopened = element("ph.type.field")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
-        snap("edit-read-back")
-        XCTAssertEqual(fieldText(reopened), expected, "The Mac's document isn't exactly what was typed where it was typed")
+        snap("edit-read-back-\(tag)")
+        XCTAssertEqual(fieldText(reopened), expected, "The Mac's document isn't exactly what was typed where it was typed (\(tag))")
         tapIfExists("ph.type.close")
+    }
+
+    /// Where `typed` went in `result`, as an offset into `base` (the text
+    /// before), for a failure line: "at 0", "at the end (58)", "at 23 of
+    /// 58", or that it isn't in one piece.
+    private func landingNote(_ result: String, typed: String, into base: String) -> String {
+        let units = Array(result.utf16), typedUnits = Array(typed.utf16), baseCount = base.utf16.count
+        guard units.count == baseCount + typedUnits.count else {
+            return "the field has \(units.count) units, expected \(baseCount + typedUnits.count)"
+        }
+        for at in 0...baseCount where Array(units[at..<(at + typedUnits.count)]) == typedUnits {
+            let rest = Array(units[..<at]) + Array(units[(at + typedUnits.count)...])
+            guard rest == Array(base.utf16) else { continue }
+            if at == 0 { return "it landed at 0" }
+            return at == baseCount ? "it landed at the end (\(at))" : "it landed at \(at) of \(baseCount)"
+        }
+        return "it isn't in one piece at one place"
     }
 
     /// b37 bug B (still open in build 36): Live opens on a document that
@@ -2250,14 +2297,20 @@ final class PixelHandUITests: XCTestCase {
     /// is the document's start: "X" lands first. (Build 36 opened scrolled
     /// to the Mac's caret, and the tap hit the second line.) Leaves the
     /// typed text in the scratch document; reset it afterwards.
+    ///
+    /// Build 39: portrait, then landscape (`forEachLiveSyncOrientation`).
     func test66_LiveSyncWrappedFirstLineTap() {
-        guard let (field, badge) = openSyncedLiveField("wrapped-first-line") else { return }
+        forEachLiveSyncOrientation { tag in liveSyncWrappedFirstLineTap(tag: tag) }
+    }
+
+    private func liveSyncWrappedFirstLineTap(tag: String) {
+        guard let (field, badge) = openSyncedLiveField("wrapped-first-line-\(tag)") else { return }
         let inSync = NSPredicate(format: "label == %@", "In sync with the Mac")
         // Make the document wrap well past three lines, with the Mac's
         // caret after the new text.
         app.typeText(" Pixel Hand wraps this line on purpose, so the Live field has more lines than it shows at once.")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: badge)], timeout: 8), .completed,
-                       "The typed text never settled to SYNC (\(badge.label))")
+                       "The typed text never settled to SYNC (\(badge.label)) (\(tag))")
         sleep(1)
         // Close and open Live again: the field opens on the Mac's document
         // with the Mac's caret far down it.
@@ -2268,15 +2321,17 @@ final class PixelHandUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
         sleep(1)
         let start = fieldText(reopened)
-        snap("wrapped-first-line-open")
+        snap("wrapped-first-line-open-\(tag)")
         tapFieldStart(reopened)
         sleep(1)
-        checkNoEditMenu(tag: "wrapped-first-line-tap")
+        checkNoEditMenu(tag: "wrapped-first-line-tap-\(tag)")
         app.typeText("X")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inSync, object: element("ph.type.sync"))], timeout: 5), .completed,
+                       "The badge didn't settle back to SYNC (\(tag))")
         sleep(1)
-        snap("wrapped-first-line-typed")
-        XCTAssertEqual(fieldText(reopened), "X" + start, "The tap at the field's visible start wasn't the document's start")
+        snap("wrapped-first-line-typed-\(tag)")
+        XCTAssertEqual(fieldText(reopened), "X" + start,
+                       "The tap at the field's visible start wasn't the document's start (\(tag); \(landingNote(fieldText(reopened), typed: "X", into: start))). The iPad log's “Live caret:” lines say where the tap went.")
         tapIfExists("ph.type.close")
     }
 

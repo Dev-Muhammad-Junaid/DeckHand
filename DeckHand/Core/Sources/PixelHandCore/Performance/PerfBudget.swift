@@ -111,8 +111,8 @@ public extension PerfBudget {
         PerfBudget(
             metric: .mirrorGlassToGlass, title: "Mirror glass-to-glass at 30 fps or more",
             limit: 120, unit: .milliseconds, percentile: 95, isStrict: false,
-            howToMeasure: "Mac mirror.encode + mirror.send, iPad mirror.decode + mirror.display; a filmed clock for the total",
-            signposts: [.macMirrorEncode, .macMirrorSend, .mirrorDecode, .mirrorDisplay]
+            howToMeasure: "Mac mirror.captureLatency + mirror.encode + mirror.send, iPad mirror.decode + mirror.display; a filmed clock for the total. Delivered fps from mirror.capture events, drops (and why) from mirror.drop",
+            signposts: [.macMirrorCaptureLatency, .macMirrorEncode, .macMirrorSend, .mirrorDecode, .mirrorDisplay]
         ),
         PerfBudget(
             metric: .macIdleCPU, title: "Mac idle CPU, nothing connected",
@@ -129,8 +129,8 @@ public extension PerfBudget {
         PerfBudget(
             metric: .macMirrorCPU, title: "Mac CPU, mirror on",
             limit: 25, unit: .percentOfCore, percentile: 50, isStrict: true,
-            howToMeasure: "Time Profiler over 2 minutes mirroring the main display",
-            signposts: [.macMirrorEncode]
+            howToMeasure: "Time Profiler over 2 minutes mirroring the main display, with only the mirror running and something moving on screen (a static screen sends almost no frames)",
+            signposts: [.macMirrorCapture, .macMirrorEncode]
         ),
         PerfBudget(
             metric: .iPadPointerIdleCPU, title: "iPad CPU, Pointer surface, idle",

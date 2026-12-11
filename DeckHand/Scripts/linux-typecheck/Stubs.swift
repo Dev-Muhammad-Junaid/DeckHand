@@ -97,6 +97,7 @@ struct LogMessage: ExpressibleByStringInterpolation {
 }
 struct Logger: Sendable {
     func info(_ m: LogMessage) {}
+    func notice(_ m: LogMessage) {}
     func debug(_ m: LogMessage) {}
     func error(_ m: LogMessage) {}
     func fault(_ m: LogMessage) {}

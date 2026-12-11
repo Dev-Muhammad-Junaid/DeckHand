@@ -276,6 +276,10 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     private var deferredShow = false
     /// The size and text height the synced field last scrolled for.
     private var scrollPlannedFor: (bounds: CGSize, content: CGFloat)?
+    /// Build 39: the person dragged the synced field to scroll it; the
+    /// layout pin leaves it where they put it until the next show, caret
+    /// move or edit.
+    private var handScrolled = false
     /// Synced Live without the keyboard: the Mac's caret or selection,
     /// drawn here (UIKit draws neither for a field without focus).
     private let caretMarkLayer = CAShapeLayer()
@@ -343,6 +347,7 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
         tapWatch.addTarget(self, action: #selector(tapWatched(_:)))
         tapWatchDelegate.onTouchDown = { [weak self] point in self?.tapTouchedDown(at: point) }
         addGestureRecognizer(tapWatch)
+        panGestureRecognizer.addTarget(self, action: #selector(scrollPanWatched(_:)))
         setMode(.live, draft: "")
     }
 
@@ -389,7 +394,15 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             // it shows from the top again (as far as the caret allows).
             let sizes = (bounds: bounds.size, content: contentSize.height)
             if scrollPlannedFor?.bounds != sizes.bounds || scrollPlannedFor?.content != sizes.content {
-                settleSyncedScroll()
+                settleSyncedScroll(byLayout: true)
+            } else {
+                // Build 39, bug B on the iPad: UIKit scrolls a first
+                // responder to its caret by itself (as it takes the
+                // keyboard, when the keyboard's frame changes), after the
+                // field last settled. A scroll is a layout pass, so a field
+                // that must show from the top goes back there here
+                // (`TextSyncScrollPin`).
+                pinSyncedScroll()
             }
         } else if contentSize.height <= bounds.height + 0.5, abs(contentOffset.y + adjustedContentInset.top) > 0.5 {
             // Build 31 bug 2: text that fits starts at the top, never
@@ -406,10 +419,43 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
     /// of view, so a tap at the field's visible start put the caret on
     /// the second line. Never while the person scrolls it or drags the
     /// space bar.
-    func settleSyncedScroll() {
+    func settleSyncedScroll(byLayout: Bool = false) {
         guard isSynced, !isTracking, !isDragging, !isDecelerating, !floatingSynced,
               bounds.width > 0, bounds.height > 0 else { return }
+        // A size change keeps a hand scroll only as far as the plan
+        // allows; any other settle (a show, a caret move, an edit) ends it.
+        if !byLayout { handScrolled = false }
         scrollPlannedFor = (bounds: bounds.size, content: contentSize.height)
+        guard let planned = plannedSyncedOffset() else { return }
+        if TextSyncFieldScroll.needsMove(from: Double(contentOffset.y), to: planned) {
+            setContentOffset(CGPoint(x: contentOffset.x, y: CGFloat(planned)), animated: false)
+        }
+    }
+
+    /// Build 39: back to the plan when UIKit scrolled a field that must
+    /// show from the top (`TextSyncScrollPin`).
+    private func pinSyncedScroll() {
+        guard isSynced, !floatingSynced, bounds.width > 0, bounds.height > 0 else { return }
+        let follows = sync?.scrollFollow.followsCaret ?? true
+        // Not following the caret, the plan is the top (Core's
+        // `TextSyncFieldScroll.offset` with no caret is 0), so nothing is
+        // measured here: this runs on every scroll frame.
+        let planned = 0.0
+        guard TextSyncScrollPin.restores(
+            followsCaret: follows,
+            personScrolling: isTracking || isDragging || isDecelerating,
+            handScrolled: handScrolled,
+            current: Double(contentOffset.y),
+            planned: planned
+        ) else { return }
+        DeckHandLog.input.notice("Live caret: field scrolled to \(TextSyncCaretTrace.points(Double(self.contentOffset.y)), privacy: .public) without the person; back to \(TextSyncCaretTrace.points(planned), privacy: .public)")
+        setContentOffset(CGPoint(x: contentOffset.x, y: CGFloat(planned)), animated: false)
+    }
+
+    /// Where the synced field should be scrolled now (Core's
+    /// `TextSyncFieldScroll`), or `nil` before it has a size.
+    private func plannedSyncedOffset() -> Double? {
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
         let contentHeight = sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
         var caretMinY: Double?
         var caretMaxY: Double?
@@ -431,10 +477,13 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             insetBottom: Double(textContainerInset.bottom),
             lineHeight: Double(font?.lineHeight ?? 20)
         )
-        let planned = TextSyncFieldScroll.offset(metrics, caretMinY: caretMinY, caretMaxY: caretMaxY)
-        if TextSyncFieldScroll.needsMove(from: Double(contentOffset.y), to: planned) {
-            setContentOffset(CGPoint(x: contentOffset.x, y: CGFloat(planned)), animated: false)
-        }
+        return TextSyncFieldScroll.offset(metrics, caretMinY: caretMinY, caretMaxY: caretMaxY)
+    }
+
+    /// Build 39: the person scrolls the synced field by hand (the scroll
+    /// view's own pan, watched); the layout pin leaves their offset alone.
+    @objc private func scrollPanWatched(_ recognizer: UIPanGestureRecognizer) {
+        if recognizer.state == .began, isSynced { handScrolled = true }
     }
 
     /// After UIKit's own caret scroll for this change has run.
@@ -796,6 +845,18 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
 
     fileprivate func tapTouchedDown(at point: CGPoint) {
         tapStartSelection = isSynced ? currentSelection : nil
+        guard isSynced else { return }
+        // Build 39: where the touch was, and whether the field was where
+        // its plan puts it (offsets and points only, never text).
+        let line = TextSyncCaretTrace.touch(
+            x: Double(point.x),
+            y: Double(point.y),
+            offsetY: Double(contentOffset.y),
+            plannedY: plannedSyncedOffset() ?? -1,
+            followsCaret: sync?.scrollFollow.followsCaret ?? true,
+            selection: currentSelection
+        )
+        DeckHandLog.input.notice("\(line, privacy: .public)")
     }
 
     @objc private func tapWatched(_ recognizer: UITapGestureRecognizer) {
@@ -825,14 +886,17 @@ final class LiveTypingTextView: UITextView, UITextViewDelegate, LiveTextDisplay 
             }
         }
         let after = currentSelection
-        guard let caret = TextSyncTapPlacement.correction(
+        let correction = TextSyncTapPlacement.correction(
             before: before,
             after: after,
             tapped: tapped,
             tappedLine: tappedLine,
             caretLine: caretLine
-        ) else { return }
-        DeckHandLog.input.info("Live text: tap at \(caret, privacy: .public) (line \(tappedLine, privacy: .public)); UIKit left the caret at \(after.start, privacy: .public) (line \(caretLine ?? -1, privacy: .public)), placed it")
+        )
+        // Build 39: default level (the simulator drops info-level lines).
+        let line = TextSyncCaretTrace.tap(tapped: tapped, line: tappedLine, after: after, caretLine: caretLine, corrected: correction)
+        DeckHandLog.input.notice("\(line, privacy: .public)")
+        guard let caret = correction else { return }
         selectedRange = NSRange(location: caret, length: 0)
         // The delegate may not hear a selection set in code: tell the
         // sync (a repeat is no move to it).
