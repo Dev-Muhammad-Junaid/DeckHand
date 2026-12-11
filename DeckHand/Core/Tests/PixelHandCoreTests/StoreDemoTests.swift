@@ -146,6 +146,67 @@ struct StoreDemoTests {
         #expect(StoreDemo.habits(now: now) == log)
     }
 
+    @Test("Editor's menus give the Pages panel a row of new suggestions")
+    func menusGiveSuggestions() throws {
+        let id = StoreDemo.editor.bundleID
+        let menus = try #require(StoreDemo.menuShortcuts[id])
+        let page = try #require(StoreDemo.deck.appPage(for: id))
+        let ranked = DeckSuggestionRanker.rank(menus, bundleID: id, existing: page.keys)
+        // Every menu item survives the ranker: none repeats a page key,
+        // none is an excluded command, all make valid keys.
+        #expect(ranked.count == menus.count)
+        #expect(ranked.count >= 4)
+        for suggestion in ranked {
+            #expect(DeckValidation.keyIssues(suggestion.key).isEmpty, "\(suggestion.binding.displayName)")
+        }
+    }
+
+    @Test("The sample field puts the Live field in sync")
+    func liveFieldSyncs() {
+        var reconciler = TextSyncReconciler()
+        _ = reconciler.receive(StoreDemo.focusedText(), now: 1)
+        #expect(reconciler.isSynced)
+        #expect(reconciler.badge(now: 1) == .sync)
+        #expect(reconciler.text == StoreDemo.liveFieldText)
+    }
+
+    @Test("Ask's demo examples use a sample app")
+    func askExamplesAreOwn() {
+        #expect(!StoreDemo.askExamples.isEmpty)
+        let appNames = Set(StoreDemo.apps.map(\.name))
+        let named = StoreDemo.askExamples.filter { example in appNames.contains { example.contains($0) } }
+        #expect(!named.isEmpty, "At least one example uses a sample app")
+    }
+
+    /// The capture: nine distinct shots, the same list in the test and in
+    /// `Screenshots.md`, the Pointer's tip and the keyboard intro off.
+    @Test("The capture test, script and shot list agree")
+    func captureSetup() throws {
+        let deckHand = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let test = try String(contentsOf: deckHand.appendingPathComponent("PixelHandUITests/StoreScreenshotTests.swift"), encoding: .utf8)
+        let script = try String(contentsOf: deckHand.appendingPathComponent("Scripts/store-screenshots.sh"), encoding: .utf8)
+        let list = try String(contentsOf: deckHand.appendingPathComponent("AppStore/Screenshots.md"), encoding: .utf8)
+
+        let names = test.components(separatedBy: "shot(\"").dropFirst()
+            .compactMap { $0.split(separator: "\"").first.map(String.init) }
+            .filter { $0.first?.isNumber == true }
+        #expect(names.count == 9)
+        #expect(Set(names).count == names.count, "Every shot has its own name")
+        for (index, name) in names.enumerated() {
+            #expect(name.hasPrefix(String(format: "%02d-", index + 1)), "\(name) is out of order")
+            #expect(list.contains(name), "Screenshots.md doesn't list \(name)")
+        }
+        #expect(test.contains("\"-pixelhand.pointer.coachMarkSeen\", \"YES\""))
+        #expect(test.contains("paywall-terms"))
+        for domain in ["com.apple.Preferences", "com.apple.keyboard.preferences"] {
+            #expect(script.contains(domain), "The script doesn't set \(domain)")
+        }
+        #expect(script.contains("DidShowContinuousPathIntroduction -bool true"))
+        #expect(script.contains("upload/$2") && script.contains("iphone-6.9") && script.contains("ipad-13"))
+    }
+
     @Test("The sample Mac and display have the agreed names")
     func sampleMac() {
         #expect(StoreDemo.macName == "Studio")

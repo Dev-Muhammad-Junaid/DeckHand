@@ -12,6 +12,14 @@
 //  picker and no onboarding. With `-storeDemo.paywall YES` the paywall
 //  opens at launch on the free plan (the subscription review screenshot).
 //
+//  What the sample Mac "sends", since there is no Mac:
+//  - Editor's menus (`StoreDemo.menuShortcuts`), already read, so the
+//    Pages panel shows its suggestions, not "Reading Editor's menus…";
+//  - its focused field (`StoreDemo.focusedText`) whenever the Type
+//    panel's Live field asks, so Live reads "In sync";
+//  - with `-storeDemo.screenTile NO`, no mirror, so the floating Screen
+//    tile stays off (iPhone Deck shots).
+//
 
 import PixelHandCore
 import SwiftUI
@@ -37,6 +45,20 @@ struct StoreDemoRootView: View {
         .sheet(isPresented: $isPaywallPresented) {
             PaywallView(reason: .settings)
         }
+        .task { await answerLiveText() }
+    }
+
+    /// Answers the Live field like the sample Mac would: while Live is
+    /// open and not yet in sync, hand it the sample field's state.
+    @MainActor
+    private func answerLiveText() async {
+        var revision: UInt32 = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard session.liveTextWanted, !session.liveText.isSynced else { continue }
+            revision += 1
+            session.liveText.receive(StoreDemo.focusedText(revision: revision))
+        }
     }
 
     /// A session that looks connected to the sample Mac.
@@ -54,6 +76,10 @@ struct StoreDemoRootView: View {
             display: StoreDemo.display,
             picture: UIImage(named: StoreDemo.mirrorAssetName)
         )
+        if !StoreDemoLaunch.showsScreenTile {
+            session.isMirrorActive = false
+        }
+        DeckSuggestionsModel.shared.seedStoreDemoMenus(StoreDemo.menuShortcuts)
         return session
     }
 }

@@ -216,4 +216,15 @@ final class DeckSuggestionsModel: ObservableObject {
     func noteKept(count: Int, bundleID: String, undoCount: Int) {
         keptNote = count > 0 ? KeptNote(bundleID: bundleID, count: count, undoCount: undoCount) : nil
     }
+
+    #if DEBUG
+    /// The store screenshot demo (`StoreDemoLaunch`): menus the sample Mac
+    /// "already sent", fresh for the whole run, so the panel shows its
+    /// suggestions at once instead of waiting on a Mac that isn't there.
+    func seedStoreDemoMenus(_ menus: [String: [AppShortcutBinding]]) {
+        for (bundleID, bindings) in menus {
+            cache[bundleID] = (bindings, .distantFuture)
+        }
+    }
+    #endif
 }

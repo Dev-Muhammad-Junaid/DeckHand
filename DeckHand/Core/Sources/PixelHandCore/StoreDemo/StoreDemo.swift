@@ -239,6 +239,66 @@ public enum StoreDemo {
     /// Editor keys pressed most often first.
     static let frequentEditorKeys = ["demo.editor.export-share", "demo.editor.brush", "demo.editor.new-layer", "demo.editor.export"]
 
+    // MARK: - Menus, Ask and the Live field
+
+    /// Editor's menu shortcuts as the Mac's menu walk would send them, so
+    /// the Pages panel shows finished suggestions instead of "Reading
+    /// Editor's menus…" (the demo has no Mac to read them). None repeats a
+    /// key already on Editor's page.
+    public static var menuShortcuts: [String: [AppShortcutBinding]] {
+        let id = editor.bundleID
+        func item(_ slug: String, _ menu: String, _ title: String, _ keys: [String], _ symbol: String) -> AppShortcutBinding {
+            AppShortcutBinding(
+                id: "demo.menu.editor.\(slug)",
+                bundleID: id,
+                displayName: "\(menu) › \(title)",
+                keys: keys,
+                sfSymbol: symbol,
+                category: menu
+            )
+        }
+        return [id: [
+            item("crop", "Image", "Crop", ["cmd", "option", "c"], "crop"),
+            item("merge", "Layer", "Merge Down", ["cmd", "e"], "square.2.layers.3d.bottom.filled"),
+            item("invert", "Select", "Invert", ["cmd", "shift", "i"], "circle.lefthalf.filled"),
+            item("resize", "Image", "Resize", ["cmd", "option", "i"], "arrow.up.left.and.down.right.magnifyingglass"),
+        ]]
+    }
+
+    /// Ask's "Try" examples in the demo: brand-free requests that use the
+    /// sample apps, in place of the app's own examples (which name real
+    /// apps).
+    public static let askExamples = [
+        "Open Writer and make a new page",
+        "Pause playback and lock the screen",
+        "Take a screenshot",
+        "Press ⌘⇧P",
+        "Show Mission Control",
+        "Make a key that exports and sends",
+    ]
+
+    /// The text of the field in front on the sample Mac (a draft in
+    /// Writer), with the caret at its end.
+    public static let liveFieldText = "Poster ideas: bigger title, warmer colours, and send the proof to the print shop by Friday."
+
+    /// The sample Mac's focused field, as its `textState` message would
+    /// carry it: readable, editable, native text. The demo hands it to the
+    /// Type panel's Live field so its badge reads "In sync".
+    public static func focusedText(revision: UInt32 = 1) -> FocusedTextState {
+        let length = liveFieldText.utf16.count
+        return FocusedTextState(
+            field: FieldToken(7),
+            revision: revision,
+            readable: .yes,
+            window: TextWindow(start: 0, value: liveFieldText),
+            length: length,
+            selection: .caret(length),
+            canSetSelection: true,
+            canEdit: true,
+            engine: .native
+        )
+    }
+
     // MARK: - Checks
 
     /// Words that must never appear in the demo's text: brands, Apple
@@ -259,6 +319,11 @@ public enum StoreDemo {
             text.append(page.title)
             text += page.keys.map(\.label)
         }
+        for bindings in menuShortcuts.values {
+            text += bindings.map(\.displayName)
+        }
+        text += askExamples
+        text.append(liveFieldText)
         return text
     }
 }

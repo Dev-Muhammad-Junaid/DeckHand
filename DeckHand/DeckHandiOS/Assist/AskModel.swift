@@ -58,8 +58,17 @@ final class AskModel: ObservableObject {
         case invalid
     }
 
-    /// Requests offered under an empty field.
-    static let examples = [
+    /// Requests offered under an empty field. The store screenshot demo
+    /// offers its own brand-free set (`StoreDemo.askExamples`).
+    static var examples: [String] {
+        #if DEBUG
+        if StoreDemoLaunch.isActive { return StoreDemo.askExamples }
+        #endif
+        return standardExamples
+    }
+
+    /// The examples every real session shows.
+    static let standardExamples = [
         "Open Safari and make a new tab",
         "Pause the music and lock the screen",
         "Take a screenshot",

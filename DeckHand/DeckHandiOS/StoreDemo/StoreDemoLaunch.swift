@@ -17,6 +17,9 @@
 //  Launch arguments the capture tests add (Debug only, ignored otherwise):
 //    -storeDemo.paywall YES   open the paywall at launch, on the free plan
 //                             (the subscription review screenshot).
+//    -storeDemo.screenTile NO hide the floating Screen tile (the mirror is
+//                             off), for iPhone shots where it would cover
+//                             the Deck's keys.
 //
 
 import Foundation
@@ -29,6 +32,13 @@ enum StoreDemoLaunch {
     /// The paywall shot: the free plan, with the paywall open at launch.
     static var opensPaywall: Bool {
         isActive && UserDefaults.standard.bool(forKey: "storeDemo.paywall")
+    }
+
+    /// Whether the floating Screen tile shows (the mirror is on). On unless
+    /// a shot passes `-storeDemo.screenTile NO`.
+    static var showsScreenTile: Bool {
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: "storeDemo.screenTile") == nil || defaults.bool(forKey: "storeDemo.screenTile")
     }
 
     /// Pro is unlocked in the demo, except for the paywall shot.
