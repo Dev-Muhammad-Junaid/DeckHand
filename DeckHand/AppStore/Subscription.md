@@ -122,17 +122,18 @@ asks for at least 640 × 920 px; a 6.9" iPhone shot is 1320 × 2868). Take it
 with the store demo mode, so no real Mac or name is on screen:
 
 ```bash
-TEST_RUNNER_PH_STORE_OUT=~/Developer/DeckHand-review-notes/store-screenshots \
-xcodebuild test -project DeckHand.xcodeproj -scheme DeckHandiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
-  -only-testing:PixelHandUITests/StoreScreenshotTests/testStorePaywall
+DeckHand/Scripts/store-screenshots.sh --only iphone
 ```
 
 `testStorePaywall` launches with `PH_DEMO_STORE=1 -storeDemo.paywall YES`:
-the free plan, the paywall open over the sample Mac. The scheme's StoreKit
-configuration (`PixelHand.storekit`) supplies the prices, so the plans,
-the purchase button and the disclosure show in one shot (scroll the
-paywall by hand if a larger text size pushes the disclosure down).
+the free plan, the paywall open over the sample Mac, prices from the
+scheme's StoreKit configuration (`PixelHand.storekit`). At the default text
+size the renewal terms and links are below the fold of the first view, so
+the test scrolls to the end and takes a second shot, `paywall-terms`, with
+both plans and prices, the free trial, the purchase button, the
+auto-renewal terms and the Terms of Use and Privacy Policy links all on
+screen (it fails if any is off screen). Upload
+`upload/subscription-review/paywall-terms.png` to both subscriptions.
 Full setup: `Screenshots.md`.
 
 ## 5. App Review notes for the subscriptions
