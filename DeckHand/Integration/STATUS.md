@@ -3767,4 +3767,65 @@ Moved to the Mac group because they act on the Mac:
 - VG part 2, which first needs the iPad mini and 13" re-paired (the 13" was erased for the store run);
 - `test04` and `test06` for the store lane.
 
-Status: READY FOR MAC BUILD (build 38)
+## Mac build results (build 38), part 2: Mac walks and perf — 2026-12-12
+
+All of this ran on the **iPad Pro 11" simulator only**: from now on the owner wants one simulator at a time, because disk is short. Scratch TextEdit was in front, with the owner's OK.
+
+**Walks that act on the Mac: 14 of 19 pass.**
+- **Live sync:** `test29` passes. `test28` passes when run on its own with `PH_QA_LIVE_SYNC_READY`: the marker typed on the Mac showed on the iPad.
+- **Connect:** `test04` passes at the default size and at AX3.
+- **Ask:** `test19`, `test21` and `test45` pass.
+- **Moved here from the walks that send nothing:** `test16`, `test20`, `test61` and `test58` pass. `test58` now has TextEdit in front.
+- **Store lane:** `test06` and `test14` pass, so real sessions are unchanged.
+- **Secure entry:** `test31` passes. The secure dialog closed by itself.
+
+**Failures:**
+
+1. **Bug B on iPad is not fixed (P1).** The sync lane's tap watch didn't help.
+   - `test30` (portrait): after a tap at the Live field's start, "pixel hand" landed at the end of the field and of TextEdit. The field read `…lands here.\npixel hand`.
+   - `test66` (portrait): the tap at the field's visible start put "X" mid-text, before "Live field", not at the document's start. This is the wrapped-line case.
+   - The simulator doesn't keep info-level logs, so I couldn't confirm whether `Live text: tap at …` fired. Stream `com.widgetsflow.pixelhand` with category `input` while rerunning.
+   - The landscape passes of both walks didn't run, because the owner stopped the session. They're owed.
+2. **`test28` straight after `test19` fails on setup.** After `test19`, the front app was Google Chrome, not TextEdit, so the badge said "Typing blind". Mission Control did close. But once `test19` closes it, focus goes to whatever app was behind. Fix the walk: after closing Mission Control, `test19` should bring the scratch app (`PH_QA_SCRATCH_APP`) back to the front, or finish with TextEdit in front.
+3. **The walks are out of date with b38-surfaces, which changed the app on purpose.** Update them:
+   - `test43` asserts the results sit *above* the field (it found 866 against 739). VG-009 moved them *under* it.
+   - `test46` asserts "Save as key comes first in a draft" (616.5 against 526). VG-005 fixed the order as Run · Save as key · Edit · New request.
+
+**Perf recheck** (Part B method; Debug build over loopback; the iPad side from simulator signposts, the Mac app's CPU from `ps` every second):
+
+| What | Budget | Build 37 | Build 38 | Verdict |
+| --- | --- | --- | --- | --- |
+| `liveSync.roundTrip` | ≤ 120 ms p95 | p50 84–108, p95 114–137 ms | p50 30 ms, p95 115 ms, max 159 ms (n 56) | **Meets.** The read-back pacing helped a lot. |
+| mirror fps delivered | 30 | 15 (the iPad asked for 15) | median 20, p90 30, max 33 over 807 s of frames. During `test06`/`test14`: median 14, max 27 | **Not a steady 30 (P2).** The iPad now asks for more, but the Mac delivers 20 on average. |
+| Mac app CPU with the mirror on | < 25 % | 12.3 % at 15 fps | average 34–36 %, max 41–54 % while frames flow | **Over (P2).** This includes the walks' own typing and connects, so the mirror's share is lower. Recheck with only the mirror running. |
+| `mirror.decode` (iPad) | — | p95 2.9–6.8 ms | p50 5.6 ms, p95 8.8 ms | OK |
+
+I lost the Mac-side capture and encode signposts: `xctrace record --attach` hung at "Stopping recording…" past its own 600 s limit and had to be killed. So I can't tell whether capture or encode limits the frame rate. Next time, use `--time-limit` alone, without SIGINT.
+
+**What the coordinator needs to fix** (with part 1):
+1. **P1 — iPhone tab bar, VG-003:** a bar-sized layer sits above the tabs and Ask. Cover lists are in part 1. This likely also covers the More chip.
+2. **P1 — Bug B on iPad:** `test30` and `test66`.
+3. **P2 — mirror:** not a steady 30 fps, and the Mac uses about 35 % CPU while mirroring.
+4. **P2 — Loom flakes:**
+   - the transfer engine's 75 ms `activeTransferTimeout` gives `missingTransferState` (2 of 5 full runs);
+   - the dedup legitimate-reconnect test gets `connectionFailed(closed)` (1 of 200).
+5. **P3 — store shots:**
+   - the "Open Safari…" Try chip;
+   - two pairs of duplicate iPad shots;
+   - the Screen tile covers Deck keys on iPhone 03 and 04;
+   - the "Reading Editor's menus…" banner on 04;
+   - check the iPad landscape files' orientation.
+6. **Walk fixes:**
+   - `test69` and `test72`: `closeMenu` taps through the menu;
+   - `test49`: the `isHittable` guard;
+   - `test19`: give focus back to TextEdit;
+   - `test43` and `test46`: update to the new design.
+
+**Not done this build:**
+- landscape `test30` and `test66`;
+- the iPhone Mac walks (`test29` three times, `test30`/`test66` on iPhone), because there's one simulator now and the iPhone simulator was erased and needs re-pairing;
+- the VG spot retake;
+- VG part 2, which needs the iPad mini and 13" re-paired, one at a time;
+- the real-iPad install (the iPad wasn't reachable).
+
+Status: BUILT (build 38) — 5 bugs (2 P1: iPhone tab bar, iPad bug B), 6 walk fixes; VG retake and part 2 not done
