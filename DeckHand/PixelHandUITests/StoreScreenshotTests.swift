@@ -354,7 +354,7 @@ final class StoreScreenshotTests: XCTestCase {
         let dir = URL(fileURLWithPath: (root as NSString).expandingTildeInPath)
             .appendingPathComponent(String(device))
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? Self.uprightPNG(screenshot.image).write(to: dir.appendingPathComponent("\(fileName).png"))
+        try? Self.uprightPNG(screenshot.image)?.write(to: dir.appendingPathComponent("\(fileName).png"))
     }
 
     /// The screenshot drawn upright at its own scale: a landscape iPad
