@@ -3864,4 +3864,39 @@ Build 38 plus three lanes the primary started, merged at `f81bc1e` in the order 
    - look at every file in `upload/` against the lane's list;
    - leave `upload/` for the App Store Connect session to re-upload.
 
+## Mac build results (build 39), part 1 — 2026-12-12
+
+Partial. Everything here ran on the iPad Pro 11" simulator only, one simulator at a time.
+
+**Build.**
+- Two compile fixes, one commit each:
+  - `abf05f8`: `TextSyncCaretTrace.points` is now `public`, because `LiveTypingField` logs with it.
+  - `8a05feb`: `StoreScreenshotTests` now unwraps `uprightPNG(_:)`, which returns `Data?`, before writing.
+- After the fixes, the Mac, iOS and UI-test builds pass.
+- Core passes 2003/2003 and `DeckHandTests` 8/8.
+- Installed on the Mac and on the owner's iPad (`devicectl`: "App installed").
+
+**Loom loop.**
+- dedup 200/200 and LoomKit 50/50. The build 38 flakes are gone.
+- The transfer-engine test passed in all five full runs, so the deadline change works.
+- Full package 2/5 (378 Swift Testing tests per run). New flakes, probably timing:
+  - runs 3 and 5: "Overlay probe publishing works without Bonjour advertising" (`LoomOverlayProbeServerTests.swift:16`) failed with `.timeout`;
+  - run 4: "Realtime display queue shapes drains into bounded bursts" (`LoomOrderedUnreliableSendQueueTests.swift:407` and `:411`) recorded payloads ≠ expected.
+- Runs 3–5 overlapped with UI walks on the simulator.
+
+**Walks that send nothing to the Mac (iPad Pro 11", rebooted first): 7/7 pass.**
+- `test22`, `test25` and `test53` pass.
+- `test69` now passes; the `closeMenu` walk fix works.
+- `test49` passes at the default size and at AX3; the `isHittable` guard works.
+- `test72` passes at AX3 in portrait and landscape.
+
+**Note: SpringBoard crashes in the simulator.** The iPad Pro 11" simulator's SpringBoard crashed twice in build 38's runs, at 23:14 and 01:06. Both crashes were in `XCTAutomationSession` (`XCTAutomationSupport`), Apple's UI-test automation, not Pixel Hand code. macOS shows a "SpringBoard quit unexpectedly" report each time. The simulator now reboots before each long batch. A walk failing at the time of such a crash is rerun before it's called a bug.
+
+**Next, with the owner's OK:**
+- the Mac walks: `test30` and `test66` (portrait and landscape) with the caret logs, `test28`, `test29`, `test19` then `test28`, `test43`, `test46`, `test61`, `test31`;
+- then the iPhone 17 Pro (needs a pairing code);
+- the mirror-only perf run (needs something moving on the Mac);
+- the VG retake and part 2;
+- the store re-capture.
+
 Status: READY FOR MAC BUILD (build 39)
