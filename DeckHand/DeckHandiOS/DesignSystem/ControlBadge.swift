@@ -8,21 +8,23 @@
 //  outside its clip shape, never clipped, at Core's frame on the 4 pt grid
 //  (`ControlBadgePlacement`).
 //
-//  Why a layer and not a plain `.overlay`: on iOS 26 neighbouring glass
-//  shares one `GlassEffectContainer` (`phGlassGroup`), which renders the
-//  glass of every control in the group together. An overlay on one of the
-//  controls sat under that combined glass, so build 27's Send dot was cut
-//  off by its own circle and the free plan's Pro lock by the header's
-//  glass. So inside a glass group a badge only *reports* its control's
-//  bounds (an anchor preference) and the group draws every badge in one
-//  overlay on top of the container (`controlBadgeLayer()`, which
-//  `phGlassGroup` applies). Outside a glass group there is nothing to
-//  draw over it, and the badge is the control's own overlay, last, with
-//  `zIndex` 1.
+//  Each badge is its control's own overlay, drawn last with `zIndex` 1, so
+//  it sits above the control's glass and above its neighbours.
 //
-//  Presentations (sheets, covers) inherit the environment, so the layer's
-//  flag is cleared for their content (`controlBadgeScope()`), and a badge
-//  in a sheet presented from the header still draws.
+//  Build 39 (VG-003, `test57`, `test47`, `test70`, `test37`, `test58`): until
+//  now a glass group (`phGlassGroup`) drew its controls' badges in one
+//  overlay above the whole group (a `GeometryReader` in
+//  `overlayPreferenceValue`), because a `GlassEffectContainer` used to
+//  render all the group's glass above a plain overlay. Build 38 dropped the
+//  container, so the layer had no reason left, and it was the bar-sized
+//  layer on top of the tab bar: the walks launch with `-qa.exposeBadges
+//  YES`, which also took the layer's `accessibilityHidden` off, so the
+//  layer became an unlabelled `Other` with the bar's frame (16, 778,
+//  370 × 62 in portrait; 62 × 192 in the rail, the tabs and Ask without
+//  the keyboard circle) above every tab and Ask. XCTest's hit test
+//  answered that layer; a finger still reached the tab under it. Rule
+//  (`07-Polish-Spec.md`, "Layering over controls"): nothing is drawn
+//  above a group of controls; a badge belongs to its own control.
 //
 
 import PixelHandCore
@@ -114,80 +116,24 @@ struct ControlBadgeView: View {
     }
 }
 
-// MARK: - The layer
-
-private struct ControlBadgeEntry {
-    let kind: ControlBadgeKind
-    let style: ControlBadgeStyle
-    let bounds: Anchor<CGRect>
-}
-
-private struct ControlBadgeKey: PreferenceKey {
-    static let defaultValue: [ControlBadgeEntry] = []
-    static func reduce(value: inout [ControlBadgeEntry], nextValue: () -> [ControlBadgeEntry]) {
-        value.append(contentsOf: nextValue())
-    }
-}
-
-private struct ControlBadgeLayerKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// True inside a view that draws its controls' badges in a layer on
-    /// top (`controlBadgeLayer()`).
-    fileprivate var controlBadgeLayer: Bool {
-        get { self[ControlBadgeLayerKey.self] }
-        set { self[ControlBadgeLayerKey.self] = newValue }
-    }
-}
-
 private struct ControlBadgeModifier: ViewModifier {
     let kind: ControlBadgeKind?
     let style: ControlBadgeStyle
-    @Environment(\.controlBadgeLayer) private var hasLayer
     @State private var size: CGSize = .zero
 
     func body(content: Content) -> some View {
         if let kind {
-            if hasLayer {
-                content.anchorPreference(key: ControlBadgeKey.self, value: .bounds) { bounds in
-                    [ControlBadgeEntry(kind: kind, style: style, bounds: bounds)]
+            content
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                .overlay(alignment: .topLeading) {
+                    let frame = ControlBadgeLayout.frame(kind, in: size, style: style)
+                    ControlBadgeView(kind: kind)
+                        .offset(x: frame.minX, y: frame.minY)
                 }
-            } else {
-                content
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-                    .overlay(alignment: .topLeading) {
-                        let frame = ControlBadgeLayout.frame(kind, in: size, style: style)
-                        ControlBadgeView(kind: kind)
-                            .offset(x: frame.minX, y: frame.minY)
-                    }
-                    .zIndex(1)
-            }
+                .zIndex(1)
         } else {
             content
         }
-    }
-}
-
-private struct ControlBadgeLayerModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .environment(\.controlBadgeLayer, true)
-            .overlayPreferenceValue(ControlBadgeKey.self) { entries in
-                GeometryReader { proxy in
-                    ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                        let bounds = proxy[entry.bounds]
-                        let frame = ControlBadgeLayout.frame(entry.kind, in: bounds.size, style: entry.style)
-                        ControlBadgeView(kind: entry.kind)
-                            .position(x: bounds.minX + frame.midX, y: bounds.minY + frame.midY)
-                    }
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(!ControlBadgeView.exposedForQA)
-            }
-            // Drawn here: an enclosing layer mustn't draw them again.
-            .transformPreference(ControlBadgeKey.self) { $0 = [] }
     }
 }
 
@@ -226,17 +172,5 @@ extension View {
     /// control's own frame (the glass circle, the tile), after its glass.
     func controlBadge(_ kind: ControlBadgeKind?, style: ControlBadgeStyle) -> some View {
         modifier(ControlBadgeModifier(kind: kind, style: style))
-    }
-
-    /// Draws the badges of the controls inside in one overlay above them
-    /// (glass groups apply it; see `phGlassGroup`).
-    func controlBadgeLayer() -> some View {
-        modifier(ControlBadgeLayerModifier())
-    }
-
-    /// For presented content (a sheet from inside a glass group): its
-    /// badges draw on their own controls, not in a layer they can't reach.
-    func controlBadgeScope() -> some View {
-        environment(\.controlBadgeLayer, false)
     }
 }

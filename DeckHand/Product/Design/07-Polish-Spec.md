@@ -274,7 +274,7 @@ outside its clip shape, never clipped**. One component does it
 
 | Part | Spec |
 | --- | --- |
-| Layer | Inside a glass group (`phGlassGroup`: the header, the tab bar, the mirror toolbar) a badge reports its control's bounds and the group draws every badge in one overlay on top of the `GlassEffectContainer`. Outside a group the badge is the control's last overlay. Presented sheets reset this, so their badges draw on their own controls |
+| Layer | The badge is its control's last overlay, with `zIndex` 1, so it sits above the control's own glass and its neighbours. Since build 39 there is no group-wide badge layer (it was the bar-sized cover of VG-003; see §14) |
 | Anchor | `rim` on glass circles and pills: centred on the outline at 45° from the corner, half on the glass, half outside it. `inset` on tiles inside cards (so it never covers the name) and on dock icons (whose scroll view would clip anything hanging out) |
 | Grid | The badge's origin relative to its control is on the 4 pt grid; sizes are on it too: dot 8, live / needs-you / off light 12 (an 8 light in a 2 pt canvas ring), Pro lock 20 (16 on the sidebar's small tile), PRO label 40 × 20, count 20 or 28 × 20 |
 | Where | Header circles: Pro lock bottom-trailing on the rim; the Send circle's unseen dot top-trailing on the rim. Mirror toolbar and the Type panel's target chip: Pro lock on the capsule's bottom-trailing rim. Mac pill: the live light on its tile's top-trailing rim. Macs sidebar tile: the small lock on its bottom-trailing rim. Send / My Macs / picker tiles: PRO inset 4 in the top-trailing corner. Dock icon: the needs-you light inside its top-trailing corner. Other `.requiresPro` controls: the lock inside the bottom-trailing corner |
@@ -348,3 +348,27 @@ Identifiers: `ph.type.sync` (the status; its label is the spoken state,
 "In sync with the Mac"), `ph.type.sync.explain`, `ph.type.toast`,
 `ph.type.syncNote` (the sync's note, as a toast). Check:
 `test34_TypePanelOwnerBuild31`.
+
+## 14. Layering over controls (build 39, VG-003)
+
+A control must be the **topmost element at its own centre**, for a finger
+and for every accessibility hit test (XCTest, Full Keyboard Access, Voice
+Control, Switch Control). Build 38's iPhone tab bar broke this three
+builds running: a finger worked, the hit test answered a layer above.
+
+| Rule | Detail |
+| --- | --- |
+| Nothing over a group | A row of controls (the tab bar, the header, the mirror toolbar) gets nothing drawn above it: no `.overlay`, no later `ZStack` sibling, no `overlayPreferenceValue` layer. `phGlassGroup` adds nothing (no `GlassEffectContainer`, no badge layer) |
+| Chrome goes behind | A bar's glass, capsule, shadow or fill is the container's `.background { … }`, with `.allowsHitTesting(false)` and `.accessibilityHidden(true)`, or the control's own `phGlass` (which draws behind its content) |
+| Badges | On their own control (§10), never in a layer spanning several controls |
+| Full-window hosts | A layer laid over the whole window (the Type panel host) takes no hits and is hidden from accessibility while it shows nothing; its contents carry their own elements when shown |
+| Measuring views | Geometry readers that report frames (`mirrorTileKeepOut`, `loupeKeepClear`, the keyboard guide reader) are `.background`, hidden from accessibility, never `.overlay` |
+| QA switches | A launch argument that exposes something to the walks (`-qa.exposeBadges`, `-qa.exposeJoystick`) exposes that thing's own element only, never a container around it. VG-003's cover was the badge layer's `GeometryReader`, which the switch made visible |
+
+Check: `assertTopmost(_:tag:)` in the UI tests walks the accessibility
+tree at the control's centre and fails, naming the cover and attaching the
+cover list, when the last element holding that point (later siblings are
+above earlier ones) isn't the control or inside it. Used for every
+`ph.tab.*` (`test57`, portrait and the landscape rail) and the strip's
+More (`test37`, `test58`). Add it to any walk for a control that sits
+next to or under other chrome.

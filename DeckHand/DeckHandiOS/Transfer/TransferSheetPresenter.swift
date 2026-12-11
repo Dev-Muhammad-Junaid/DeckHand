@@ -104,11 +104,9 @@ private struct TransferSheetPresentation: ViewModifier {
         content
             .sheet(isPresented: $presenter.isSheetShown) {
                 TransferSheet()
-                    .controlBadgeScope()
             }
             .fullScreenCover(isPresented: $presenter.isFloatingShown) {
                 TransferSheetHost { presenter.close() }
-                    .controlBadgeScope()
             }
             .background {
                 // The sheet shows these itself while it's up.

@@ -1674,6 +1674,14 @@ struct TypePanelHost: View {
         // The panel places itself against the keyboard; it must not be
         // pushed up by the keyboard's safe area as well.
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        // Build 39 (VG-003, `test37`, `test58`): the host is a full-window
+        // layer, the last in the shell's `ZStack`, so above the tab bar,
+        // the strip's More and everything else. With no panel or pill up
+        // it is nothing at all: not a hit target, and not the full-window
+        // `Other` XCTest found above the tabs and More. Layering rule:
+        // `07-Polish-Spec.md`, "Layering over controls".
+        .allowsHitTesting(model.isShown)
+        .accessibilityHidden(!model.isShown)
         // Build 30 bug 1 (P1): a second reading of the keyboard, from
         // UIKit's keyboard layout guide in a full-window view, merged with
         // the notifications' (`TypePanelModel.keyboardGuideChanged`), so a
