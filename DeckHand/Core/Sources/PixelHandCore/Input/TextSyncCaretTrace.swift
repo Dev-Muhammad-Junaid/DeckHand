@@ -67,7 +67,7 @@ public enum TextSyncCaretTrace {
     }
 
     /// Whole points, so a log line never varies by fractions.
-    static func points(_ value: Double) -> String {
+    public static func points(_ value: Double) -> String {
         guard value.isFinite else { return "?" }
         return String(Int(value.rounded()))
     }
