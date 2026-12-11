@@ -12,6 +12,10 @@
 
 ## Needs the owner
 
+- **Release prep (before submission):**
+  - `https://pixelhand.app/mac` returns 404. It must serve the Mac download.
+  - The App Review contact fields in App Store Connect are empty; you type them.
+  - Accept the Paid Applications agreement with Apple.
 - **Keep the Mac unlocked and awake for walks.** The visual guide and perf Part B are done (build 37).
 - **Real-iPad perf on Wi-Fi** (tracked for your final testing pass, after the last green build): key and pointer latency, 30 fps mirror, reconnect after a blip, Energy Log, cold launch with pre-main, and 10 minutes of use with Leaks.
 - **Grant Screen Recording** to the Mac build session's terminal or Claude app (System Settings → Privacy & Security → Screen Recording), so visual guide part 2 can capture the Mac app's own UI.
@@ -39,6 +43,9 @@ weekly usage limit is close).
 | Coordinator (cloud, self-waking via `send_later`) | session_01H5HwAUp6YcDNLee7GQSMJp | claude/pixelhand-integration | programme complete |
 | Primary (cloud, owner-facing: the owner sends changes here) | "★ Pixel Hand · PRIMARY" | claude/pixelhand-integration | programme complete |
 | Mac build loop (owner's Mac, Claude Desktop session "DeckHand MAC build loop", `/loop` every 30 min; the only Mac build loop since 2026-11-25) | local_d0e9b529 | claude/pixelhand-integration (worktree `pixelhand-build`) | builds when `STATUS.md` last line is `Status: READY FOR MAC BUILD (build N)` |
+| Lane b39-shell (started by the primary) | session_01H5HwASTcw3riF5y9MYQRim | claude/pixelhand-lane-b39-shell | `LANE-b39-shell.md` ends `Lane: READY TO MERGE`. Merge in the order shell, sync, store, then queue build 39 |
+| Lane b39-sync (started by the primary) | session_01H5HwASEA5DMg9EZtJyUxyu | claude/pixelhand-lane-b39-sync | `LANE-b39-sync.md` ends `Lane: READY TO MERGE`. Merge in the order shell, sync, store, then queue build 39 |
+| Lane b39-store (started by the primary) | session_01H5HwAT5frw2BLxAQqMsoM6 | claude/pixelhand-lane-b39-store | `LANE-b39-store.md` ends `Lane: READY TO MERGE`. Merge in the order shell, sync, store, then queue build 39 |
 | App Store Connect round 2 (owner's Mac, `DeckHand/AppStore/BRIEF-asc-round2.md`) | owner's local session | — | the owner finishes the steps in App Store Connect. No TestFlight or App Review upload until release prep |
 
 
@@ -399,3 +406,13 @@ tests on Linux, writes `DeckHand/Integration/LANE-<name>.md` ending
 - 2026-12-09 16:45 UTC: the primary asked for a visual guide part 2 to cover the iPad across the board. Gaps: Split View and Stage Manager, a hardware keyboard, Reduce Motion, the 13" and mini paired, widgets and Control Center, multiple Macs, and the Mac app UI. Added as step 7 of build 38's "Mac should do" (the Mac hasn't started 38). Screen Recording added to Needs the owner. The real-iPad perf items are tracked for the owner's final pass.
 - 2026-12-09 16:46 UTC: the primary started the `store-listing` lane (App Store Connect round 2, `277eb6b`). The ASC steps run on the owner's Mac. Both are in the running table.
 - 2026-12-09 17:50 UTC: store-listing was READY and merged at `deb7420`, cleanly. The Loom diff is empty, Core passes 1971 tests, the type check is green, and the UI test files parse with no duplicates. Added to build 38 (the Mac hasn't started it) as step 8, the store demo checks.
+- 2026-12-11 19:05 UTC: build 38 results are in (`d80f65f`, `404feef`). Status: BUILT, 5 bugs (2 P1: the iPhone tab bar and iPad bug B), plus 6 walk fixes. The VG retake and part 2 were not done. App Store Connect round 2 is recorded (`52256c0`). The primary started `b39-shell`, `b39-sync` and `b39-store`. Build 39's "Mac should do":
+  1. One simulator at a time (disk is short).
+  2. The lanes' walks: iPad first, then the iPhone.
+  3. The landscape halves of `test30` and `test66`.
+  4. A mirror-only perf run.
+  5. The VG spot retake.
+  6. VG part 2: re-pair the mini and 13", one at a time.
+  7. Re-capture the store screenshots with the new script.
+
+  MAC-BUILD.md now gives the App Store Connect session its own DerivedData path. Three release-prep items are added to Needs the owner.

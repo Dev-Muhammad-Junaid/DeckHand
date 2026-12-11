@@ -161,6 +161,9 @@ it needs exactly **one** worktree. Every Mac build session and loop uses:
   own worktree, `cd` to the one above for the build.
 - Build with `-derivedDataPath ~/Developer/DeckHand-build/.derived` so all
   builds share one DerivedData folder instead of one per worktree.
+- **Exception:** the App Store Connect session (its own worktree) builds with
+  `-derivedDataPath ~/Developer/DeckHand-asc/.derived`, so it never shares
+  DerivedData with the build loop. Two rebuilds into one folder collide.
 - Keep at most one previous app copy for comparison; delete older ones.
 
 ## Build loop (run with `/loop 1h …` in the Mac build session)
