@@ -14,8 +14,8 @@
 
 - **Release prep (before submission):**
   - `https://pixelhand.app/mac` returns 404. It must serve the Mac download.
-  - The App Review contact fields in App Store Connect are empty; you type them.
-  - Accept the Paid Applications agreement with Apple.
+  - ~~App Review contact~~ set 2026-12-12 (copied from the owner's other apps).
+  - ~~Paid Applications agreement~~ Active (checked 2026-12-12).
 - **Keep the Mac unlocked and awake for walks.** The visual guide and perf Part B are done (build 37).
 - **Real-iPad perf on Wi-Fi** (tracked for your final testing pass, after the last green build): key and pointer latency, 30 fps mirror, reconnect after a blip, Energy Log, cold launch with pre-main, and 10 minutes of use with Leaks.
 - **Grant Screen Recording** to the Mac build session's terminal or Claude app (System Settings → Privacy & Security → Screen Recording), so visual guide part 2 can capture the Mac app's own UI.
