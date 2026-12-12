@@ -3899,4 +3899,61 @@ Partial. Everything here ran on the iPad Pro 11" simulator only, one simulator a
 - the VG retake and part 2;
 - the store re-capture.
 
+## Mac build results (build 39), part 2 — Mac walks, mirror perf and store — 2026-12-12
+
+Run on the iPad Pro 11" simulator only, rebooted first, with the display kept awake, scratch TextEdit in front and the owner's OK. Caret logs are kept in `~/Developer/DeckHand-review-notes/b39-ipad-caret.log` and `b39-mac-caret.log`. No SpringBoard crashes this run.
+
+**Mac walks: 9 of 10 pass.**
+- **iPad bug B (P1) is fixed for the usual case.** `test30` passes in portrait and landscape. TextEdit matches the expected text exactly: `Xpixel handXpixel handPixel Hand QA scratch: …`.
+- `test28` passes with `PH_QA_LIVE_SYNC_READY`; the marker typed on the Mac showed on the iPad.
+- `test29` and `test61` pass.
+- `test19` passes, and the front app was TextEdit after it, so `test28` straight after `test19` now passes.
+- `test43` and `test46` pass against the new design.
+- `test31` passes; the secure dialog gave up by itself.
+- **`test66` fails in landscape (portrait passes).** The tap at the field's visible start landed at 1 of 496, not 0. The document starts with a space. The iPad log shows the cause:
+  ```
+  Live caret: touch at 2,14 (content) offset 0 plan 0 top sel 95+0
+  Live caret: local sel 1+0 (waiting for the Mac)
+  Live caret: tap at 0 (line 0) UIKit 1+0 (line 0) → kept
+  ```
+  UIKit snapped the caret past the leading space, a word boundary, and `TextSyncTapPlacement` keeps a caret UIKit placed on the tapped line. Proposed fix: on the tapped line, prefer the tapped offset when UIKit's differs from it only by leading whitespace. Or keep UIKit's caret only when it is the end of the word that was tapped.
+
+**Mirror-only perf run.** One 90-second `xctrace` per codec; `xctrace` exited on its own time limit. The Mac's CPU was sampled with `ps -o %cpu` for 60 s. A YouTube video played full-screen on the Mac.
+
+| | HEVC (default) | JPEG (fallback) | Budget |
+| --- | --- | --- | --- |
+| frames on the iPad (`mirror.display`) | steady 24/s | steady 24/s; 29–33/s in the first seconds | 30 |
+| `mirror.capture` on the Mac | 966 in 90 s | 1634 in 90 s | — |
+| `mirror.drop` | none | none | few |
+| `mirror.captureLatency` p50 / p95 | 7.6 / 15.2 ms | 6.8 / 15.4 ms | — |
+| `mirror.encode` p50 / p95 | 13.7 / 15.1 ms | 15.4 / 22.8 ms | — |
+| `mirror.send` p50 / p95 | 0.5 / 1.4 ms | 0.3 / 0.8 ms | — |
+| Mac CPU | average 11.7 %, max 15.7 % | average 34.8 %, max 41.9 % | < 25 % |
+
+- **HEVC meets the budget.** 24 fps was the video's own rate: capture only sends changed frames, so a 24p film can't show more. JPEG went past 30 when the screen changed faster.
+- The first video ended partway through the HEVC run, and the second stopped at about 70 s into the JPEG run. Recheck at a steady 30/60 fps with a 60 fps source.
+- The iPad's log said `Mirror: asking for hevc at 30 fps, 1920 px (asked hevc 30 fps; HEVC decode true)`, then `jpeg at 30 fps` once HEVC was off. HEVC is back on.
+
+**Store (`LANE-b39-store.md`, Mac checks).**
+1. The iOS Debug build and the Release archive build. Release guard: `StoreDemoRootView` 0, `StoreDemoDesktop` 0.
+2. `Scripts/store-screenshots.sh` (one simulator at a time):
+   - the iPhone 17 Pro Max passes 10/10 (9 shots plus the paywall);
+   - the iPad Pro 13" passes 9/9;
+   - every size check passes;
+   - iPad landscape is 2752 × 2064.
+3. I looked at every file in `upload/`:
+   - 04 reads "4 suggestions from Editor's menus".
+   - iPhone 03, 04, 08 and 09 have no Screen tile.
+   - 06's Try chips read "Open Writer…", "Pause playback…" and "Take a screenshot".
+   - No two iPad shots are alike; md5 confirms it.
+   - `paywall-terms` shows prices, the trial, the renewal terms, Restore, Terms and Privacy.
+   - Nothing real shows in any shot.
+   - Two small notes: 05's badge reads "Sync", not "In sync"; 09's key says "2 steps" while the editor lists 3 (two key presses with a Wait between).
+4. `upload/` is left in place for the App Store Connect session to upload again.
+
+**Still to do:**
+- the iPhone 17 Pro walks, waiting on a pairing code from the owner;
+- the VG retake (AX3 dark; iPhone tab bar);
+- VG part 2, with the iPad mini and 13" re-paired one at a time.
+
 Status: READY FOR MAC BUILD (build 39)
